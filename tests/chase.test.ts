@@ -125,7 +125,7 @@ test('the chase car drives without a jump, stays behind the lion, and never come
     // The picture stays almost level, and the car never overtakes.
     assert.ok(Math.abs(camera.roll) < 0.05, `rolls by ${camera.roll} at ${t}`);
     assert.ok(-camera.position[2] < drive.lion.s - 0.5, `beside the lion at ${t}`);
-    assert.ok(camera.position[1] - drive.land.height(camera.position[0], -camera.position[2]) > 0.3);
+    assert.ok(camera.position[1] - drive.land.height(camera.position[0], -camera.position[2]) > 1.4, `the car is low at ${t}`);
     for (const { x, s } of [drive.lion, drive.gazelle]) assert.ok(Math.hypot(camera.position[0] - x, camera.position[2] + s) > 2, `too near at ${t}`);
   }
 });

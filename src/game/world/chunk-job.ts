@@ -1,5 +1,6 @@
 import { CATALOGUE } from '../objects/catalogue.ts';
-import { CHUNK, COLUMNS, distanceOf, heightBeside, wayX, WATER } from './land.ts';
+import { CHUNK, COLUMNS, distanceOf, heightBeside, waySlope, wayX, WATER } from './land.ts';
+import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
 import { clamp, Dice, noise, smooth } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP } from './obstacles.ts';
@@ -138,14 +139,15 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
       const d = (j + 0.5 + (dice.next() - 0.5) * 0.9) * step;
       const far = Math.abs(d);
       if (far < from || far > to) continue;
+      if (order.world === 'canyon' && isInWall(s, d)) continue;
       const share = sharesAt(s)[world];
       if (share < 0.02 || !mayStand(order, number, { s, d }, share, dice.next())) continue;
-      const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share));
-      if (isLarge && !order.faces) {
+      const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share)) * (order.trodden ? 0.55 + 0.45 * smooth(1, 8, far) : 1);
+      if (isLarge) {
         if (!planter.isFree(s, d, order.shade * size * 0.6)) continue;
         planter.take(s, d, order.shade * size * 0.6);
       }
-      const turn = order.faces ? (d > 0 ? -Math.PI / 2 : Math.PI / 2) + (dice.next() - 0.5) * 0.3 : dice.next() * Math.PI * 2;
+      const turn = dice.next() * Math.PI * 2;
       planter.put({ s, d, id: order.id, size, turn, sink: order.sink ?? 0, lies: order.lies ?? false, shade: order.shade, own: dice.next() });
     }
   }
@@ -162,10 +164,18 @@ function plantObstacles(planter: Planter, chunk: number): void {
   }
 }
 
+function plantWalls(planter: Planter, chunk: number): void {
+  const canyon = WORLDS.indexOf('canyon');
+  for (const piece of wallsBetween(chunk * CHUNK, (chunk + 1) * CHUNK, (s) => sharesAt(s)[canyon], waySlope)) {
+    planter.put({ ...piece, sink: piece.sink / piece.size, lies: false, shade: 2.5, own: 0.5 });
+  }
+}
+
 /** One piece of the world. A pure function of its number. */
 export function makeChunk({ chunk }: ChunkInput): Chunk {
   const planter = new Planter(chunk);
   plantObstacles(planter, chunk);
+  plantWalls(planter, chunk);
   for (const [number, order] of PLANTINGS.entries()) plant(planter, order, number, chunk);
   return {
     chunk, ...landOf(chunk), count: planter.count,

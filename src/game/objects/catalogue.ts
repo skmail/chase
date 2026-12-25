@@ -50,9 +50,10 @@ export const CATALOGUE = [
   { id: 'gold-grass', object: 'grass-clump', preset: 'dry', settings: { height: 0.95, heads: 26, head: 'panicle', headHeight: 1.45, tillers: 90, leaf: '#b3924c', straw: '#cfae6c' }, ...PLANT },
   { id: 'field-rock', object: 'boulder', preset: 'slab', settings: { rock: 'sandstone', moss: 0, lichen: 0.4 }, ...ROCK },
 
-  { id: 'red-wall', object: 'cliff', preset: 'sandstone wall', settings: { ...RED, length: 18, height: 14, depth: 6, leftHeight: 11, rightHeight: 12, gullies: 3, ledges: 3, uneven: 0.9 }, levels: [14000, 4000, 1200], density: 256, resolution: 1024 },
+  { id: 'red-wall', object: 'cliff', preset: 'sandstone wall', settings: { ...RED, length: 18, height: 14, depth: 6, leftHeight: 14, rightHeight: 14, gullies: 3, ledges: 3, uneven: 0.7 }, levels: [14000, 4000, 1200], density: 256, resolution: 1024 },
+  { id: 'red-wall-wild', object: 'cliff', preset: 'gorge wall', settings: { ...RED, piece: 'stands alone', length: 18, height: 14, depth: 6, leftHeight: 14, rightHeight: 14, gullies: 5, ledges: 2, uneven: 1, undercut: 0.3 }, seed: 7, levels: [14000, 4000, 1200], density: 256, resolution: 1024 },
   { id: 'red-stack', object: 'cliff', preset: 'rock stack', settings: { ...RED, height: 12 }, levels: [9000, 3000, 900], density: 256, resolution: 1024 },
-  { id: 'red-bridge', object: 'cliff', preset: 'natural bridge', settings: { ...RED, length: 24, height: 14, opening: 'arch', openingWidth: 9, openingHeight: 9 }, levels: [16000, 5000], density: 256, resolution: 1024 },
+  { id: 'red-bridge', object: 'cliff', preset: 'natural bridge', settings: { ...RED, piece: 'stands alone', length: 24, height: 14, leftHeight: 14, rightHeight: 14, opening: 'arch', openingWidth: 9, openingHeight: 9 }, levels: [16000, 5000], density: 256, resolution: 1024 },
   { id: 'red-rock', object: 'boulder', preset: 'sharp', settings: { rock: 'sandstone', stone: '#b5633f', layerColor: '#8f4a30', layers: 0.7, moss: 0, lichen: 0.05, damp: 0 }, ...ROCK },
   { id: 'scrub', object: 'any-bush', preset: 'winter', settings: { height: 0.7, width: 1.1, depth: 1.1, bark: '#8d7a62', cover: 0.12, foliage: '#8f8b56', leaf: 0.02 }, levels: [5000, 1600, 420], density: 1024, resolution: 512 },
   { id: 'dead-tree', object: 'any-tree', preset: 'dead', settings: { height: 6 }, ...TREE },

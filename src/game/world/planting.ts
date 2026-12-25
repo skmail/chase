@@ -20,8 +20,8 @@ export interface Planting {
   lies?: boolean;
   /** Metres of shade on the ground around it. */
   shade: number;
-  /** Turns its face, which is +z, to the way: walls. */
-  faces?: boolean;
+  /** Stays low where the animals run, so that they are seen. */
+  trodden?: boolean;
   /** Only between these heights, for plants at the edge of water. */
   heights?: readonly [number, number];
 }
@@ -40,18 +40,19 @@ export const PLANTINGS: readonly Planting[] = [
   { id: 'moss-log', world: 'forest', step: 24, chance: 0.5, from: 7, to: 50, size: [0.8, 1.2], groups: 0, sink: 0.05, lies: true, shade: 1.6 },
   { id: 'stump', world: 'forest', step: 23, chance: 0.4, from: 5, to: 40, size: [0.6, 0.95], groups: 0, sink: 0.03, lies: true, shade: 1.5 },
 
-  { id: 'gold-grass', world: 'grassland', step: 1.02, chance: 0.8, from: 0, to: 42, size: [0.75, 1.35], groups: 0.4, shade: 0.55 },
-  { id: 'acacia', world: 'grassland', step: 46, chance: 0.4, from: 16, to: 230, size: [0.8, 1.3], groups: 0.2, sink: 0.1, shade: 2 },
-  { id: 'field-rock', world: 'grassland', step: 26, chance: 0.4, from: 5.5, to: 90, size: [0.4, 1.2], groups: 0.3, sink: 0.1, lies: true, shade: 1.6 },
+  { id: 'gold-grass', world: 'grassland', step: 1.02, chance: 0.8, from: 0, to: 42, size: [0.75, 1.35], groups: 0.4, shade: 0.55, trodden: true },
+  { id: 'gold-grass', world: 'grassland', step: 3.1, chance: 0.8, from: 40, to: 170, size: [1.2, 2.3], groups: 0.45, shade: 0 },
+  { id: 'scrub', world: 'grassland', step: 8, chance: 0.4, from: 9, to: 190, size: [0.9, 2.2], groups: 0.75, shade: 0.8 },
+  { id: 'acacia', world: 'grassland', step: 34, chance: 0.5, from: 16, to: 230, size: [0.8, 1.3], groups: 0.2, sink: 0.1, shade: 2 },
+  { id: 'field-rock', world: 'grassland', step: 19, chance: 0.45, from: 5.5, to: 150, size: [0.4, 1.7], groups: 0.3, sink: 0.1, lies: true, shade: 1.6 },
 
-  { id: 'red-wall', world: 'canyon', step: 13, chance: 1, from: 14, to: 22, size: [0.95, 1.5], groups: 0, sink: 0.8, faces: true, shade: 4 },
   { id: 'red-stack', world: 'canyon', step: 38, chance: 0.6, from: 9, to: 13.5, size: [0.6, 1.25], groups: 0, sink: 0.5, shade: 2.2 },
-  { id: 'red-rock', world: 'canyon', step: 6.5, chance: 0.45, from: 4, to: 15, size: [0.16, 0.8], groups: 0.4, sink: 0.08, lies: true, shade: 1.1 },
-  { id: 'scrub', world: 'canyon', step: 3, chance: 0.45, from: 1.2, to: 15, size: [0.6, 1.4], groups: 0.4, shade: 0.5 },
+  { id: 'red-rock', world: 'canyon', step: 5.5, chance: 0.5, from: 4, to: 52, size: [0.16, 0.8], groups: 0.4, sink: 0.08, lies: true, shade: 1.1 },
+  { id: 'scrub', world: 'canyon', step: 3, chance: 0.45, from: 1.2, to: 52, size: [0.6, 1.4], groups: 0.4, shade: 0.5, trodden: true },
   { id: 'dead-tree', world: 'canyon', step: 37, chance: 0.45, from: 7, to: 13, size: [0.6, 1], groups: 0, sink: 0.08, shade: 0.8 },
 
-  { id: 'reeds', world: 'marsh', step: 2.4, chance: 0.6, from: 2, to: 60, size: [0.7, 1.1], groups: 0.8, shade: 0.9, heights: [-0.42, 0.2] },
-  { id: 'cattails', world: 'marsh', step: 3.1, chance: 0.5, from: 3.4, to: 60, size: [0.7, 1.05], groups: 0.8, shade: 0.8, heights: [-0.42, 0.15] },
+  { id: 'reeds', world: 'marsh', step: 2.4, chance: 0.6, from: 2, to: 60, size: [0.7, 1.1], groups: 0.8, shade: 0.9, trodden: true, heights: [-0.42, 0.2] },
+  { id: 'cattails', world: 'marsh', step: 3.1, chance: 0.5, from: 3.4, to: 60, size: [0.7, 1.05], groups: 0.8, shade: 0.8, trodden: true, heights: [-0.42, 0.15] },
   { id: 'sedge', world: 'marsh', step: 1.3, chance: 0.55, from: 0.3, to: 36, size: [0.6, 1.2], groups: 0.6, shade: 0.4, heights: [-0.12, 0.6] },
   { id: 'mangrove', world: 'marsh', step: 19, chance: 0.6, from: 8, to: 120, size: [0.7, 1.15], groups: 0.3, sink: 0.2, shade: 2 },
   { id: 'swamp-willow', world: 'marsh', step: 25, chance: 0.5, from: 10, to: 140, size: [0.8, 1.2], groups: 0.3, sink: 0.2, shade: 1.6 },

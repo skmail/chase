@@ -17,13 +17,14 @@ import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
 import { MOST_THINGS, type Chunk } from './world/chunk-job.ts';
+import { WALL_KINDS } from './world/canyon.ts';
 import { heightAt, wayX } from './world/land.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
 import { ROUND, sharesAt } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
-const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
+const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
 export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'gazelle', ...GROUND_KINDS, ...STANDING];
 
 export type SceneFiles = ReadonlyMap<ObjectId, BakedObject>;

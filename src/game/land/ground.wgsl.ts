@@ -118,6 +118,13 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   if (spot.twilight > 0.0) { soil = mixed(soil, over(dark, moss, broad * 0.7 + 0.15), spot.twilight); }
 
   let up = normalize(in.normal);
+  // Far away the single blades are too small to see: the land itself has the colour of its grass, in tufts and in broad waves.
+  let straw = vec3f(0.6, 0.39, 0.15) * (0.42 + 0.55 * patches(in.place.xz, 1.5) + 0.35 * broad);
+  soil.color = mix(soil.color, straw, spot.shares.y * smoothstep(14.0, 48.0, far));
+  // Steep land is bare rock in layers.
+  let layer = patches(vec2f(in.place.x * 0.06, in.place.y + view.eye.y) , 0.75);
+  let rock = mix(vec3f(0.36, 0.15, 0.085), vec3f(0.56, 0.27, 0.15), layer);
+  soil.color = mix(soil.color, rock, spot.shares.z * smoothstep(0.9, 0.7, up.y));
   // The pictures lie flat on the land: their x is x, and their y is z.
   let near = exp(-far / 60.0);
   let normal = normalize(up + vec3f(-soil.slope.x, 0.0, -soil.slope.y) * -1.5 * near);

@@ -1,3 +1,4 @@
+import { canyonHeight } from './canyon.ts';
 import { clamp, layers, mix, noise, smooth } from './noise.ts';
 import { sharesAt, type Shares } from './worlds.ts';
 
@@ -14,16 +15,6 @@ const SEED = 71;
 export const wayX = (s: number): number => 24 * Math.sin(s / 83) + 9 * Math.sin(s / 41 + 1.3) + 2.5 * Math.sin(s / 17.7 + 4);
 /** Metres to the side for each metre forward. */
 export const waySlope = (s: number): number => (24 / 83) * Math.cos(s / 83) + (9 / 41) * Math.cos(s / 41 + 1.3) + (2.5 / 17.7) * Math.cos(s / 17.7 + 4);
-
-/** Rock that rises in steps: a wall with ledges, and flat land on top. */
-function canyonHeight(s: number, d: number): number {
-  const side = d < 0 ? 5 : 0;
-  const foot = 15 + noise(s / 31, side, SEED + 1) * 5 + noise(s / 9, side, SEED + 2) * 1.6;
-  const far = Math.abs(d) - foot;
-  const rise = smooth(0, 7, far) * 15 + smooth(9, 13, far) * 11 + smooth(17, 24, far) * 14;
-  const top = smooth(24, 40, far) * layers(s / 60, d / 60, SEED + 3, 3) * 9;
-  return rise * (1 + noise(s / 47, side, SEED + 4) * 0.28) + top;
-}
 
 function marshHeight(s: number, d: number): number {
   const pools = layers(s / 7.5, d / 7.5, SEED + 5, 3) * 0.34 + noise(s / 26, d / 26, SEED + 6) * 0.2;
