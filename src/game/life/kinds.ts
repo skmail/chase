@@ -65,12 +65,12 @@ const HINDS: Band = { name: 'hinds', chance: 0.25, who: [['hind', 3, 4], ['fawn'
 export const BANDS: Record<WorldName, readonly Band[]> = {
   forest: [MIXED, HINDS, CROWS, { ...HARES, chance: 0.08 }, { ...FOX, chance: 0.07 }],
   grassland: [
-    { name: 'zebras', chance: 0.65, who: [['zebra', 5, 9], ['zebra-foal', 1, 2]], beside: [9, 15], shy: 30, size: [0.95, 1.06], on: 'ground' },
+    { name: 'zebras', chance: 0.65, who: [['zebra', 5, 9], ['zebra-foal', 1, 2]], beside: [8, 12], shy: 27, size: [1.06, 1.18], on: 'ground' },
     { ...CROWS, chance: 0.2 },
   ],
-  canyon: [{ ...HARES, chance: 0.6 }, { ...CROWS, chance: 0.4, beside: [7, 10] }],
+  canyon: [{ ...HARES, chance: 0.4, who: [['hare', 3, 5]], beside: [6.5, 8] }, { ...CROWS, chance: 0.6, beside: [7, 9] }],
   marsh: [
-    { name: 'ducks', chance: 0.7, who: [['duck', 5, 9]], beside: [8, 14], shy: 27, size: [1.1, 1.3], on: 'water' },
+    { name: 'ducks', chance: 0.7, who: [['duck', 5, 9]], beside: [7, 10], shy: 24, size: [1.1, 1.3], on: 'water' },
     { name: 'frogs', chance: 0.3, who: [['frog', 3, 5]], beside: [6, 8], shy: 14, size: [1, 1.3], on: 'ground' },
   ],
   twilight: [{ ...MIXED, chance: 0.4 }, { ...HINDS, chance: 0.25 }, { ...FOX, chance: 0.25 }],
@@ -79,5 +79,5 @@ export const BANDS: Record<WorldName, readonly Band[]> = {
 /** Who circles over a world. */
 export const SKY: Partial<Record<WorldName, Band>> = {
   grassland: { name: 'eagle', chance: 0.7, who: [['eagle', 1, 1]], beside: [10, 24], shy: 0, size: [1.35, 1.5], on: 'air', high: 17 },
-  canyon: { name: 'eagles', chance: 1, who: [['eagle', 2, 3]], beside: [2, 8], shy: 0, size: [1.4, 1.6], on: 'air', high: 19 },
+  canyon: { name: 'eagles', chance: 1, who: [['eagle', 2, 3]], beside: [0, 2], shy: 0, size: [1.4, 1.6], on: 'air', high: 19 },
 };
