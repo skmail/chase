@@ -29,7 +29,7 @@ const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
 const RED = { rock: 'red sandstone', moss: 0, crust: 0.1, damp: 0, stains: 0.6, fallen: 0, grass: 0, strong: 0.85, ground: 'clay', footGround: 'clay' } as const;
 
 export const CATALOGUE = [
-  { id: 'lion', object: 'lion', preset: 'lion', settings: { headTurn: 0, dust: 0.25, muscle: 0.9, belly: 0.12, maneFall: 0.35, neckRaise: 0.6 }, levels: [40000], density: 2048, resolution: 1024, moves: ['Run', 'Bound', 'Trot'] },
+  { id: 'lion', object: 'lion', preset: 'lion', settings: { headTurn: 0, dust: 0.25, muscle: 0.9, belly: 0.12, maneFall: 0.35, neckRaise: 0.6, maneMany: 1.8, maneCurl: 1.5, maneWild: 0.34, maneDark: 0.72, maneFront: '#99703d', maneBack: '#4a3020', mask: 1.2, coat: '#8f6a41', light: '#bea581', dark: '#664527', nose: '#4f332d', eye: '#a06f2c', eyeOpen: 0.95, whiskers: 0.85, bellyMane: 0.3 }, levels: [130000], density: 4096, resolution: 2048, moves: ['Run', 'Bound', 'Trot'] },
   { id: 'gazelle', object: 'deer', preset: 'hind', settings: { height: 0.92, bodyLength: 0.94, chest: 1.04, belly: 0.05, muscle: 0.7, neckLength: 1.1, neckThickness: 0.82, headSize: 0.98, headTurn: 0, earLength: 0.2, antlerSize: 0.42, tines: 1, antlerSpread: 0.45, antlerCurve: 0.55, antlerThickness: 0.9, legLength: 1.08, legThickness: 0.88, tailLength: 0.16, coat: '#b98a57', neck: '#b58d60', pale: '#efe3cd', antler: '#4a3f36', hoof: '#221c18', backLine: 0.35, rump: 1 }, levels: [36000], density: 2048, resolution: 1024, moves: ['Leap', 'Trot'] },
 
   { id: 'forest-oak', object: 'any-tree', preset: 'oak', settings: { height: 21, width: 0.72, clear: 0.42, girth: 0.05, crook: 0.6 }, seed: 3, ...TREE },

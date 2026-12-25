@@ -1,20 +1,21 @@
 import { BONE_FLOATS, type Pose } from '../../engine/animation/skeleton.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
-import { ACTOR_BONES, ANIMALS_WGSL } from './animals.wgsl.ts';
+import { ANIMALS_WGSL } from './animals.wgsl.ts';
+import { ACTOR_BONES } from './hair.wgsl.ts';
 import type { PackedPart } from './packed-object.ts';
 
 /** `READER` wants 16 bytes before the bones. The second number says that whole matrices follow. */
 const HEAD_FLOATS = 4;
 const ACTOR_FLOATS = ACTOR_BONES * BONE_FLOATS;
 
-export interface AnimalPipelines { skin: GPURenderPipeline; patterned: GPURenderPipeline; hair: GPURenderPipeline; skinShadow: GPURenderPipeline; hairShadow: GPURenderPipeline; bones: GPUBindGroupLayout }
+export interface AnimalPipelines { skin: GPURenderPipeline; patterned: GPURenderPipeline; eye: GPURenderPipeline; hair: GPURenderPipeline; skinShadow: GPURenderPipeline; hairShadow: GPURenderPipeline; bones: GPUBindGroupLayout }
 
 export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, world }: Record<'frame' | 'packed' | 'world', GPUBindGroupLayout>): Promise<AnimalPipelines> {
   const bones = device.createBindGroupLayout({ label: 'bones', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const layout = device.createPipelineLayout({ label: 'animals', bindGroupLayouts: [frame, packed, bones, world] });
   const module = device.createShaderModule({ label: 'animals', code: ANIMALS_WGSL });
-  const make = (label: string, entryPoint: 'skin' | 'hair', hasPattern: boolean) => device.createRenderPipelineAsync({
+  const make = (label: string, entryPoint: 'skin' | 'eye' | 'hair', hasPattern: boolean) => device.createRenderPipelineAsync({
     label, layout,
     vertex: { module, entryPoint: 'corner' },
     fragment: { module, entryPoint, constants: { hasPattern: Number(hasPattern) }, targets: [{ format: SCENE_FORMAT }] },
@@ -26,8 +27,8 @@ export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, wo
     label, layout, vertex: { module, entryPoint: 'corner' }, ...(isHair && { fragment: { module, entryPoint: 'hairShadow', targets: [] } }),
     primitive: { cullMode: isHair ? 'none' : 'back' }, depthStencil: CASTER,
   });
-  const [skinShadow, hairShadow, skin, patterned, hair] = await Promise.all([cast('animal skin shadow', false), cast('animal hair shadow', true), make('animal skin', 'skin', false), make('animal skin with a pattern', 'skin', true), make('animal hair', 'hair', false)]);
-  return { skin, patterned, hair, skinShadow, hairShadow, bones };
+  const [skinShadow, hairShadow, skin, patterned, eye, hair] = await Promise.all([cast('animal skin shadow', false), cast('animal hair shadow', true), make('animal skin', 'skin', false), make('animal skin with a pattern', 'skin', true), make('animal eye', 'eye', false), make('animal hair', 'hair', false)]);
+  return { skin, patterned, eye, hair, skinShadow, hairShadow, bones };
 }
 
 /** One animal in the world. Its number is its place in the list of all bones. */
@@ -68,19 +69,18 @@ export class Animals implements Drawing {
 
   cast(pass: GPURenderPassEncoder): void {
     const { skinShadow, hairShadow } = this.pipelines;
-    this.show(pass, skinShadow, skinShadow, hairShadow);
+    this.show(pass, { skin: skinShadow, patterned: skinShadow, eye: skinShadow, hair: hairShadow });
   }
 
   draw(pass: GPURenderPassEncoder): void {
-    const { skin, patterned, hair } = this.pipelines;
-    this.show(pass, skin, patterned, hair);
+    this.show(pass, this.pipelines);
   }
 
-  private show(pass: GPURenderPassEncoder, skin: GPURenderPipeline, patterned: GPURenderPipeline, hair: GPURenderPipeline): void {
+  private show(pass: GPURenderPassEncoder, { skin, patterned, eye, hair }: Pick<AnimalPipelines, 'skin' | 'patterned' | 'eye' | 'hair'>): void {
     pass.setBindGroup(2, this.group);
     pass.setBindGroup(3, this.world!);
     for (let number = 0; number < this.actors.length; number++) for (const part of this.actors[number].parts) {
-      pass.setPipeline(part.hair ? hair : part.patterned ? patterned : skin);
+      pass.setPipeline(part.hair ? hair : part.patterned ? patterned : part.name === 'eye' ? eye : skin);
       pass.setBindGroup(1, part.group);
       if (!part.indices) { pass.draw(part.count, 1, 0, number); continue; }
       pass.setIndexBuffer(part.indices.buffer, part.indices.format);
