@@ -1,8 +1,6 @@
-import { listSessions, listSkills, openSession, pickSession, sendMessage } from './api.ts';
+import { listSessions, listSkills, openSession, pickSession, sendMessage, SESSION_KEY } from './api.ts';
 import { PANEL } from './styles.ts';
 import type { GameAdapter } from './types.ts';
-
-const SESSION_KEY = 'agentBridge.session';
 
 /** The message panel: the user writes to an agent from inside the game, with the current picture and debug report. */
 export class Panel {

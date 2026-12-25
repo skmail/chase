@@ -34,9 +34,9 @@ async function joinAsGame(url, answer) {
   })().catch(() => {});
 }
 
-function statusWith(port, headers) {
+function statusWith(port, headers, route = '/skills') {
   return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: `${PREFIX}/skills`, headers }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+    http.get({ host: '127.0.0.1', port, path: `${PREFIX}${route}`, headers }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
   });
 }
 
@@ -98,6 +98,14 @@ test('only local programs with the header and a local host name get in', async (
   assert.equal(await statusWith(port, { ...ok, Host: `evil.example:${port}`, Origin: `http://evil.example:${port}` }), 403);
   assert.equal(await statusWith(port, { ...ok, Origin: 'http://evil.example' }), 403);
   assert.equal(await statusWith(port, { ...ok, 'Sec-Fetch-Site': 'cross-site' }), 403);
+});
+
+test('a path that is not a URL gets an answer and does not stop the server', async (t) => {
+  const { port } = await start(t);
+  const ok = { 'X-Agent-Bridge': '1' };
+  assert.equal(await statusWith(port, {}, '//'), 403);
+  assert.equal(await statusWith(port, ok, '//'), 400);
+  assert.equal(await statusWith(port, ok), 200);
 });
 
 test('skills come from the folders of the agent, and a project skill hides a home skill', () => {

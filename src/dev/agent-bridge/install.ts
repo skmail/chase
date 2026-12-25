@@ -1,4 +1,4 @@
-import { listen, listSessions, pickSession, reply, sendMessage } from './api.ts';
+import { listen, listSessions, pickOwnSession, reply, sendMessage, SESSION_KEY } from './api.ts';
 import { Panel } from './panel.ts';
 import { CSS } from './styles.ts';
 import type { Answer, GameAdapter, Push } from './types.ts';
@@ -48,7 +48,7 @@ function missing(part: string): never {
 function drawSets(bar: HTMLElement, variants: Variants, note: (title: string, text?: string) => void): void {
   const show = (id: string, entry: Parameters<Variants['show']>[1]) => variants.show(id, entry).catch((err: Error) => note('The variant failed', err.message));
   const keep = async (id: string, module: string) => {
-    const session = pickSession(await listSessions(), null);
+    const session = pickOwnSession(await listSessions(), localStorage.getItem(SESSION_KEY));
     const message = `Keep variant ${module} of set "${id}". Put it into the real code of the game and delete the variant files of this set.`;
     note('Keep', await sendMessage({ message, sessionId: session?.id }));
   };

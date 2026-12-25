@@ -27,7 +27,9 @@ export async function runLoad(stages: LoadStage[], hooks: LoadHooks): Promise<vo
   const running = new Map<string, Promise<void>>();
   const left = new Map(stages.map((stage) => [stage.name, stage.text]));
   let done = 0;
-  const report = () => hooks.progress(total > 0 ? done / total : 1, left.values().next().value ?? '');
+  let failed = false;
+  // Other stages can still end after a failure. Their progress must not cover the error on the screen.
+  const report = () => { if (!failed) hooks.progress(total > 0 ? done / total : 1, left.values().next().value ?? ''); };
 
   const start = async (stage: LoadStage, before: Promise<void>[]) => {
     await Promise.all(before);
@@ -50,7 +52,12 @@ export async function runLoad(stages: LoadStage[], hooks: LoadHooks): Promise<vo
     });
     running.set(stage.name, start(stage, before));
   }
-  await Promise.all(running.values());
+  try {
+    await Promise.all(running.values());
+  } catch (error) {
+    failed = true;
+    throw error;
+  }
 }
 
 async function runSliced(steps: Generator<void, void>): Promise<void> {

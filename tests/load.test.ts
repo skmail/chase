@@ -84,6 +84,20 @@ test('long main-thread work gives the browser turns', async () => {
   assert.ok(turns >= 3, `${turns} turns`);
 });
 
+test('after a failed stage no progress covers the error', async () => {
+  const seen: string[] = [];
+  let endSlow = () => {};
+  const slow = new Promise<void>((resolve) => { endSlow = resolve; });
+  await assert.rejects(runLoad([
+    { name: 'slow', text: 'the slow', weight: 1, run: () => slow },
+    { name: 'x', text: 'the x', weight: 1, run: async () => { throw new Error('no file'); } },
+  ], { progress: (_, text) => { seen.push(text); } }), /no file/);
+  const before = seen.length;
+  endSlow();
+  await new Promise((r) => { setTimeout(r, 5); });
+  assert.equal(seen.length, before);
+});
+
 test('a failed stage rejects the load, and a wrong `after` is named', async () => {
   const hooks = { progress: () => {} };
   await assert.rejects(runLoad([{ name: 'x', text: 'the x', weight: 1, run: async () => { throw new Error('no file'); } }], hooks), /no file/);

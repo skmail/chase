@@ -4,6 +4,9 @@ const BASE = '/__agent';
 const HEADERS = { 'Content-Type': 'application/json', 'X-Agent-Bridge': '1' };
 const RECONNECT_MS = 2000;
 
+/** Where the panel stores the session that the user chose last. */
+export const SESSION_KEY = 'agentBridge.session';
+
 export interface Outgoing {
   message: string;
   sessionId?: string;
@@ -31,7 +34,7 @@ export async function sendMessage(out: Outgoing): Promise<string> {
   const { line, typed } = await call<{ line: string; typed: boolean }>('/send', out);
   if (typed) return 'Sent.';
   await navigator.clipboard.writeText(line);
-  return 'No agent session is open. The message is on the clipboard.';
+  return 'No agent session of this project is open. The message is on the clipboard.';
 }
 
 /** The last session that was used, if it is idle; else the first idle one of this project; else the first one. */
@@ -41,6 +44,9 @@ export function pickSession(sessions: readonly Session[], preferred: string | nu
   const pool = here.length ? here : free.length ? free : sessions;
   return pool.find((s) => s.id === preferred) ?? pool[0];
 }
+
+/** For an order that changes files: only a session of this project, the one that the user chose last if it is idle. */
+export const pickOwnSession = (sessions: readonly Session[], preferred: string | null) => pickSession(sessions.filter((s) => s.sameProject), preferred);
 
 async function readLines(res: Response, onLine: (line: string) => void): Promise<void> {
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);

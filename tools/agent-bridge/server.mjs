@@ -148,9 +148,11 @@ const ROUTES = {
 export function createBridge(root) {
   const shared = { root, games: new Set(), waiting: new Map(), ids: { next: 1 } };
   return async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    const route = `${req.method} ${url.pathname}`;
     if (!isTrusted(req)) return send(res, 403, { error: 'forbidden' });
+    // Not `new URL`: it throws for a path such as `//`, and an error here would end the dev server.
+    const url = URL.parse(req.url ?? '/', 'http://localhost');
+    if (!url) return send(res, 400, { error: 'bad path' });
+    const route = `${req.method} ${url.pathname}`;
     if (!Object.hasOwn(ROUTES, route)) return send(res, 404, { error: 'not found' });
     try {
       return await ROUTES[route](req, res, { ...shared, url });
