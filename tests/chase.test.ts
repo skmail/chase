@@ -6,10 +6,10 @@ import { BONE_FLOATS, type Bone } from '../src/engine/animation/skeleton.ts';
 import { Camera } from '../src/engine/camera/camera.ts';
 import { LEGS } from '../src/game/chase/build.ts';
 import { Chase } from '../src/game/chase/chase.ts';
-import { chaseCar, drive } from '../src/game/chase/chase-car.ts';
+import { chaseCar } from '../src/game/chase/chase-car.ts';
 import type { Runner } from '../src/game/chase/runner.ts';
 import { obstacleOf } from '../src/game/world/obstacles.ts';
-import { wayX } from '../src/game/world/land.ts';
+import { heightAt, wayX } from '../src/game/world/land.ts';
 
 const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
 function bonesOf(id: string): Bone[] {
@@ -111,20 +111,21 @@ test('the lion never touches the gazelle, comes near, and falls back, at the spe
 
 test('the chase car drives without a jump, stays behind the lion, and never comes into an animal or the ground', () => {
   const camera = new Camera();
+  // The real land: the camera must not feel its bumps.
+  const drive = new Chase({ lion: bonesOf('lion'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
   let last: number[] = [];
   let speed: number[] = [];
   for (let t = 0; t < 240; t += 1 / 60) {
-    chase.at(t);
-    drive(camera, chase);
-    const now = [camera.position[0], camera.position[1], camera.position[2] + chase.s];
+    drive.at(t);
+    chaseCar(camera, drive);
+    const now = [camera.position[0], camera.position[1], camera.position[2] + drive.s, camera.yaw, camera.pitch, camera.roll];
     const moved = last.length ? now.map((value, k) => (value - last[k]) * 60) : [];
-    if (speed.length) for (const [k, value] of moved.entries()) assert.ok(Math.abs(value - speed[k]) < 0.35, `axis ${k} changes its speed by ${value - speed[k]} m/s in a frame at ${t}`);
+    if (speed.length) for (const [k, value] of moved.entries()) assert.ok(Math.abs(value - speed[k]) < (k < 3 ? 0.12 : 0.03), `axis ${k} changes its speed by ${value - speed[k]} in a frame at ${t}`);
     [last, speed] = [now, moved];
-    // With its shake it still keeps its distance, the picture stays almost level, and it never overtakes.
-    chaseCar(camera, chase);
+    // The picture stays almost level, and the car never overtakes.
     assert.ok(Math.abs(camera.roll) < 0.05, `rolls by ${camera.roll} at ${t}`);
-    assert.ok(-camera.position[2] < chase.lion.s - 0.5, `beside the lion at ${t}`);
-    assert.ok(camera.position[1] - chase.land.height(camera.position[0], -camera.position[2]) > 0.3);
-    for (const { x, s } of [chase.lion, chase.gazelle]) assert.ok(Math.hypot(camera.position[0] - x, camera.position[2] + s) > 2, `too near at ${t}`);
+    assert.ok(-camera.position[2] < drive.lion.s - 0.5, `beside the lion at ${t}`);
+    assert.ok(camera.position[1] - drive.land.height(camera.position[0], -camera.position[2]) > 0.3);
+    for (const { x, s } of [drive.lion, drive.gazelle]) assert.ok(Math.hypot(camera.position[0] - x, camera.position[2] + s) > 2, `too near at ${t}`);
   }
 });

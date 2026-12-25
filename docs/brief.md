@@ -41,7 +41,7 @@ They change over several seconds: soil, plants, weather, time of day and air tog
 
 ## Camera and speed
 
-An invisible camera glides without a cut. (Changed later: it always stays behind the lion, like a car that hunts them, and it shakes a bit.)
+An invisible camera glides without a cut. (Changed later: it always stays behind the lion, like a car that hunts them, smooth like a stabilised follow camera.)
 
 - Inches above the grass beside the animals; low in front of the gazelle with the lion behind it; close behind the flexing shoulders of the lion; higher
   and wider whenever one world blends into the next, to show the changing horizon.

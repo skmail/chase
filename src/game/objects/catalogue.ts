@@ -38,7 +38,7 @@ export const CATALOGUE = [
   { id: 'fern', object: 'fern', preset: 'lady', ...FERN },
   { id: 'bracken', object: 'fern', preset: 'bracken', ...FERN },
   { id: 'forest-bush', object: 'any-bush', preset: 'wild', levels: [5000, 1600, 420], density: 1024, resolution: 512 },
-  { id: 'forest-grass', object: 'grass-clump', preset: 'shortMeadow', settings: { height: 0.34 }, ...PLANT },
+  { id: 'forest-grass', object: 'grass-clump', preset: 'shortMeadow', settings: { height: 0.34 }, ...PLANT, levels: [1500, { triangles: 300, settings: { tillers: 34, width: 0.007 } }, { triangles: 90, settings: { tillers: 16, width: 0.011, crown: 0.09, heads: 0 } }] },
   { id: 'forest-cover', object: 'any-bush', preset: 'groundCover', levels: [4200, 1500, 420], density: 1024, resolution: 512 },
   // Only what lies on this ground is drawn: its fallen leaves and twigs.
   { id: 'litter', object: 'ground', preset: 'forestFloor', settings: { width: 2.4, depth: 2.4, relief: 0, level: 1, leaves: 1, twigs: 1, stones: 0.4, plants: 0 }, levels: [7000, 2200], density: 512, resolution: 512 },

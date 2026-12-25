@@ -61,7 +61,7 @@ One line for each system, in its final form. **Build a system only when its box 
 - **Particles:** on the graphics card: clods, leaves, dust, drops, pollen, fireflies, spores.
 - **Lens:** 4 samples, focus on the animals, motion blur from true velocities, soft halo.
 - **Camera:** a chase car that hunts them, never a cut. It always stays behind the lion: low, high, left, right, near and far,
-  and it shakes with the ground under its wheels. It never goes around to the front. It rises when one world turns into the next.
+  each move eases in and out, and nothing jitters: it follows a calm line like a camera on a stabiliser. It never goes around to the front. It rises when one world turns into the next.
 
 ## Milestones
 
@@ -88,7 +88,7 @@ Rules: final code quality, but only what the current box needs. Do not import or
 ## Decisions of the agent in boxes 2 to 5
 
 - Box 2: the story hangs on the obstacles, one about each 138 m (11 s). The lion strikes 27 m before each one, and the gazelle cuts and leaps over it.
-- Box 2: the camera went around the chase. It stays only behind, like somebody who hunts them with a car, with some shake: see `chase-car.ts`.
+- Box 2: the camera went around the chase. It stays only behind, like somebody who hunts them with a car, smooth and with easing: see `chase-car.ts`.
 - Box 2: the movements of the library have no caller any more. The skeleton of the library stays.
 
 ## Handoff for box 3

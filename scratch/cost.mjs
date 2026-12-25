@@ -1,4 +1,4 @@
-// The true cost of each drawing: time of 30 frames on the card, with the drawing and without it, in turns in one run. 'control' changes nothing and must read as zero.
+// The true cost of each drawing: time of 10 frames on the card, with the drawing and without it, in turns in one run. 'control' changes nothing and must read as zero.
 // Short turns, and the value of the quiet quarter: other programs on the machine disturb the rest.
 import { chromium } from 'playwright-core';
 
@@ -9,8 +9,15 @@ try {
   await page.waitForFunction(() => !document.querySelector('#loading'), null, { timeout: 30_000 });
   const rows = await page.evaluate(async () => {
     const { drawings } = chase.renderer;
-    const [animals, ground] = drawings;
-    const sets = { all: [animals, ground], control: [animals, ground], 'no animals': [ground], 'no ground': [animals], 'sky only': [] };
+    const [animals, things, ground] = drawings;
+    // The same drawing without its shadow, and one that shows no plants smaller than a tree.
+    const calm = (drawing) => ({ prepare: (encoder) => drawing.prepare?.(encoder), draw: (pass) => drawing.draw(pass) });
+    const cascades = (drawing, from) => ({ ...calm(drawing), cast: (pass, c) => { if (c < from) drawing.cast(pass, c); } });
+    const sets = {
+      all: [animals, things, ground], control: [animals, things, ground], 'no things': [animals, ground], 'no thing shadow': [animals, calm(things), ground],
+      'two thing shadows': [animals, cascades(things, 2), ground], 'no ground': [animals, things], 'no animals': [things, ground],
+    };
+    await chase.landAt(0);
     const found = Object.fromEntries(Object.keys(sets).map((name) => [name, []]));
     chase.loop.stop();
     const { queue } = chase.device;
@@ -18,11 +25,11 @@ try {
     // Through the browser, frames wait in its queue and one turn pays for the turn before it. So: many frames in one task, then a wait for the card.
     const turn = async () => {
       const start = performance.now();
-      for (let i = 0; i < 30; i++) chase.loop.show(second += 1 / 60);
+      for (let i = 0; i < 10; i++) chase.loop.show(second = (second + 0.31) % 20);
       await queue.onSubmittedWorkDone();
-      return (performance.now() - start) / 30;
+      return (performance.now() - start) / 10;
     };
-    const end = performance.now() + 20_000;
+    const end = performance.now() + 40_000;
     while (performance.now() < end) for (const [name, set] of Object.entries(sets)) {
       drawings.splice(0, drawings.length, ...set);
       await new Promise((resolve) => { setTimeout(resolve, 20); });
