@@ -18,13 +18,20 @@ choices from the brief, and write each decision here.
 | Technology from the start | World positions stay on the CPU in 64-bit numbers, and the GPU gets them relative to the camera. Generators are worker jobs. Repeated parts are instances. Pipelines compile asynchronously in the load |
 | Objects | World library (MCP server `world`), target raw WebGPU: its buffers and textures go into our own pipelines |
 
-## Frame target
+## Quality target
 
-Creativity first: this target decides about no idea while the look is built. A look is approved, then that same look is
-brought to the target without a visible change. If that is not possible, show the choices.
+The quality of the graphics leads M1. Each choice goes to the better picture and the better motion, and speed decides about nothing.
+The one floor is about 30 fps, because motion cannot be judged below it. The bar is a modern animated feature film, see [docs/brief.md](brief.md).
 
-Target of that second step: **60 fps without dropped frames at 2560 x 1440, pixel ratio 1, on the M1 Pro**, in all five worlds: 16.6 ms for each
-frame. Load time and memory have no limit yet.
+A picture is good enough when all of these are true:
+
+- **Light:** warm sun and cool shade are clearly apart, light goes through leaves, blades and ears, and shade takes the colour of its world.
+- **Contact:** paws, trunks, stones and grass clumps sit in their own shade. Nothing floats.
+- **Depth:** a close, a middle and a far layer in each view, and far things melt into the haze.
+- **Surface:** fur, bark, soil, rock and water look like themselves from 1 m away. All is matte, without shine or repeated tiles.
+- **Life:** the wind moves the plants, the ground answers each step, and nothing pops, flickers or slides.
+
+After each part, compare pictures from several sides with this list, and correct the weakest point first.
 
 Baked objects stay outside git. `bun run bake` makes them from the library sources, and `bun run build` fails when one is missing or old.
 
@@ -33,7 +40,8 @@ Baked objects stay outside git. `bun run bake` makes them from the library sourc
 The dev server has the fixed port 5180 (`bun run dev`). Then:
 
 - `node tools/harness/run.mjs capture`: a picture that repeats exactly.
-- `node tools/harness/run.mjs perf --vsync`: frame times, GPU memory and the cause of each slow frame. Without `--vsync` for the true cost.
+- `node scratch/look.mjs` and `scratch/strip.sh`: many views, or one view at many moments, on one sheet. They need `scratch/probe.config.ts`.
+- `node tools/harness/run.mjs perf --vsync`: only to check the floor of 30 fps.
 - `node tools/harness/run.mjs prove`: the profiler must name faults that are made on purpose.
 
 ## Design of M1
@@ -62,14 +70,15 @@ One line for each system, in its final form. **Build a system only when its box 
   - [x] 2. Our own gallop at 12 m/s, with turn, lean, skid, look back, leap and lunge, and a crane that goes around the chase.
     - New: both animals are solved from fixed steps on the ground, and each round tells one story: near, glance, lunge, cut, leap, away.
     - Weak: no breath, no blink and no ripple of single muscles: the library has no bones for them. The hind feet of the lion pass a log closely.
-    - Cost: about 0.1 ms of script for each frame, nothing on the graphics card.
+    - Cost: 0.03 ms of script in the middle frame (measured in Node, `scratch/gait/time.ts`), nothing on the graphics card.
   - [ ] 3. One world complete around them: ground, shadows, trees, grass.
   - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
-  - [ ] 6. Speed: the approved look of all worlds reaches the frame target, without a visible change against the approved pictures and camera runs.
+  - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
+- [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
 - [ ] The loading screen of the player has the look of the game. Gate: it is seen and approved.
 
-Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. The look comes first: show the strongest version of each thing. The commit message carries its cost, but the cost cuts nothing. Do not invent content, targets or controls: ask.
+Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. The look comes first: show the strongest version of each thing. Note its cost in one line, and cut nothing for it. Do not invent content, targets or controls: ask.
 
 ## Decisions of the agent in boxes 2 to 5
 
