@@ -76,6 +76,10 @@ One line for each system, in its final form. **Build a system only when its box 
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
+- [ ] Give our better animation back to the world library, at the end of the work. Not before:
+  - `send_feedback` for `lion` and `deer`: what was wrong (no fast gallop, hind feet that slide, a sole over the ground), with pictures and numbers.
+  - `send_patch` with our gallop (steps, leg solver, numbers of each build) after it is approved as better, so that the library can take it over.
+  - The same for each other library object whose movement or form we change here. Add it to this list when it happens.
 - [ ] The loading screen of the player has the look of the game. Gate: it is seen and approved.
 
 Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. The look comes first: show the strongest version of each thing. Note its cost in one line, and cut nothing for it. Do not invent content, targets or controls: ask.
