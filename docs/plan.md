@@ -2,7 +2,8 @@
 
 This is the full game, not an MVP: each step is built in its final form, for the full scale below.
 
-State: M1 (the lion chases the gazelle through five worlds). The brief is in [docs/brief.md](brief.md). Build the open boxes in order.
+State: M1, **box 1 is next**. The brief is in [docs/brief.md](brief.md). Do one box, show it in the running game, and wait for
+their answer before the next box.
 
 ## Decisions
 
@@ -34,7 +35,7 @@ The dev server has the fixed port 5180 (`bun run dev`). Then:
 
 ## Design of M1
 
-One line for each system. Final form, for the full scale.
+One line for each system, in its final form. **Build a system only when its box in M1 needs it.**
 
 - **Way:** the chase runs along -z. `wayX(z)` winds, and all worlds, looks, heights and obstacles are pure functions of `z` and the seed, so each moment can be
   shown again. A strip buffer gives the shaders the same numbers for each metre around the camera, relative to a floating origin.
@@ -53,16 +54,34 @@ One line for each system. Final form, for the full scale.
 ## Milestones
 
 - [x] M0 Foundation: loading screen and worker pool, first scene (sky, haze, sun), profiler, repeatable capture, bridge.
-- [ ] M1 The chase. Each box is shown in the running game before the next.
-  - [x] Bake: catalogue of objects, recorder, files, build check
-  - [ ] Way, worlds, land chunks, ground, sky, shadows
-  - [ ] Objects: culling, levels, trees, stones, plants
-  - [ ] Lion and gazelle run: gaits, layers, chase beats, camera crane
-  - [ ] Grass blades, bend field, ripples, water
-  - [ ] Fog volume, beams, glow lights, particles
-  - [ ] Lens: exposure, focus, motion blur, halo
-  - [ ] Frame cost measured in all five worlds, with the slow frames named
-  - [ ] Feedback to the world library for each fault or missing setting found
+- [ ] M1 The chase. Each box ends with something new to see in the running game.
+  - [ ] 1. The baked lion chases the baked gazelle, with real gaits, on simple ground under the sky that is there, and the camera follows. Nothing else.
+  - [ ] 2. Turn, lean, look back, leap and lunge, so that the chase is good to watch.
+  - [ ] 3. One world complete around them: ground, shadows, trees, grass.
+  - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
+  - [ ] 5. The other four worlds, one at a time, with the blend between them.
+  - [ ] 6. Frame cost in all worlds.
 - [ ] The loading screen of the player has the look of the game. Gate: it is seen and approved.
 
-Rules: a feature enters only when it fits its budget. The commit message carries its cost. Do not invent content, targets or controls: ask.
+Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. A feature enters only when it fits its budget. The commit message carries its cost. Do not invent content, targets or controls: ask.
+
+## Handoff for box 1
+
+What is there:
+
+- Finished objects in `public/world`, outside git. `node tools/bake/bake.mjs --check` says if one is missing, `bun run bake` makes it. `manifest.json` has the
+  file name of each id. The ids of this box are `lion` and `gazelle`.
+- `src/game/objects/baked-file.ts`: the form of a file. `readBaked` unpacks it, and it is the worker job `read object`.
+- `src/world-objects/pack/reader.ts`: WGSL that reads the lists of a file: `packedAt` a corner, `movedAt` with bones, `pictureAt` colour and slope. It needs
+  `COMMON` from `src/world-objects/shader.ts`. The bindings of a part and the first number of `bones` are described there. Never edit this folder.
+- `rig` in a file: the skeleton (parents, joints at rest), `moves` (seconds, speed, frames), and for each frame and bone three rows of a matrix. The animals look
+  along +x, and the way goes along -z.
+- The renderer draws only the sky: `src/engine/render/renderer.ts`, started in `src/main.ts`.
+
+What to know:
+
+- The library has no fast gallop. `moves` in each file has the speed at which its feet stand still on the ground. Feet must not slide, so do not
+  just push the animals faster than that.
+- `src/game/world` (land, planting, five worlds) is finished and tested, but nothing calls it. It belongs to boxes 3 and 5. Leave it alone in box 1.
+- Seven notes of feedback are with the world library: triangle limits of `any-tree`, `mushroom`, `reeds` and `fern`, a type error of `any-tree`, a gallop for `lion`, and
+  a gazelle form of `deer`. Call `check_updates` with `into` = the `src` folder of this project at the start of the session.
