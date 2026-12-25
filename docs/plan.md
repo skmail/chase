@@ -76,7 +76,8 @@ One line for each system, in its final form. **Build a system only when its box 
   - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
   - [ ] 5a. More than a path. No bare lane in each world: they run through grass and
-    between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. Each round is made new by the generator.
+    between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. First of them:
+    from time to time the lion jumps onto a rock, pushes off from it and dives at the gazelle as an attack. Each round is made new by the generator.
   - [ ] 5b. Life in each world: groups of animals that live there and react to the chase. The library has deer, hare, fox, crow, eagle,
     zebra, horse, duck, frog and snake. What fits no world is requested from the library, never modelled here.
   - [ ] 5c. A full 3D sound system: takes from ElevenLabs in `scratch/sound/takes`, checked with

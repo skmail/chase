@@ -123,11 +123,11 @@ export class Runner {
     // The back is long in one flight and round in the other one.
     const round = (1 - beat(build.flight + 0.06)) / 2;
     const coil = build.coil * (round - 0.3) * (1 - lunge * 0.4) - lunge * 0.1;
-    const long = build.stretch * (beat(build.flight) + lunge * 1.2);
+    const long = build.stretch * beat(build.flight);
     const bend = (this.headingAt(s + 0.55) - this.headingAt(s - 0.55)) / 2;
     const { pelvis, back, chest } = spine;
     const at = pose.bones[pelvis].at;
-    const high = -build.low + build.bob * beat(build.flight, 2) + leapt - lunge * 0.05 - 0.1 * (this.lean / build.mostLean) ** 2;
+    const high = -build.low + build.bob * beat(build.flight, 2) + leapt - lunge * 0.075 - 0.1 * (this.lean / build.mostLean) ** 2;
     // The body turns around its middle and not around the hips, and a round back lifts it there.
     const angle = rock + coil;
     const arm = at[0] - build.middle;

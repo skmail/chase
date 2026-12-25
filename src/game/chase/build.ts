@@ -36,7 +36,7 @@ export interface Build {
   /** The body runs lower than the object stands at rest, and swings up and down. */
   low: number;
   bob: number;
-  /** Swing of the whole body, bend of the back at each of its two joints, and how much longer the body gets in the long flight. */
+  /** Swing of the whole body, bend of the back at each of its two joints, and the little that the joints of the back give in the long flight. The back gets long because it straightens, never like rubber. */
   rock: number;
   coil: number;
   stretch: number;
@@ -55,12 +55,12 @@ export interface Build {
 /** Heavy: low, with a back that coils like a spring. */
 export const LION: Build = {
   middle: 0, nose: 1.37, rump: 0.85,
-  stride: 4.6, stance: 0.4, snatch: 0.19,
+  stride: 4.6, stance: 0.38, snatch: 0.19,
   beats: { leftHind: 0.06, rightHind: 0.18, rightFront: 0.52, leftFront: 0.65 }, flight: 0.355,
   narrow: { front: 0.075, hind: 0.085 }, ahead: { front: -0.02, hind: 0.02 },
   lift: { front: 0.2, hind: 0.16 }, lead: { front: 0.3, hind: 0.34 }, curl: { front: 1.25, hind: 1 },
   toe: { ahead: 0.13, down: 0.09 }, rollOff: 0.75,
-  low: 0.125, bob: 0.045, rock: 0.11, coil: 0.4, stretch: 0.07,
+  low: 0.13, bob: 0.045, rock: 0.11, coil: 0.45, stretch: 0.012,
   blade: { slide: 0.07, rise: 0.035 },
   neck: { low: -0.42, head: 0.1 }, tail: { lift: 0.35, wave: 0.16, curve: -0.02 },
   lean: 0.85, mostLean: 0.55, skid: 0.16,
@@ -75,7 +75,7 @@ export const GAZELLE: Build = {
   narrow: { front: 0.035, hind: 0.045 }, ahead: { front: -0.03, hind: 0.02 },
   lift: { front: 0.2, hind: 0.17 }, lead: { front: 0.26, hind: 0.3 }, curl: { front: 1.5, hind: 1.3 },
   toe: { ahead: 0.06, down: 0.097 }, rollOff: 0.8,
-  low: 0.06, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.025,
+  low: 0.06, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.006,
   blade: { slide: 0.03, rise: 0.012 },
   neck: { low: -0.12, head: 0.05 }, tail: { lift: 0.9, wave: 0.2, curve: 0.08 },
   lean: 1, mostLean: 0.75, skid: 0,
