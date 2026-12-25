@@ -1,0 +1,132 @@
+import type { Camera } from '../camera/camera.ts';
+
+/** A place in the world. The sound follows it when it moves. The world goes along -z. */
+export interface SoundPlace { x: number; y: number; s: number }
+export interface Shot {
+  buffer: AudioBuffer;
+  /** The part of the buffer that sounds, in seconds. */
+  from: number;
+  seconds: number;
+  gain: number;
+  /** 1 is the tone of the recording. */
+  rate: number;
+  /** How much of it the place gives back. */
+  echo: number;
+  /** Metres in which it stays as loud as the recording. */
+  near: number;
+}
+
+/** Sounds at the same time. When all are busy, the one that ends first gives its place. */
+const VOICES = 32;
+/** Seconds in which a moving sound glides to its new place: about two frames. */
+const GLIDE = 0.03;
+
+interface Voice { panner: PannerNode; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number }
+
+/** The ears are the camera. All sounds go through one mix that cannot get too loud. */
+export class AudioOut {
+  readonly context: BaseAudioContext;
+  private readonly mix: DynamicsCompressorNode;
+  private readonly master: GainNode;
+  private readonly sent: GainNode;
+  private readonly voices: Voice[];
+  private readonly ears: [x: number, y: number, z: number] = [0, 0, 0];
+
+  constructor(context: BaseAudioContext, level: number) {
+    this.context = context;
+    this.mix = new DynamicsCompressorNode(context, { threshold: -14, ratio: 5, knee: 12, attack: 0.004, release: 0.18 });
+    this.master = new GainNode(context, { gain: level });
+    this.sent = new GainNode(context);
+    this.master.connect(this.mix).connect(context.destination);
+    this.voices = Array.from({ length: VOICES }, () => this.makeVoice());
+  }
+
+  private makeVoice(): Voice {
+    const { context } = this;
+    const panner = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 4, rolloffFactor: 1 });
+    const gain = new GainNode(context);
+    const echo = new GainNode(context);
+    gain.connect(panner).connect(this.master);
+    gain.connect(echo).connect(this.sent);
+    return { panner, gain, echo, source: null, place: { x: 0, y: 0, s: 0 }, until: 0 };
+  }
+
+  /** A place that gives sound back. The answer sets how much of it is heard. */
+  addEcho(samples: Float32Array<ArrayBuffer>): AudioParam {
+    const { context } = this;
+    const long = samples.length / 2;
+    const buffer = new AudioBuffer({ length: long, numberOfChannels: 2, sampleRate: context.sampleRate });
+    for (let side = 0; side < 2; side++) buffer.copyToChannel(samples.subarray(side * long, (side + 1) * long), side);
+    const back = new GainNode(context, { gain: 0 });
+    this.sent.connect(new ConvolverNode(context, { buffer })).connect(back).connect(this.master);
+    return back.gain;
+  }
+
+  /** A loop around the listener that never ends. The answer is its level. */
+  addBed(buffer: AudioBuffer): AudioParam {
+    const { context } = this;
+    const gain = new GainNode(context, { gain: 0 });
+    const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+    // The other side hears the same wind a few seconds later: that makes one microphone wide.
+    const later = new AudioBufferSourceNode(context, { buffer, loop: true });
+    source.connect(new StereoPannerNode(context, { pan: -0.75 })).connect(gain);
+    later.connect(new StereoPannerNode(context, { pan: 0.75 })).connect(gain);
+    gain.connect(this.master);
+    source.start();
+    later.start(0, buffer.duration * 0.43);
+    return gain.gain;
+  }
+
+  play(shot: Shot, place: SoundPlace): void {
+    const { context } = this;
+    const now = context.currentTime;
+    let voice = this.voices[0];
+    for (const other of this.voices) if (other.until < voice.until) voice = other;
+    voice.source?.disconnect();
+    const source = new AudioBufferSourceNode(context, { buffer: shot.buffer, playbackRate: shot.rate });
+    source.connect(voice.gain);
+    voice.source = source;
+    voice.place = place;
+    voice.until = now + shot.seconds / shot.rate;
+    voice.gain.gain.value = shot.gain;
+    voice.echo.gain.value = shot.echo;
+    voice.panner.refDistance = shot.near;
+    this.put(voice, 0);
+    source.start(now, shot.from, shot.seconds);
+  }
+
+  /** Each frame: the ears go with the camera, and each sound stays at its place in the world. */
+  hear({ position, yaw, pitch }: Camera): void {
+    const { listener, currentTime: now } = this.context;
+    for (let k = 0; k < 3; k++) this.ears[k] = position[k];
+    const flat = Math.cos(pitch);
+    listener.forwardX.setTargetAtTime(-Math.sin(yaw) * flat, now, GLIDE);
+    listener.forwardY.setTargetAtTime(Math.sin(pitch), now, GLIDE);
+    listener.forwardZ.setTargetAtTime(-Math.cos(yaw) * flat, now, GLIDE);
+    for (const voice of this.voices) if (voice.until > now) this.put(voice, GLIDE);
+  }
+
+  /** Relative to the camera, so an endless world stays exact. */
+  private put({ panner, place }: Voice, glide: number): void {
+    const now = this.context.currentTime;
+    const { positionX, positionY, positionZ } = panner;
+    const [x, y, z] = [place.x - this.ears[0], place.y - this.ears[1], -place.s - this.ears[2]];
+    if (glide > 0) {
+      positionX.setTargetAtTime(x, now, glide);
+      positionY.setTargetAtTime(y, now, glide);
+      positionZ.setTargetAtTime(z, now, glide);
+      return;
+    }
+    for (const param of [positionX, positionY, positionZ]) param.cancelScheduledValues(now);
+    positionX.setValueAtTime(x, now);
+    positionY.setValueAtTime(y, now);
+    positionZ.setValueAtTime(z, now);
+  }
+}
+
+/** A browser lets a page sound only after a click or a key. A hidden page is silent, because its game waits too. */
+export function wakeWithPlayer(context: AudioContext): void {
+  const follow = () => { void (document.hidden ? context.suspend() : context.resume()); };
+  for (const event of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(event, follow, { passive: true });
+  document.addEventListener('visibilitychange', follow);
+}

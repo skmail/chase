@@ -1,4 +1,5 @@
 import type { JobRegistry } from '../engine/jobs/job-types.ts';
+import { makeEcho } from '../engine/audio/echo.ts';
 import { readBaked } from '../game/objects/baked-file.ts';
 import { makeChunk } from '../game/world/chunk-job.ts';
 
@@ -9,6 +10,7 @@ import { makeChunk } from '../game/world/chunk-job.ts';
 export const jobs = {
   'read object': readBaked,
   'make land': makeChunk,
+  'make echo': makeEcho,
 } satisfies JobRegistry;
 
 export type Jobs = typeof jobs;

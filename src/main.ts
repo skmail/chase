@@ -1,6 +1,7 @@
 import { showLoadView, addLoadReport } from './dev/load-view/load-view.ts';
 import { GpuWatch } from './dev/perf/watch-gpu.ts';
 import { describeChase, watchFrom } from './dev/scene/look-at-chase.ts';
+import { AudioOut, wakeWithPlayer } from './engine/audio/audio-out.ts';
 import { Camera } from './engine/camera/camera.ts';
 import { openGpu } from './engine/gpu/open-gpu.ts';
 import { JobPool } from './engine/jobs/job-pool.ts';
@@ -12,10 +13,13 @@ import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
 import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import type { Manifest } from './game/objects/baked-file.ts';
+import { ChaseSound, ECHOES, readSounds } from './game/sound/chase-sound.ts';
 import type { Jobs } from './jobs/registry.ts';
 
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
 const FRAME_MS = 1000 / 60;
+/** The whole mix is quiet, with room for the snarl. */
+const LOUDNESS = 0.8;
 
 // Development only, and before the first worker starts: it shows what each worker does. `?loading=player` shows the player's screen.
 if (import.meta.env.DEV) showLoadView();
@@ -38,15 +42,26 @@ let renderer: Renderer;
 let files: SceneFiles;
 let pipelines: ScenePipelines;
 let scene: ChaseScene;
+let sound: ChaseSound;
+let speakers: AudioContext;
 const loop = new FrameLoop((seconds) => {
   scene.at(seconds, camera, renderer.look);
   renderer.draw(camera, seconds);
+  // Before the first click or key there is no sound, and nothing waits to be heard later.
+  if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
 }, profiler);
 
 async function readObjects(): Promise<void> {
   const manifest = await (await fetch('/world/manifest.json')).json() as Manifest;
   const read = await Promise.all(SCENE_OBJECTS.map(async (id) => [id, await pool.run('read object', `/world/${manifest[id]}`)] as const));
   files = new Map(read);
+}
+
+async function readSound(): Promise<void> {
+  speakers = new AudioContext({ latencyHint: 'interactive' });
+  const [files, ...echoes] = await Promise.all([readSounds(speakers), ...ECHOES.map((echo) => pool.run('make echo', { ...echo, rate: speakers.sampleRate }))]);
+  sound = new ChaseSound(new AudioOut(speakers, LOUDNESS), files, echoes);
+  wakeWithPlayer(speakers);
 }
 
 async function startRenderer(): Promise<void> {
@@ -94,10 +109,11 @@ const stages: LoadStage[] = [
   { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
   { name: 'objects', text: 'Loading', weight: 3, run: readObjects },
   { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
+  { name: 'sound', text: 'Loading', weight: 1, run: readSound },
   { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
   // The loading screen goes only after the GPU finished a real frame.
   { name: 'land', text: 'Loading', weight: 3, after: ['scene'], run: () => scene.landAt(0) },
-  { name: 'first frame', text: 'Loading', weight: 1, after: ['land'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
+  { name: 'first frame', text: 'Loading', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
 ];
 
 try {
