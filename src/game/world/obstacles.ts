@@ -16,6 +16,9 @@ const KINDS = [
   { id: 'moss-log', height: 0.76, scale: 1.05, turn: 0 },
 ] as const satisfies readonly { id: ObjectId; height: number; scale: number; turn: number }[];
 
+/** Each object that can lie across the way, once. */
+export const OBSTACLE_KINDS = [...new Set(KINDS.map(({ id }) => id))];
+
 export function obstacleOf(index: number): Obstacle {
   const s = index * OBSTACLE_STEP + 62 + (hash(index, 1, 5) - 0.5) * 30;
   const shares = sharesAt(s);

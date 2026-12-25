@@ -14,6 +14,7 @@ import { ChaseScene, makeScenePipelines, type SceneFiles, type ScenePipelines } 
 import { LATE_AFTERNOON } from './game/look.ts';
 import type { Manifest } from './game/objects/baked-file.ts';
 import type { ObjectId } from './game/objects/catalogue.ts';
+import { OBSTACLE_KINDS } from './game/world/obstacles.ts';
 import type { Jobs } from './jobs/registry.ts';
 
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
@@ -48,8 +49,8 @@ const loop = new FrameLoop((seconds) => {
 async function readObjects(): Promise<void> {
   const manifest = await (await fetch('/world/manifest.json')).json() as Manifest;
   const at = (id: ObjectId) => `/world/${manifest[id]}`;
-  const [lion, gazelle, land] = await Promise.all([pool.run('read animal', at('lion')), pool.run('read animal', at('gazelle')), pool.run('read object', at('land-earth'))]);
-  files = { lion, gazelle, land };
+  const [lion, gazelle, land, ...obstacles] = await Promise.all([pool.run('read object', at('lion')), pool.run('read object', at('gazelle')), pool.run('read object', at('land-earth')), ...OBSTACLE_KINDS.map((id) => pool.run('read object', at(id)))]);
+  files = { lion, gazelle, land, obstacles };
 }
 
 async function startRenderer(): Promise<void> {

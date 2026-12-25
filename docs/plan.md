@@ -2,8 +2,8 @@
 
 This is the full game, not an MVP: each step is built in its final form, for the full scale below.
 
-State: M1, **box 2 is next**. The brief is in [docs/brief.md](brief.md). Do one box, show it in the running game, and wait for
-their answer before the next box.
+State: M1, **box 3 is next**. The brief is in [docs/brief.md](brief.md). Decide open
+choices from the brief, and write each decision here.
 
 ## Decisions
 
@@ -59,9 +59,10 @@ One line for each system, in its final form. **Build a system only when its box 
 - [x] M0 Foundation: loading screen and worker pool, first scene (sky, haze, sun), profiler, repeatable capture, bridge.
 - [ ] M1 The chase. Each box ends with something new to see in the running game.
   - [x] 1. The baked lion chases the baked gazelle, with real gaits, on simple ground under the sky that is there, and the camera follows. Nothing else.
-  - [ ] 2. Turn, lean, look back, leap and lunge, so that the chase is good to watch.
-    First our own gallop for both animals at hunting speed, about 12 m/s (creativity first): long flight phases, a lion's back
-    that coils and stretches, light high bounds of the gazelle, feet that do not slide. Then the turns, leaps and lunges on top of it.
+  - [x] 2. Our own gallop at 12 m/s, with turn, lean, skid, look back, leap and lunge, and a crane that goes around the chase.
+    - New: both animals are solved from fixed steps on the ground, and each round tells one story: near, glance, lunge, cut, leap, away.
+    - Weak: no breath, no blink and no ripple of single muscles: the library has no bones for them. The hind feet of the lion pass a log closely.
+    - Cost: about 0.1 ms of script for each frame, nothing on the graphics card.
   - [ ] 3. One world complete around them: ground, shadows, trees, grass.
   - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
@@ -70,15 +71,18 @@ One line for each system, in its final form. **Build a system only when its box 
 
 Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. The look comes first: show the strongest version of each thing. The commit message carries its cost, but the cost cuts nothing. Do not invent content, targets or controls: ask.
 
-## Handoff for box 2
+## Decisions of the agent in boxes 2 to 5
 
-- `src/game/chase/chase.ts`: where both animals are, a pure function of time. The step comes from the way (`stride`), so feet cannot slide.
-- `src/engine/animation/skeleton.ts`: `Pose.play` fills the joints, `Pose.write` makes the bones. Layers (turn, lean, look back) belong between the two.
-- `src/game/objects/read-animal.ts`: load job of an animal. It corrects two faults of the library: sliding hind feet (`true-feet.ts`) and a sole over the ground.
-- `src/game/render`: `packed-object.ts` brings finished objects to the card, `animals.ts` draws actors, `ground.ts` is the flat ground until box 3.
-- `src/game/chase/follow-camera.ts`: one take from behind. `src/dev/scene/look-at-chase.ts`: other sides, for the tools.
-- The library has no fast gallop. `Run` and `Leap` carry the chase at 4.4 m/s. Real hunting speed needs a gallop of our own.
-- `src/game/world` (land, planting, five worlds) is finished and tested, but nothing calls it. It belongs to boxes 3 and 5.
-- Many views at once: `scratch/look.mjs`, on the server of `scratch/probe.config.ts`.
-- Call `check_updates` with `into` = the `src` folder of this project at the start of the session.
-- Open: `run.mjs prove` does not name a shader compile that is made on purpose. Cause not known: the change of box 1, or a busy machine.
+- Box 2: the story hangs on the obstacles, one about each 138 m (11 s). The lion strikes 27 m before each one, and the gazelle cuts and leaps over it.
+- Box 2: the crane goes around the chase once in 58 s, always in the same direction. It backs off when the gap opens and comes near when it closes.
+- Box 2: the movements of the library have no caller any more. The skeleton of the library stays.
+
+## Handoff for box 3
+
+- `src/game/chase/story.ts`: gap, cuts, glances and leaps as functions of the way. `rhythm.ts`: the steps on the ground that fit them. `runner.ts`: the pose.
+  `build.ts`: all numbers of both animals. `crane.ts`: the camera. `src/engine/animation/leg.ts`: the solver of a leg.
+- `Land` in `runner.ts` is where the ground of box 3 comes in: `wayX` and `height`. Feet, body and camera use it already.
+- `src/game/render/things.ts` draws only the obstacles. Box 3 replaces its source of places with the chunks of `src/game/world/chunk-job.ts`.
+- `scratch/strip.sh` shows one view at many moments, `scratch/look.mjs` many views, `scratch/gait/worst.ts` the worst number of each rule of the feet.
+- Many views use the server of `scratch/probe.config.ts` (port 5181).
+- Open: `run.mjs prove` does not name a shader compile that is made on purpose. Cause not known.

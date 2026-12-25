@@ -1,0 +1,81 @@
+import type { LegStyle } from '../../engine/animation/leg.ts';
+
+export type LegName = 'leftHind' | 'rightHind' | 'leftFront' | 'rightFront';
+export const LEGS: readonly LegName[] = ['leftHind', 'rightHind', 'leftFront', 'rightFront'];
+
+/** How an animal is built and how it gallops. Lengths in metres, angles in radians, and `phase` is a part of one stride. */
+export interface Build {
+  /** The middle of the trunk along the body: this point goes over the way. */
+  middle: number;
+  /** From the middle to the nose, and to the rump. */
+  nose: number;
+  rump: number;
+  /** Metres of one stride. */
+  stride: number;
+  /** Half of the way of the body over a foot that stands. */
+  stance: number;
+  /** Part of a swing in which the foot gets its speed: the longer, the farther it trails behind and reaches ahead. */
+  snatch: number;
+  /** The middle of the time on the ground of each foot. First the hind feet push, then a flight with a long body, then the front feet catch it. */
+  beats: Record<LegName, number>;
+  /** The middle of the flight with the long body. All leaps are in this place of the stride. */
+  flight: number;
+  /** A foot stands so far beside the middle of its own way, and so far ahead of its hip. */
+  narrow: { front: number; hind: number };
+  ahead: { front: number; hind: number };
+  /** How high the feet come up between two steps. */
+  lift: { front: number; hind: number };
+  /** The turn of the lifted foot: its toes hang behind. */
+  curl: { front: number; hind: number };
+  /** From the foot joint to the point where the toes leave the ground. */
+  toe: { ahead: number; down: number };
+  /** The heel comes up by this angle before the foot leaves the ground. */
+  rollOff: number;
+  /** The body runs lower than the object stands at rest, and swings up and down. */
+  low: number;
+  bob: number;
+  /** Swing of the whole body, bend of the back at each of its two joints, and how much longer the body gets in the long flight. */
+  rock: number;
+  coil: number;
+  stretch: number;
+  /** The shoulder blades slide along the chest and come up over a leg that carries. */
+  blade: { slide: number; rise: number };
+  neck: { low: number; head: number };
+  tail: { lift: number; wave: number; curve: number };
+  /** Part of the angle that a rider would lean in a turn, and the most of it. */
+  lean: number;
+  mostLean: number;
+  /** A paw in a fast corner slides to the outside by at most so many metres. */
+  skid: number;
+  legs: { front: LegStyle; hind: LegStyle };
+}
+
+/** Heavy: low, with a back that coils like a spring. */
+export const LION: Build = {
+  middle: 0, nose: 1.37, rump: 0.85,
+  stride: 4.6, stance: 0.4, snatch: 0.19,
+  beats: { leftHind: 0.08, rightHind: 0.165, rightFront: 0.545, leftFront: 0.625 }, flight: 0.355,
+  narrow: { front: 0.075, hind: 0.085 }, ahead: { front: -0.02, hind: 0.02 },
+  lift: { front: 0.2, hind: 0.16 }, curl: { front: 1.25, hind: 1 },
+  toe: { ahead: 0.13, down: 0.09 }, rollOff: 0.75,
+  low: 0.115, bob: 0.045, rock: 0.11, coil: 0.4, stretch: 0.07,
+  blade: { slide: 0.07, rise: 0.035 },
+  neck: { low: -0.42, head: 0.1 }, tail: { lift: 0.35, wave: 0.16, curve: -0.02 },
+  lean: 0.85, mostLean: 0.55, skid: 0.16,
+  legs: { front: { bulge: 1, follow: 0.55, fold: 0.1 }, hind: { bulge: -1, follow: 0.75, fold: 1.6 } },
+};
+
+/** Light: high bounds on thin straight legs, and an even back. */
+export const GAZELLE: Build = {
+  middle: -0.3, nose: 1.05, rump: 0.43,
+  stride: 4.7, stance: 0.34, snatch: 0.13,
+  beats: { leftHind: 0.12, rightHind: 0.18, rightFront: 0.55, leftFront: 0.62 }, flight: 0.355,
+  narrow: { front: 0.035, hind: 0.045 }, ahead: { front: -0.03, hind: 0.02 },
+  lift: { front: 0.2, hind: 0.17 }, curl: { front: 1.5, hind: 1.3 },
+  toe: { ahead: 0.06, down: 0.097 }, rollOff: 0.8,
+  low: 0.06, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.025,
+  blade: { slide: 0.03, rise: 0.012 },
+  neck: { low: -0.12, head: 0.05 }, tail: { lift: 0.9, wave: 0.2, curve: 0.08 },
+  lean: 1, mostLean: 0.75, skid: 0,
+  legs: { front: { bulge: 1, follow: 0.6, fold: 0.5 }, hind: { bulge: -1, follow: 0.75, fold: 1.7 } },
+};

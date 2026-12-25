@@ -1,6 +1,5 @@
 // Many views of the running game from one browser, on one sheet. The proof that a picture repeats is `tools/harness/run.mjs capture`.
 //   node scratch/look.mjs <name> <view>...   a view is second[:object][:from x,y,z][:to x,y,z][:fov], for example 6  6:lion  6::5,1.2,1:0,0.6,0
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 
@@ -31,5 +30,20 @@ for (const [i, text] of views.entries()) {
   files.push(`scratch/shots/${name}-${i}.jpg`);
   fs.writeFileSync(files.at(-1), Buffer.from(data.split(',')[1], 'base64'));
 }
+// One sheet, 1260 px wide: tiles without borders, in reading order.
+const sheet = await page.evaluate(async (pictures) => {
+  const columns = pictures.length > 4 ? 3 : pictures.length > 1 ? 2 : 1;
+  const [w, h] = [1260 / columns, (1260 / columns) * 9 / 16];
+  const all = document.createElement('canvas');
+  [all.width, all.height] = [1260, Math.ceil(pictures.length / columns) * h];
+  const pen = all.getContext('2d');
+  for (const [i, text] of pictures.entries()) {
+    const picture = new Image();
+    picture.src = `data:image/jpeg;base64,${text}`;
+    await picture.decode();
+    pen.drawImage(picture, (i % columns) * w, Math.floor(i / columns) * h, w - 2, h - 2);
+  }
+  return all.toDataURL('image/jpeg', 0.88).split(',')[1];
+}, files.map((file) => fs.readFileSync(file).toString('base64')));
+fs.writeFileSync(`scratch/shots/${name}.jpg`, Buffer.from(sheet, 'base64'));
 await browser.close();
-console.log(execFileSync('node', ['tools/q.mjs', 'sheet', `scratch/shots/${name}.jpg`, ...files]).toString().trim());

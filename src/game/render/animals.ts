@@ -1,7 +1,6 @@
-import { BONE_FLOATS, Pose, type Clip, type Place } from '../../engine/animation/skeleton.ts';
+import { BONE_FLOATS, type Pose } from '../../engine/animation/skeleton.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
-import type { Animal } from '../objects/read-animal.ts';
 import { ACTOR_BONES, ANIMALS_WGSL } from './animals.wgsl.ts';
 import type { PackedPart } from './packed-object.ts';
 
@@ -30,21 +29,14 @@ export async function makeAnimalPipelines(device: GPUDevice, frame: GPUBindGroup
 /** One animal in the world. Its number is its place in the list of all bones. */
 export class Actor {
   readonly parts: PackedPart[] = [];
-  private readonly sole: number;
   private readonly pose: Pose;
 
-  constructor({ rig, tracks, sole }: Pick<Animal, 'rig' | 'tracks' | 'sole'>) {
-    if (rig.boneCount > ACTOR_BONES) throw new Error(`An actor has room for ${ACTOR_BONES} bones, and this one has ${rig.boneCount}.`);
-    this.sole = sole;
-    this.pose = new Pose(rig.skeleton, tracks);
+  constructor(pose: Pose) {
+    if (pose.bones.length > ACTOR_BONES) throw new Error(`An actor has room for ${ACTOR_BONES} bones, and this one has ${pose.bones.length}.`);
+    this.pose = pose;
   }
 
-  /** `place` is where the soles stand, relative to the camera. */
-  move(bones: Float32Array, number: number, clip: Clip, { phase, place }: { phase: number; place: Place }): void {
-    place.y -= this.sole;
-    this.pose.play(clip, phase);
-    this.pose.write(bones, HEAD_FLOATS + number * ACTOR_FLOATS, place);
-  }
+  write(bones: Float32Array, number: number): void { this.pose.write(bones, HEAD_FLOATS + number * ACTOR_FLOATS); }
 }
 
 /** Draws all animals. Their bones go to the card in one upload for each frame. */
