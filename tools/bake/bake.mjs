@@ -19,7 +19,7 @@ if (asked.includes('--check')) {
 fs.mkdirSync(folder, { recursive: true });
 const ids = asked.length > 0 ? asked : missingFiles(wanted);
 /** Pages that build side by side. Each has workers of its own. */
-const HANDS = 3;
+const HANDS = 4;
 const server = await createServer({ configFile: false, server: { port: 5199, hmr: false, watch: null }, worker: { format: 'es' }, optimizeDeps: { noDiscovery: true }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--enable-gpu', '--use-angle=metal'] });

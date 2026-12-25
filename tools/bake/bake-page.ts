@@ -34,7 +34,10 @@ function partOf(writer: BakedWriter, part: PackedObject['parts'][number], withTh
 async function bake(order: ObjectOrder): Promise<{ bytes: Uint8Array; about: string }> {
   const world = createPackedWorld(createRecorder(), { density: order.density, resolution: order.resolution, workers: 2 });
   const { object, preset, settings, seed, moves } = order;
-  const built = await Promise.all(order.levels.map((triangles) => world.build({ object, preset, settings, seed, triangles, ...(moves && { moves }) })));
+  const built = await Promise.all(order.levels.map((level) => {
+    const { triangles, settings: own } = typeof level === 'number' ? { triangles: level, settings: {} } : level;
+    return world.build({ object, preset, settings: { ...settings, ...own }, seed, triangles, ...(moves && { moves }) });
+  }));
   await Promise.all(built.map(({ sharp }) => sharp));
   const writer = new BakedWriter();
   const surfaces: Record<string, BakedSurface> = {};

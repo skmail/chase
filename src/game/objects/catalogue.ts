@@ -1,20 +1,28 @@
 /** Every object of the world library that the game uses. `bun run bake` makes a file of each, and the game only reads the files. */
+type Settings = Record<string, number | string | boolean>;
+/** Triangles, or triangles with other settings: the generator keeps a low limit only when the object itself has fewer branches or leaves. */
+export type Level = number | { triangles: number; settings: Settings };
+
 export interface ObjectOrder {
   /** Name in the game, and of its file. */
   id: string;
   object: string;
   preset: string;
-  settings?: Record<string, number | string | boolean>;
+  settings?: Settings;
   seed?: number;
   /** Triangles of each level of detail, the finest first. */
-  levels: readonly number[];
+  levels: readonly Level[];
   /** Points for each metre of a surface, and the most along one side of a texture. The camera comes closer to an animal than to a tree. */
   density: number;
   resolution: 256 | 512 | 1024 | 2048;
   moves?: readonly string[];
 }
 
-const TREE = { levels: [9000, 3200, 900], density: 512, resolution: 1024 } as const;
+/** The far crown: few boughs without side branches, and large leaves that cover the same area. */
+const FAR_TREE = { triangles: 900, settings: { boughs: 7, forks: 1, leaf: 0.3 } } as const;
+const TREE = { levels: [9000, 3200, FAR_TREE], density: 512, resolution: 1024 } as const;
+const FERN = { levels: [2600, 900, { triangles: 260, settings: { fronds: 7, pairs: 8, feathered: 0 } }], density: 1024, resolution: 512 } as const;
+const REED = { levels: [5200, 1700, { triangles: 420, settings: { density: 0.3, leafWide: 2 } }], density: 1024, resolution: 512 } as const;
 const PLANT = { levels: [2600, 900, 260], density: 1024, resolution: 512 } as const;
 const ROCK = { levels: [6000, 1500, 400], density: 512, resolution: 1024 } as const;
 const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
@@ -27,8 +35,8 @@ export const CATALOGUE = [
   { id: 'forest-oak', object: 'any-tree', preset: 'oak', settings: { height: 21, width: 0.72, clear: 0.42, girth: 0.05, crook: 0.6 }, seed: 3, ...TREE },
   { id: 'forest-tall', object: 'any-tree', preset: 'birch', settings: { height: 24, clear: 0.5, width: 0.42, girth: 0.03, bark: '#6d6152', foliage: '#5f7d36' }, seed: 5, ...TREE },
   { id: 'forest-young', object: 'any-tree', preset: 'oak', settings: { height: 8, width: 0.8, clear: 0.22, girth: 0.025, crook: 0.5, foliage: '#6b8a3c' }, seed: 9, ...TREE },
-  { id: 'fern', object: 'fern', preset: 'lady', ...PLANT },
-  { id: 'bracken', object: 'fern', preset: 'bracken', ...PLANT },
+  { id: 'fern', object: 'fern', preset: 'lady', ...FERN },
+  { id: 'bracken', object: 'fern', preset: 'bracken', ...FERN },
   { id: 'forest-bush', object: 'any-bush', preset: 'wild', levels: [5000, 1600, 420], density: 1024, resolution: 512 },
   { id: 'moss-log', object: 'fallen-log', preset: 'mossyRotten', settings: { length: 5.6, width: 0.62, branches: 5, branchLength: 0.35 }, ...ROCK },
   { id: 'moss-rock', object: 'boulder', preset: 'rounded', settings: { moss: 0.65 }, ...ROCK },
@@ -45,14 +53,14 @@ export const CATALOGUE = [
   { id: 'scrub', object: 'any-bush', preset: 'winter', settings: { height: 0.7, width: 1.1, depth: 1.1, bark: '#8d7a62', cover: 0.12, foliage: '#8f8b56', leaf: 0.02 }, levels: [5000, 1600, 420], density: 1024, resolution: 512 },
   { id: 'dead-tree', object: 'any-tree', preset: 'dead', settings: { height: 6 }, ...TREE },
 
-  { id: 'cattails', object: 'reeds', preset: 'cattails', levels: [5200, 1700, 420], density: 1024, resolution: 512 },
-  { id: 'reeds', object: 'reeds', preset: 'bed', settings: { age: 0.35 }, levels: [5200, 1700, 420], density: 1024, resolution: 512 },
-  { id: 'sedge', object: 'reeds', preset: 'sedge', ...PLANT },
+  { id: 'cattails', object: 'reeds', preset: 'cattails', ...REED },
+  { id: 'reeds', object: 'reeds', preset: 'bed', settings: { age: 0.35 }, ...REED },
+  { id: 'sedge', object: 'reeds', preset: 'sedge', levels: [2700, { triangles: 900, settings: { density: 0.4, leafWide: 1.8 } }, { triangles: 260, settings: { density: 0.12, leafWide: 2 } }], density: 1024, resolution: 512 },
   { id: 'mangrove', object: 'any-tree', preset: 'mangrove', settings: { height: 10, crook: 1, cover: 0.45, foliage: '#5c6b45', bark: '#5f584e' }, seed: 4, ...TREE },
   { id: 'swamp-willow', object: 'any-tree', preset: 'willow', settings: { height: 12, crook: 1, cover: 0.5, foliage: '#66754a', bark: '#575048' }, seed: 6, ...TREE },
 
   { id: 'ancient-oak', object: 'any-tree', preset: 'oak', settings: { height: 18, width: 1, clear: 0.3, girth: 0.1, flare: 1, crook: 1, bark: '#4d4a4a', foliage: '#3c5548' }, seed: 11, ...TREE },
-  { id: 'glow-blue', object: 'mushroom', preset: 'blue fantasy', settings: { group: 9, spread: 0.7 }, levels: [5000, 1400, 350], density: 2048, resolution: 512 },
+  { id: 'glow-blue', object: 'mushroom', preset: 'blue fantasy', settings: { group: 9, spread: 0.7 }, levels: [5000, 1400], density: 2048, resolution: 512 },
   { id: 'glow-amber', object: 'mushroom', preset: 'slim group', settings: { height: 0.24, group: 12, spread: 0.6, skin: '#e09a3c', edge: '#ffd58a', gill: '#ffdf9e', stem: '#e8c892' }, levels: [5000, 1400, 350], density: 2048, resolution: 512 },
   { id: 'glow-bell', object: 'any-plant', preset: 'tulip', settings: { height: 0.6, stems: 5, bloom: 5, bell: 1, nod: 0.9, petals: 6, flowerSize: 0.16, flower: '#58c8d8', middle: '#bff4ff', foliage: '#2f5a50' }, ...PLANT },
 

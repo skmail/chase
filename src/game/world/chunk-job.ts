@@ -1,0 +1,157 @@
+import { CATALOGUE } from '../objects/catalogue.ts';
+import { COLUMNS, distanceOf, heightBeside, wayX, WATER } from './land.ts';
+import { clamp, Dice, noise, smooth } from './noise.ts';
+import { obstacleOf, OBSTACLE_STEP } from './obstacles.ts';
+import { PLANTINGS, type Planting } from './planting.ts';
+import { sharesAt, WORLDS } from './worlds.ts';
+
+/** Metres of the way in one chunk, with a row of corners for each metre. */
+export const CHUNK = 48;
+export const ROWS = CHUNK + 1;
+/** The shade on the ground under plants and stones: a point for each half metre, 32 m to both sides. */
+export const SHADE_WIDTH = 128;
+export const SHADE_ROWS = CHUNK * 2;
+/** Numbers of one thing: x, y, z in the chunk, size, turn, lean along x and z, and its kind with its own number from 0 to 1. */
+export const THING_FLOATS = 8;
+export const MOST_THINGS = 3600;
+
+export interface ChunkInput { chunk: number }
+export interface Chunk {
+  chunk: number;
+  /** For each corner: height, slope along x and along z, and wetness of the ground. */
+  land: Float32Array<ArrayBuffer>;
+  shade: Uint8Array<ArrayBuffer>;
+  things: Float32Array<ArrayBuffer>;
+  count: number;
+  low: number;
+  high: number;
+}
+
+const KIND = new Map<string, number>(CATALOGUE.map(({ id }, i) => [id, i]));
+
+function landOf(chunk: number): Pick<Chunk, 'land' | 'low' | 'high'> {
+  const wide = COLUMNS + 1;
+  const land = new Float32Array(wide * ROWS * 4);
+  const start = chunk * CHUNK;
+  // One row more on both sides, for the slopes at the edges.
+  const heights = new Float32Array(wide * (ROWS + 2));
+  const columns = Array.from({ length: wide }, (_, u) => distanceOf(u));
+  for (let row = 0; row < ROWS + 2; row++) for (let u = 0; u < wide; u++) heights[row * wide + u] = heightBeside(start + row - 1, columns[u]);
+  let [low, high] = [Infinity, -Infinity];
+  for (let row = 0; row < ROWS; row++) {
+    const bend = (wayX(start + row + 1) - wayX(start + row - 1)) / 2;
+    for (let u = 0; u < wide; u++) {
+      const at = (row + 1) * wide + u;
+      const [left, right] = [Math.max(u - 1, 0), Math.min(u + 1, wide - 1)];
+      const across = (heights[at - u + right] - heights[at - u + left]) / (columns[right] - columns[left]);
+      // The columns bend with the way, so a step along them is also a step to the side.
+      const along = (heights[at + wide] - heights[at - wide]) / 2 - across * bend;
+      const height = heights[at];
+      land.set([height, across, -along, clamp((WATER + 0.16 - height) / 0.2)], (row * wide + u) * 4);
+      low = Math.min(low, height);
+      high = Math.max(high, height);
+    }
+  }
+  return { land, low, high };
+}
+
+/** Everything that stands in one chunk, in the lists of the job. */
+class Planter {
+  readonly things = new Float32Array(MOST_THINGS * THING_FLOATS);
+  readonly shade = new Float32Array(SHADE_WIDTH * SHADE_ROWS).fill(1);
+  count = 0;
+  private readonly start: number;
+  /** Large things that stand already: nothing large stands in them. */
+  private readonly taken: { s: number; d: number; reach: number }[] = [];
+
+  constructor(chunk: number) { this.start = chunk * CHUNK; }
+
+  isFree(s: number, d: number, reach: number): boolean {
+    return this.taken.every((one) => (one.s - s) ** 2 + (one.d - d) ** 2 > (one.reach + reach) ** 2);
+  }
+  take(s: number, d: number, reach: number): void { this.taken.push({ s, d, reach }); }
+
+  put(place: { s: number; d: number; id: string; size: number; turn: number; sink: number; lies: boolean; shade: number; own: number }): void {
+    const { s, d, size } = place;
+    if (s >= this.start && s < this.start + CHUNK && this.count < MOST_THINGS) {
+      const height = heightBeside(s, d);
+      const lean = place.lies ? 1 : 0;
+      const [slopeX, slopeS] = [heightBeside(s, d + 0.6) - heightBeside(s, d - 0.6), heightBeside(s + 0.6, d) - heightBeside(s - 0.6, d)].map((rise) => (rise / 1.2) * lean);
+      this.things.set([wayX(s) + d, height - place.sink * size, this.start - s, size, place.turn, slopeX, -slopeS, KIND.get(place.id)! + clamp(place.own, 0, 0.99)], this.count * THING_FLOATS);
+      this.count++;
+    }
+    this.darken(s, d, place.shade * size);
+  }
+
+  /** The sky does not reach the ground beside a trunk or under a leaf. */
+  private darken(s: number, d: number, reach: number): void {
+    const [row, column] = [(s - this.start) * 2, d * 2 + SHADE_WIDTH / 2];
+    const wide = reach * 2;
+    for (let r = Math.max(Math.floor(row - wide), 0); r <= Math.min(row + wide, SHADE_ROWS - 1); r++) {
+      for (let c = Math.max(Math.floor(column - wide), 0); c <= Math.min(column + wide, SHADE_WIDTH - 1); c++) {
+        const far = Math.hypot(r + 0.5 - row, c + 0.5 - column) / wide;
+        if (far < 1) this.shade[r * SHADE_WIDTH + c] *= 1 - (1 - far) ** 1.4 * 0.62;
+      }
+    }
+  }
+}
+
+/** `luck` from 0 to 1 decides: groups are thick in some places, and it gets thinner to the outside, where the haze is. */
+function mayStand(order: Planting, number: number, { s, d }: { s: number; d: number }, share: number, luck: number): boolean {
+  const group = smooth(-0.15, 0.35, noise(s / 11, d / 11, number + 300));
+  const wish = order.chance * (1 - order.groups + order.groups * group * 1.5) * (1 - smooth(0.55, 1, Math.abs(d) / order.to) * 0.6);
+  if (luck > wish * smooth(0, 0.75, share)) return false;
+  if (!order.heights) return true;
+  const height = heightBeside(s, d);
+  return height >= order.heights[0] && height <= order.heights[1];
+}
+
+function plant(planter: Planter, order: Planting, number: number, chunk: number): void {
+  const { step, from, to } = order;
+  const world = WORLDS.indexOf(order.world);
+  // Shade falls over the edge, so the places of the neighbours count too.
+  const [first, last] = [Math.floor((chunk * CHUNK - 4) / step), Math.ceil(((chunk + 1) * CHUNK + 4) / step)];
+  const wide = Math.ceil(to / step);
+  const isLarge = order.shade >= 0.9 && step > 5;
+  for (let i = first; i <= last; i++) {
+    for (let j = -wide; j <= wide; j++) {
+      const dice = new Dice(i * 4099 + j, number * 131 + 7);
+      const s = (i + 0.5 + (dice.next() - 0.5) * 0.9) * step;
+      const d = (j + 0.5 + (dice.next() - 0.5) * 0.9) * step;
+      const far = Math.abs(d);
+      if (far < from || far > to) continue;
+      const share = sharesAt(s)[world];
+      if (share < 0.02 || !mayStand(order, number, { s, d }, share, dice.next())) continue;
+      const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share));
+      if (isLarge && !order.faces) {
+        if (!planter.isFree(s, d, order.shade * size * 0.6)) continue;
+        planter.take(s, d, order.shade * size * 0.6);
+      }
+      const turn = order.faces ? (d > 0 ? -Math.PI / 2 : Math.PI / 2) + (dice.next() - 0.5) * 0.3 : dice.next() * Math.PI * 2;
+      planter.put({ s, d, id: order.id, size, turn, sink: order.sink ?? 0, lies: order.lies ?? false, shade: order.shade, own: dice.next() });
+    }
+  }
+}
+
+function plantObstacles(planter: Planter, chunk: number): void {
+  const near = Math.floor((chunk * CHUNK) / OBSTACLE_STEP);
+  for (let index = near - 2; index <= near + 2; index++) {
+    const { s, d, id, scale, turn } = obstacleOf(index);
+    if (s < chunk * CHUNK - 6 || s > (chunk + 1) * CHUNK + 6) continue;
+    planter.take(s, d, 3);
+    // A trunk lies along +x of its form: across the way.
+    planter.put({ s, d, id, size: scale, turn, sink: 0.06, lies: true, shade: 1.6, own: 0.5 });
+  }
+}
+
+/** One piece of the world. A pure function of its number. */
+export function makeChunk({ chunk }: ChunkInput): Chunk {
+  const planter = new Planter(chunk);
+  plantObstacles(planter, chunk);
+  for (const [number, order] of PLANTINGS.entries()) plant(planter, order, number, chunk);
+  return {
+    chunk, ...landOf(chunk), count: planter.count,
+    things: planter.things.slice(0, planter.count * THING_FLOATS),
+    shade: Uint8Array.from(planter.shade, (light) => Math.round(clamp(light, 0.12) * 255)),
+  };
+}
