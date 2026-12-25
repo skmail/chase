@@ -75,6 +75,8 @@ One line for each system, in its final form. **Build a system only when its box 
   - [ ] 3. One world complete around them: ground, shadows, trees, grass.
   - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
+  - The measure for each box: a high quality film with the best techniques of computer graphics. A real lens (depth of
+    field, motion blur, soft halo), light beams in the mist, reflections in water, contact shadows, light through leaves, hair and ears, a film grade.
   - [ ] 5a. More than a path. No bare lane in each world: they run through grass and
     between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. First of them:
     from time to time the lion jumps onto a rock, pushes off from it and dives at the gazelle as an attack. Each round is made new by the generator.

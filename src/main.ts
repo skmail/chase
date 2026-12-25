@@ -19,7 +19,7 @@ import type { Jobs } from './jobs/registry.ts';
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
 const FRAME_MS = 1000 / 60;
 /** The whole mix is quiet, with room for the snarl. */
-const LOUDNESS = 0.8;
+const LOUDNESS = 0.62;
 
 // Development only, and before the first worker starts: it shows what each worker does. `?loading=player` shows the player's screen.
 if (import.meta.env.DEV) showLoadView();
@@ -60,7 +60,7 @@ async function readObjects(): Promise<void> {
 async function readSound(): Promise<void> {
   speakers = new AudioContext({ latencyHint: 'interactive' });
   const [files, ...echoes] = await Promise.all([readSounds(speakers), ...ECHOES.map((echo) => pool.run('make echo', { ...echo, rate: speakers.sampleRate }))]);
-  sound = new ChaseSound(new AudioOut(speakers, LOUDNESS), files, echoes);
+  sound = new ChaseSound(new AudioOut(speakers, LOUDNESS), files, { echoes, chase: scene.chase });
   wakeWithPlayer(speakers);
 }
 
@@ -109,8 +109,8 @@ const stages: LoadStage[] = [
   { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
   { name: 'objects', text: 'Loading', weight: 3, run: readObjects },
   { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
-  { name: 'sound', text: 'Loading', weight: 1, run: readSound },
   { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
+  { name: 'sound', text: 'Loading', weight: 1, after: ['scene'], run: readSound },
   // The loading screen goes only after the GPU finished a real frame.
   { name: 'land', text: 'Loading', weight: 3, after: ['scene'], run: () => scene.landAt(0) },
   { name: 'first frame', text: 'Loading', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },

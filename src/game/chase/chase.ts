@@ -1,7 +1,12 @@
 import type { Bone } from '../../engine/animation/skeleton.ts';
 import { GAZELLE, LION } from './build.ts';
 import { Runner, type Land } from './runner.ts';
-import { gapAt, SPEED } from './story.ts';
+import { gapAt, SPEED, type Who } from './story.ts';
+
+/** Half of the metres between the middles of the two animals, when the chase is at `s`. */
+const apartAt = (s: number): number => (gapAt(s) + LION.nose + GAZELLE.rump) / 2;
+/** Where an animal is at a moment, also one that comes later. */
+export const placeOf = (who: Who, seconds: number): number => seconds * SPEED + (who === 'lion' ? -1 : 1) * apartAt(seconds * SPEED);
 
 /** Where both animals are and how they move. A pure function of time: each moment can be shown again. */
 export class Chase {
@@ -24,8 +29,7 @@ export class Chase {
     this.seconds = seconds;
     this.s = seconds * SPEED;
     this.gap = gapAt(this.s);
-    const apart = (this.gap + LION.nose + GAZELLE.rump) / 2;
-    this.lion.run(this.s - apart);
-    this.gazelle.run(this.s + apart);
+    this.lion.run(placeOf('lion', seconds));
+    this.gazelle.run(placeOf('gazelle', seconds));
   }
 }

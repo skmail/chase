@@ -15,7 +15,7 @@ const base64 = await page.evaluate(async ({ from, long }) => {
   const bones = async (id) => (await readBaked(`/world/${manifest[id]}`)).head.rig.skeleton;
   const chase = new Chase({ lion: await bones('lion'), gazelle: await bones('gazelle') }, { wayX, height: heightAt });
   const context = new OfflineAudioContext(2, long * 48000, 48000);
-  const sound = new ChaseSound(new AudioOut(context, 0.8), await readSounds(context), ECHOES.map((echo) => makeEcho({ ...echo, rate: 48000 })));
+  const sound = new ChaseSound(new AudioOut(context, 0.62), await readSounds(context), { echoes: ECHOES.map((echo) => makeEcho({ ...echo, rate: 48000 })), chase });
   const camera = new Camera();
   const frame = (t) => { chase.at(from + t); chaseCar(camera, chase); sound.at(from + t, chase, camera); };
   frame(0);

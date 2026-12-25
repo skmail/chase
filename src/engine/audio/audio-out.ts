@@ -14,6 +14,8 @@ export interface Shot {
   echo: number;
   /** Metres in which it stays as loud as the recording. */
   near: number;
+  /** Seconds until it must be heard. */
+  after: number;
 }
 
 /** Sounds at the same time. When all are busy, the one that ends first gives its place. */
@@ -77,9 +79,13 @@ export class AudioOut {
     return gain.gain;
   }
 
+  /** Seconds that the loudspeaker needs: long with a wireless one. */
+  private late(): number { return (this.context as Partial<AudioContext>).outputLatency ?? 0; }
+
   play(shot: Shot, place: SoundPlace): void {
     const { context } = this;
     const now = context.currentTime;
+    const start = now + Math.max(shot.after - this.late(), 0);
     let voice = this.voices[0];
     for (const other of this.voices) if (other.until < voice.until) voice = other;
     voice.source?.disconnect();
@@ -87,12 +93,12 @@ export class AudioOut {
     source.connect(voice.gain);
     voice.source = source;
     voice.place = place;
-    voice.until = now + shot.seconds / shot.rate;
+    voice.until = start + shot.seconds / shot.rate;
     voice.gain.gain.value = shot.gain;
     voice.echo.gain.value = shot.echo;
     voice.panner.refDistance = shot.near;
     this.put(voice, 0);
-    source.start(now, shot.from, shot.seconds);
+    source.start(start, shot.from, shot.seconds);
   }
 
   /** Each frame: the ears go with the camera, and each sound stays at its place in the world. */

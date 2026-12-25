@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { makeEcho } from '../src/engine/audio/echo.ts';
+import { GAZELLE, LION } from '../src/game/chase/build.ts';
+import { placeOf } from '../src/game/chase/chase.ts';
+import { Rhythm } from '../src/game/chase/rhythm.ts';
 import { CALL_STEP, callerOf } from '../src/game/sound/callers.ts';
 import { ECHOES } from '../src/game/sound/chase-sound.ts';
+import { Footfalls, type Footfall } from '../src/game/sound/footfalls.ts';
 import { BEDS, TAKES, type TakeName } from '../src/game/sound/takes.ts';
 import { ROUND_LENGTH } from '../src/game/world/worlds.ts';
 
@@ -19,8 +23,8 @@ test('each world has its callers, the same ones each time, and they are sparse',
     assert.deepEqual(caller, callerOf(cell));
     if (caller) heard.set(caller.take, (heard.get(caller.take) ?? 0) + 1);
   }
-  for (const take of ['robin', 'pigeon', 'cricket', 'eagle', 'frog', 'owl'] as const) assert.ok((heard.get(take) ?? 0) >= 10, `${take}: ${heard.get(take)}`);
-  assert.ok([...heard.values()].reduce((a, b) => a + b) < cells * 0.4);
+  for (const take of ['robin', 'pigeon', 'cricket', 'eagle', 'frog', 'owl', 'wings', 'stones'] as const) assert.ok((heard.get(take) ?? 0) >= 10, `${take}: ${heard.get(take)}`);
+  assert.ok([...heard.values()].reduce((a, b) => a + b) < cells * 0.65);
 });
 
 test('an echo dies away and never grows', () => {
@@ -29,5 +33,31 @@ test('an echo dies away and never grows', () => {
     const long = samples.length / 2;
     const loud = (from: number, to: number) => Math.sqrt(samples.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
     assert.ok(loud(Math.round(long * 0.8), long) < loud(0, Math.round(long * 0.2)) * 0.03);
+  }
+});
+
+test('each step is planned for the moment when the foot comes down, once, however the pictures come', () => {
+  for (const [who, build] of [['lion', LION], ['gazelle', GAZELLE]] as const) {
+    const heard = (steps: readonly number[]): Footfall[] => {
+      const falls = new Footfalls(who, build);
+      const all: Footfall[] = [];
+      let from = 20;
+      for (let k = 0; from < 80; k++) {
+        const to = from + steps[k % steps.length];
+        falls.between(from, to, (fall) => all.push(fall));
+        from = to;
+      }
+      return all.filter(({ at }) => at < 79).sort((a, b) => a.at - b.at);
+    };
+    const [even, slow] = [heard([1 / 60]), heard([0.1, 0.033, 0.07])];
+    assert.equal(even.length, slow.length);
+    for (const [k, fall] of even.entries()) assert.ok(Math.abs(fall.at - slow[k].at) < 0.006, `${who} ${fall.at} and ${slow[k].at}`);
+    const rhythm = new Rhythm(who, build);
+    for (const { leg, at } of even) {
+      const strides = rhythm.at(placeOf(who, at)).strides(placeOf(who, at));
+      const near = [0, 1].map((k) => Math.abs(rhythm.step(leg, rhythm.last(leg, strides) + k).down - strides));
+      assert.ok(Math.min(...near) < 0.01, `${who} ${leg} at ${at}`);
+    }
+    assert.ok(even.filter(({ leapt }) => leapt > 0).length >= 5);
   }
 });

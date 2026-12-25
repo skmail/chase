@@ -1,0 +1,71 @@
+import { LEGS, type Build, type LegName } from '../chase/build.ts';
+import { placeOf } from '../chase/chase.ts';
+import { Rhythm } from '../chase/rhythm.ts';
+import type { Who } from '../chase/story.ts';
+
+/** A foot that comes down. s: metres along the way. at: the second of the chase. */
+export interface Footfall { leg: LegName; s: number; at: number; /** Metres that the leap before it was high, only for the first front foot after it. */ leapt: number }
+
+/** Metres after a leap in which the first front foot ends it. */
+const LANDING = 7;
+/** Metres. A lower leap is only a longer stride. */
+const HIGH = 0.25;
+/** Seconds in which a stride is even. */
+const PART = 1 / 60;
+
+/**
+ * Knows when each foot will come down, before it does. The chase is a pure function of time, so a sound can be planned to the exact moment and
+ * does not wait for a picture.
+ */
+export class Footfalls {
+  private readonly who: Who;
+  private readonly rhythm: Rhythm;
+  /** The place of the last leap that was landed. */
+  private landed = 0;
+
+  constructor(who: Who, build: Build) {
+    this.who = who;
+    this.rhythm = new Rhythm(who, build);
+  }
+
+  /** Gives each foot that comes down after `from` and until `to`, in seconds. */
+  between(from: number, to: number, heard: (fall: Footfall) => void): void {
+    // The stride is not even in a leap, so a long time goes in small parts.
+    const parts = Math.max(Math.ceil((to - from) / PART), 1);
+    for (let k = 0; k < parts; k++) this.within(from + ((to - from) * k) / parts, from + ((to - from) * (k + 1)) / parts, heard);
+  }
+
+  private within(from: number, to: number, heard: (fall: Footfall) => void): void {
+    const { rhythm } = this;
+    const [start, end] = [placeOf(this.who, from), placeOf(this.who, to)];
+    rhythm.at(end);
+    const [before, after] = [rhythm.strides(start), rhythm.strides(end)];
+    for (const leg of LEGS) {
+      for (let number = rhythm.last(leg, before) + 1; number <= rhythm.last(leg, after); number++) {
+        const { s, down } = rhythm.step(leg, number);
+        heard({ leg, s, at: from + ((to - from) * (down - before)) / (after - before), leapt: leg.endsWith('Front') ? this.endOfLeap(s) : 0 });
+      }
+    }
+  }
+
+  private endOfLeap(s: number): number {
+    for (const leap of this.rhythm.leaps) {
+      if (leap.high < HIGH || leap.s >= s || s - leap.s > LANDING || leap.s === this.landed) continue;
+      this.landed = leap.s;
+      return leap.high;
+    }
+    return 0;
+  }
+
+  /** The second in which the lion strikes, between two moments, or null. */
+  strikeBetween(from: number, to: number): number | null {
+    const [start, end] = [placeOf(this.who, from), placeOf(this.who, to)];
+    for (const leap of this.rhythm.leaps) {
+      const s = leap.s - STRIKE;
+      if (leap.lunge && s > start && s <= end) return from + ((to - from) * (s - start)) / (end - start);
+    }
+    return null;
+  }
+}
+/** Metres before the middle of its lunge the lion opens its mouth. */
+const STRIKE = 2.4;

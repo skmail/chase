@@ -1,5 +1,6 @@
 import type { Camera, Vec3 } from '../../engine/camera/camera.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
+import { mix } from '../world/noise.ts';
 import type { Chase } from './chase.ts';
 
 /** A place of the car behind the chase. `angle` in turns: 0 is right behind the lion, 0.25 would be level with it on the right, and below 0 is the left side. */
@@ -57,7 +58,9 @@ const ALONG = 0.92;
 /** From the side the camera must see both animals: for each metre of gap it goes back so far, and comes near again when the lion does. */
 const WIDE = { from: 0.9, share: 0.85 };
 /** Metres that it is higher where the plants are high, so that it always looks over them and never goes through them. */
-const OVER = { grassland: 0.55, marsh: 0.6 };
+const OVER = { grassland: 0.95, marsh: 0.6 };
+/** In the high golden grass it stays close behind them: from the side the stalks cover the legs. This is the share of each angle that is left. */
+const TIGHT = 0.35;
 
 /**
  * The camera follows a calm line and not the animals themselves: the mean of so many metres around a place. The picture turns so many metres
@@ -111,7 +114,8 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const { seconds, lion, gazelle, s, land } = chase;
   const about = glide(seconds, 'about');
   const look = glide(seconds, 'look');
-  const angle = glide(seconds, 'angle') * Math.PI * 2;
+  const [, golden] = sharesAt(s, shares);
+  const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * Math.PI * 2;
   const far = glide(seconds, 'far') + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2;
   const middle = s + (lion.s + (gazelle.s - lion.s) * about - s) * ALONG;
   const own = middle - Math.cos(angle) * far;

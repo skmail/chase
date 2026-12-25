@@ -9,16 +9,18 @@ interface Kind { take: TakeName; chance: number; beside: readonly [number, numbe
 export interface Caller extends Omit<Kind, 'chance' | 'beside' | 'high'> { place: SoundPlace; rate: number }
 
 const CRICKET: Kind = { take: 'cricket', chance: 0.5, beside: [3, 9], high: [0.1, 0.4], gain: 0.1, near: 3 };
+const WINGS: Kind = { take: 'wings', chance: 0.12, beside: [4, 10], high: [0.8, 3], gain: 0.4, near: 5 };
 const LIVES: Record<WorldName, readonly Kind[]> = {
   forest: [
-    { take: 'robin', chance: 0.14, beside: [10, 22], high: [6, 11], gain: 0.3, near: 8 },
-    { take: 'pigeon', chance: 0.08, beside: [16, 34], high: [9, 15], gain: 0.34, near: 9 },
+    { take: 'robin', chance: 0.16, beside: [10, 22], high: [6, 11], gain: 0.13, near: 8 },
+    { take: 'pigeon', chance: 0.14, beside: [16, 34], high: [9, 15], gain: 0.17, near: 9 },
+    WINGS,
   ],
-  grassland: [CRICKET],
-  canyon: [{ take: 'eagle', chance: 0.08, beside: [6, 24], high: [28, 45], gain: 0.5, near: 14 }],
-  marsh: [{ take: 'frog', chance: 0.4, beside: [5, 14], high: [0.05, 0.1], gain: 0.24, near: 5 }],
+  grassland: [CRICKET, WINGS],
+  canyon: [{ take: 'eagle', chance: 0.18, beside: [6, 24], high: [28, 45], gain: 0.5, near: 14 }, { take: 'stones', chance: 0.25, beside: [12, 16], high: [3, 9], gain: 0.5, near: 7 }],
+  marsh: [{ take: 'frog', chance: 0.4, beside: [5, 14], high: [0.05, 0.1], gain: 0.3, near: 5 }, WINGS],
   twilight: [
-    { take: 'owl', chance: 0.1, beside: [12, 26], high: [7, 12], gain: 0.4, near: 10 },
+    { take: 'owl', chance: 0.2, beside: [12, 26], high: [7, 12], gain: 0.4, near: 10 },
     { ...CRICKET, chance: 0.3, gain: 0.07 },
   ],
 };

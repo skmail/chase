@@ -6,7 +6,13 @@ export const TAKES = {
   landing: { count: 1, seconds: 0.55 },
   breath: { count: 3, seconds: 0.28 },
   snarl: { count: 1, seconds: 1.25 },
-  grass: { count: 3, seconds: 0.65 },
+  gravel: { count: 7, seconds: 0.28 },
+  twigs: { count: 5, seconds: 0.11 },
+  plunge: { count: 2, seconds: 0.85 },
+  growl: { count: 3, seconds: 0.95 },
+  snort: { count: 2, seconds: 0.65 },
+  wings: { count: 1, seconds: 1.3 },
+  stones: { count: 1, seconds: 1.6 },
   robin: { count: 2, seconds: 2.35 },
   pigeon: { count: 2, seconds: 2.05 },
   eagle: { count: 1, seconds: 1.0 },
@@ -16,5 +22,5 @@ export const TAKES = {
 } as const;
 export type TakeName = keyof typeof TAKES;
 
-export const BEDS = ['wind', 'air', 'canyon'] as const;
+export const BEDS = ['forest', 'grassland', 'canyon', 'marsh', 'twilight', 'leaves', 'air', 'rustle'] as const;
 export type BedName = (typeof BEDS)[number];
