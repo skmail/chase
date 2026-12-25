@@ -2,7 +2,7 @@
 
 This is the full game, not an MVP: each step is built in its final form, for the full scale below.
 
-State: M1, **box 1 is built and waits for approval**. The brief is in [docs/brief.md](brief.md). Do one box, show it in the running game, and wait for
+State: M1, **box 2 is next**. The brief is in [docs/brief.md](brief.md). Do one box, show it in the running game, and wait for
 their answer before the next box.
 
 ## Decisions
@@ -58,8 +58,10 @@ One line for each system, in its final form. **Build a system only when its box 
 
 - [x] M0 Foundation: loading screen and worker pool, first scene (sky, haze, sun), profiler, repeatable capture, bridge.
 - [ ] M1 The chase. Each box ends with something new to see in the running game.
-  - [ ] 1. The baked lion chases the baked gazelle, with real gaits, on simple ground under the sky that is there, and the camera follows. Nothing else.
+  - [x] 1. The baked lion chases the baked gazelle, with real gaits, on simple ground under the sky that is there, and the camera follows. Nothing else.
   - [ ] 2. Turn, lean, look back, leap and lunge, so that the chase is good to watch.
+    First our own gallop for both animals at hunting speed, about 12 m/s (creativity first): long flight phases, a lion's back
+    that coils and stretches, light high bounds of the gazelle, feet that do not slide. Then the turns, leaps and lunges on top of it.
   - [ ] 3. One world complete around them: ground, shadows, trees, grass.
   - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
@@ -79,3 +81,4 @@ Rules: final code quality, but only what the current box needs. Do not import or
 - `src/game/world` (land, planting, five worlds) is finished and tested, but nothing calls it. It belongs to boxes 3 and 5.
 - Many views at once: `scratch/look.mjs`, on the server of `scratch/probe.config.ts`.
 - Call `check_updates` with `into` = the `src` folder of this project at the start of the session.
+- Open: `run.mjs prove` does not name a shader compile that is made on purpose. Cause not known: the change of box 1, or a busy machine.
