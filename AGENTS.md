@@ -14,6 +14,9 @@ Scale cannot be added later, so it is designed in from the first commit.
 - Never write "for now", "simple version", "good enough for a prototype", a stub or a TODO in place of the real thing. Never propose a
   smaller game or defer a known cost. If a real limit stops you, name it in one sentence and ask.
 - Each step ends with something new to see in the running game. The heart of the game comes first.
+- **The look first, then the speed.** Never choose a plainer look to save frame time, and never leave out an idea because it may cost too much.
+  Build the strong version, show it, also when it is slow at first, and tell the user its cost. After the user approves the look, make that same
+  look fast. Only the structure for scale is there from the start.
 - Milestones order the work. They never lower its quality: a milestone has fewer features, and each one is finished.
 - Final form does not mean spare parts: no API, option or system without a caller.
 - Only comparisons of looks that the user chooses from may be throwaway. The chosen one is built again as real code.

@@ -2,6 +2,19 @@
 
 Read this before you add a system, a pass, an asset pipeline or a load step, and before any performance work.
 
+## The look first, then the speed
+
+- **Step 1, the look:** build the best picture and motion that you can. No frame limit decides about an idea here. Never choose the cheaper
+  look on your own, and never leave out an idea because it "may cost too much". Propose the strong version.
+- The only floor in step 1 is about 30 fps in the scene that the user watches, because motion cannot be judged below it. Under the floor,
+  improve how it is made. Do not make it plainer.
+- **What stays in step 1 is structure, because it cannot be added later and does not change the look:** worker jobs, stored results, instances,
+  culling, pipelines made in the load, no allocation in a frame. Measure and write down the cost of each feature, but do not judge it.
+- **The user approves the look.** Keep a picture and a camera run of it: this is the reference.
+- **Step 2, the speed:** bring that same look to the frame target, with better algorithms. Compare with the reference: the user must see no
+  difference. Do this at the end of each milestone, not once at the end of the game.
+- If the target cannot be reached without a visible change, the agent does not choose. Show the user what each choice costs and how it looks.
+
 ## Never
 
 - **Never buy frame time with quality.** Do not lower resolution, sampling, shadow quality, draw distance or detail, and do not switch a
@@ -85,7 +98,7 @@ Read this before you add a system, a pass, an asset pipeline or a load step, and
 
 ## Before a feature is done
 
-- [ ] It fits its line in the frame budget (`docs/plan.md`), and the commit message holds its cost.
+- [ ] Its cost is measured and stands in the commit message. In step 2 it also reaches the frame target (`docs/plan.md`).
 - [ ] Everything it needs is created during the load. The play phase creates nothing.
 - [ ] It has a profiler scope and labels, and one switch removes it for a comparison.
 - [ ] No new slow frame names it in the worst scene, with the player moving. No flicker or shimmer in motion.
