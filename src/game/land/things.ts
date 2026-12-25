@@ -3,6 +3,7 @@ import { CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/
 import type { BakedObject } from '../objects/baked-file.ts';
 import { CATALOGUE, type ObjectId } from '../objects/catalogue.ts';
 import type { PackedPart } from '../render/packed-object.ts';
+import { GLOWS } from '../world/glow.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
 import type { LandView } from './land-view.ts';
 import { CHOOSE_WGSL, LEVELS, LISTED, THINGS_WGSL, VIEWS } from './things.wgsl.ts';
@@ -86,7 +87,7 @@ export class Things implements Drawing {
       const high = head.max[1];
       const { far, flex } = wayOf(head.id as ObjectId, radius, high);
       const near = 5 + Math.max(radius, high * 0.5) * 3.2;
-      kinds.set([radius, high, far, flex, near, near * 2.8, levels.length, 0], kind * 8);
+      kinds.set([radius, high, far, flex, near, near * 2.8, levels.length, GLOWS.has(head.id) ? 1 : 0], kind * 8);
       for (const [level, list] of levels.entries()) for (const part of list) {
         this.ordered.push({ part, style: part.hair ? 'leaf' : part.patterned ? 'patterned' : 'solid', number: this.ordered.length });
         parts.push(part.count, kind * LEVELS + level, part.indices ? 1 : 0, 0);

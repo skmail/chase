@@ -81,6 +81,9 @@ One line for each system, in its final form. **Build a system only when its box 
     zebra, horse, duck, frog and snake. What fits no world is requested from the library, never modelled here.
   - [ ] 5c. A full 3D sound system: takes from ElevenLabs in `scratch/sound/takes`, checked with
     `scratch/sound/measure.py`. Each step sounds when its paw lands, birds sit in trees, beds blend with the shares of the worlds.
+  - [ ] 5d. The entrance, after 5b, one take without a cut: the lion creeps between the trees, the camera glides past its shoulder and shows a
+    mixed group of deer that graze with the gazelle, a head comes up, the lion bursts out, all flee in all directions, it picks the gazelle, and the
+    camera falls in behind them: the chase starts.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
 - [ ] Give our better animation back to the world library, at the end of the work. Not before:

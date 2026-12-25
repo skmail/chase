@@ -24,7 +24,7 @@ export function worldLayout(device: GPUDevice): GPUBindGroupLayout {
     label: 'world', entries: [
       { binding: 0, visibility, buffer: {} },
       { binding: 1, visibility, texture: { sampleType: 'unfilterable-float' } }, { binding: 2, visibility, texture: { sampleType: 'unfilterable-float' } },
-      { binding: 3, visibility, texture: {} }, { binding: 4, ...layers }, { binding: 5, ...layers }, { binding: 6, visibility, sampler: {} },
+      { binding: 3, visibility, texture: {} }, { binding: 4, ...layers }, { binding: 5, ...layers }, { binding: 6, visibility, sampler: {} }, { binding: 7, visibility, texture: {} },
     ],
   });
 }
@@ -41,6 +41,7 @@ export class LandView {
   private readonly landMap: GPUTexture;
   private readonly wayMap: GPUTexture;
   private readonly shadeMap: GPUTexture;
+  private readonly glowMap: GPUTexture;
   private readonly wayRows = new Float32Array(CHUNK * 8);
 
   constructor(device: GPUDevice, layout: GPUBindGroupLayout, options: { ring: ChunkRing; pictures: GroundPictures; mostThings: number }) {
@@ -51,13 +52,14 @@ export class LandView {
     this.landMap = device.createTexture({ label: 'land map', size: [WIDE, MAP_ROWS], format: 'rgba32float', usage });
     this.wayMap = device.createTexture({ label: 'way map', size: [2, MAP_ROWS], format: 'rgba32float', usage });
     this.shadeMap = device.createTexture({ label: 'shade map', size: [SHADE_WIDTH, MAP_ROWS * 2], format: 'r8unorm', usage });
+    this.glowMap = device.createTexture({ label: 'glow map', size: [SHADE_WIDTH, MAP_ROWS * 2], format: 'rgba8unorm', usage });
     this.buffer = device.createBuffer({ label: 'world', size: this.numbers.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.things = device.createBuffer({ label: 'things', size: SLOTS * mostThings * THING_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     const evenly = device.createSampler({ label: 'evenly', addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
     const pictures = [this.landMap, this.wayMap, this.shadeMap].map((texture) => texture.createView());
     this.group = device.createBindGroup({
       label: 'world', layout,
-      entries: [{ buffer: this.buffer }, ...pictures, colors.createView({ dimension: '2d-array' }), slopes.createView({ dimension: '2d-array' }), evenly].map((resource, binding) => ({ binding, resource })),
+      entries: [{ buffer: this.buffer }, ...pictures, colors.createView({ dimension: '2d-array' }), slopes.createView({ dimension: '2d-array' }), evenly, this.glowMap.createView()].map((resource, binding) => ({ binding, resource })),
     });
   }
 
@@ -68,13 +70,14 @@ export class LandView {
     return made !== null;
   }
 
-  private upload({ chunk, land, shade, things }: Chunk): void {
+  private upload({ chunk, land, shade, glow, things }: Chunk): void {
     const { device: { queue }, wayRows } = this;
     const slot = ChunkRing.slotOf(chunk);
     const y = slot * CHUNK;
     // The last row of a piece is the first one of the next piece, so it stays out.
     queue.writeTexture({ texture: this.landMap, origin: [0, y] }, land, { bytesPerRow: WIDE * 16 }, [WIDE, ROWS - 1]);
     queue.writeTexture({ texture: this.shadeMap, origin: [0, y * 2] }, shade, { bytesPerRow: SHADE_WIDTH }, [SHADE_WIDTH, SHADE_ROWS]);
+    queue.writeTexture({ texture: this.glowMap, origin: [0, y * 2] }, glow, { bytesPerRow: SHADE_WIDTH * 4 }, [SHADE_WIDTH, SHADE_ROWS]);
     for (let row = 0; row < CHUNK; row++) {
       const s = chunk * CHUNK + row;
       wayRows[row * 8] = wayX(s);

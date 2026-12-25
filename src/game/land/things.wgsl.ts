@@ -12,7 +12,7 @@ export const LISTED = 160_000;
 export const LEVELS = 3;
 
 const KIND = /* wgsl */ `
-/** One kind of object. box: its radius around the upright axis, its height, the metres from which it is gone, and how far wind bends its top. */
+/** One kind of object. box: its radius around the upright axis, its height, the metres from which it is gone, and how far wind bends its top. near: metres of its levels, their number, and 1 when it glows by itself. */
 struct Kind { box: vec4f, near: vec4f }
 /** place: x and height in the world, z in its piece of land, size. turn: around the upright axis, how the ground rises along x and z, kind with its own number from 0 to 1. */
 struct Thing { place: vec4f, turn: vec4f }
@@ -131,6 +131,8 @@ struct Shown {
   @location(0) world: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) color: vec3f, @location(4) spot: vec2f,
   // How far this level of detail has come or gone, below 0 when it goes. Then the light of the sky, and the thing's own number.
   @location(5) @interpolate(flat) fade: f32, @location(6) open: f32, @location(7) @interpolate(flat) own: f32,
+  // The light of the glowing plants around it, and how much it glows by itself.
+  @location(8) glow: vec4f,
 }
 
 /** The wind runs over the land in long waves, with small ones in them. */
@@ -177,6 +179,7 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
   out.spot = found.spot;
   out.fade = select(-share, 1.0 - share, isNext);
   out.own = own;
+  out.glow = vec4f(glowAt(out.world, besideWay(out.world), vec3f(0.0), spot.y), kind.near.w * smoothstep(0.25, 0.7, up));
   // Deep in a crown or a clump little sky is left.
   let across = length(found.position.xz) / kind.box.x;
   if (kind.box.y > 4.0) { out.open = select(0.8, mix(0.3, 1.0, smoothstep(0.35, 1.0, max(across * 1.15, up))), isLeaf); }
@@ -194,12 +197,15 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
 
 fn pointOf(in: Shown) -> Point { return Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot); }
 
+/** A thing that glows is brightest in its own strong colours. */
+fn lampOf(color: vec3f, glow: f32) -> vec3f { return color * color * glow * 9.0 * max(1.0 - dot(look.sunLight, vec3f(0.12)), 0.0); }
+
 @fragment fn solid(in: Shown) -> @location(0) vec4f {
   let seen = pictureAt(in.uv);
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   let tint = tintAt(pointOf(in), textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
   let color = graded(seen.color.rgb * tint, part.surface) * (0.86 + 0.28 * in.own);
-  return vec4f(hazed(color * daylight(normal, in.world, in.open), in.world), 1.0);
+  return vec4f(hazed(color * (daylight(normal, in.world, in.open) + in.glow.rgb) + lampOf(color, in.glow.w), in.world), 1.0);
 }
 
 /** How much of a pixel a leaf covers. A card that is seen from its side would be a streak. */
@@ -220,7 +226,9 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
   // The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves.
   let grain = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))));
   let isGone = select((grain < -in.fade), (grain < in.fade), (in.fade > 0.0));
-  if (cover < 0.04 || isGone) { discard; }
+  // What comes right before the camera goes away softly: it would hide the whole picture.
+  let isNear = grain > smoothstep(0.45, 1.3, length(in.world));
+  if (cover < 0.04 || isGone || isNear) { discard; }
   let color = graded(seen.color.rgb * tint, part.surface) * (0.82 + 0.36 * in.own);
   let sun = sunAt(in.world, normal);
   let toSun = dot(normal, look.sunDirection);
@@ -228,7 +236,7 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
   let warm = color * vec3f(1.02, 1.22, 0.5) + vec3f(0.01, 0.014, 0.002);
-  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + skylight(normal, in.open)) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.open);
+  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + skylight(normal, in.open) + in.glow.rgb) + lampOf(color, in.glow.w) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.open);
   return vec4f(hazed(light, in.world), cover);
 }
 

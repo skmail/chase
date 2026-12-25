@@ -1,3 +1,4 @@
+import { GLOW_MOST } from '../world/glow.ts';
 import { COLUMNS, FINE, FINE_STEP, GROWTH } from '../world/land.ts';
 
 /** Metres of the way that the maps hold: they repeat after it, and only the metres around the camera are right. */
@@ -25,6 +26,7 @@ struct World {
 @group(${group}) @binding(4) var groundColors: texture_2d_array<f32>;
 @group(${group}) @binding(5) var groundSlopes: texture_2d_array<f32>;
 @group(${group}) @binding(6) var evenly: sampler;
+@group(${group}) @binding(7) var glowMap: texture_2d<f32>;
 
 struct Spot {
   // Metres relative to the camera.
@@ -74,6 +76,21 @@ fn landAt(place: vec2f) -> Spot {
   out.shares = vec4f(way.yzw, more.x);
   out.twilight = more.y;
   return out;
+}
+
+/** Light of the glowing plants on a surface at a place: it comes from below and from the sides, and it does not reach high. up: metres over the ground. */
+fn glowAt(place: vec3f, beside: f32, normal: vec3f, up: f32) -> vec3f {
+  let uv = vec2f((beside * 2.0 + 64.0) / 128.0, (world.eye.x - place.z) / ${MAP_ROWS}.0);
+  let found = textureSampleLevel(glowMap, evenly, uv, 0.0).rgb;
+  let near = exp(-max(up, 0.0) * 1.1) * smoothstep(32.0, 24.0, abs(beside));
+  return found * found * ${GLOW_MOST}.0 * near * mix(1.0, 0.55, saturate(normal.y * 0.5 + 0.5) * step(0.05, up));
+}
+/** Metres beside the way, for a place that has no land row of its own. */
+fn besideWay(place: vec3f) -> f32 {
+  let along = world.eye.x - place.z;
+  let base = floor(along);
+  let x = mix(textureLoad(wayMap, vec2i(0, rowAt(i32(base))), 0).x, textureLoad(wayMap, vec2i(0, rowAt(i32(base) + 1)), 0).x, along - base);
+  return place.x + world.eye.y - x;
 }
 
 /** The light of the sky that things on the ground leave: trunks and stones from the map, and the animals as balls. */

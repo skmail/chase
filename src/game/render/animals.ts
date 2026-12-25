@@ -10,9 +10,9 @@ const ACTOR_FLOATS = ACTOR_BONES * BONE_FLOATS;
 
 export interface AnimalPipelines { skin: GPURenderPipeline; patterned: GPURenderPipeline; hair: GPURenderPipeline; skinShadow: GPURenderPipeline; hairShadow: GPURenderPipeline; bones: GPUBindGroupLayout }
 
-export async function makeAnimalPipelines(device: GPUDevice, frame: GPUBindGroupLayout, packed: GPUBindGroupLayout): Promise<AnimalPipelines> {
+export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, world }: Record<'frame' | 'packed' | 'world', GPUBindGroupLayout>): Promise<AnimalPipelines> {
   const bones = device.createBindGroupLayout({ label: 'bones', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const layout = device.createPipelineLayout({ label: 'animals', bindGroupLayouts: [frame, packed, bones] });
+  const layout = device.createPipelineLayout({ label: 'animals', bindGroupLayouts: [frame, packed, bones, world] });
   const module = device.createShaderModule({ label: 'animals', code: ANIMALS_WGSL });
   const make = (label: string, entryPoint: 'skin' | 'hair', hasPattern: boolean) => device.createRenderPipelineAsync({
     label, layout,
@@ -46,6 +46,8 @@ export class Actor {
 /** Draws all animals. Their bones go to the card in one upload for each frame. */
 export class Animals implements Drawing {
   readonly bones: Float32Array<ArrayBuffer>;
+  /** Group 3: the land with its light. */
+  world: GPUBindGroup | undefined;
   private readonly actors: readonly Actor[];
   private readonly device: GPUDevice;
   private readonly pipelines: AnimalPipelines;
@@ -76,6 +78,7 @@ export class Animals implements Drawing {
 
   private show(pass: GPURenderPassEncoder, skin: GPURenderPipeline, patterned: GPURenderPipeline, hair: GPURenderPipeline): void {
     pass.setBindGroup(2, this.group);
+    pass.setBindGroup(3, this.world!);
     for (let number = 0; number < this.actors.length; number++) for (const part of this.actors[number].parts) {
       pass.setPipeline(part.hair ? hair : part.patterned ? patterned : skin);
       pass.setBindGroup(1, part.group);

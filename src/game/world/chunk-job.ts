@@ -1,5 +1,6 @@
 import { CATALOGUE } from '../objects/catalogue.ts';
 import { CHUNK, COLUMNS, distanceOf, heightBeside, wayX, WATER } from './land.ts';
+import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
 import { clamp, Dice, noise, smooth } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP } from './obstacles.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
@@ -19,6 +20,8 @@ export interface Chunk {
   /** For each corner: height, slope along x and along z, and wetness of the ground. */
   land: Float32Array<ArrayBuffer>;
   shade: Uint8Array<ArrayBuffer>;
+  /** The light of what glows, on the same points as the shade: four bytes for each. */
+  glow: Uint8Array<ArrayBuffer>;
   things: Float32Array<ArrayBuffer>;
   count: number;
   low: number;
@@ -57,6 +60,7 @@ function landOf(chunk: number): Pick<Chunk, 'land' | 'low' | 'high'> {
 class Planter {
   readonly things = new Float32Array(MOST_THINGS * THING_FLOATS);
   readonly shade = new Float32Array(SHADE_WIDTH * SHADE_ROWS).fill(1);
+  readonly glow = new Float32Array(SHADE_WIDTH * SHADE_ROWS * 4);
   count = 0;
   private readonly start: number;
   /** Large things that stand already: nothing large stands in them. */
@@ -79,6 +83,19 @@ class Planter {
       this.count++;
     }
     this.darken(s, d, place.shade * size);
+    const glow = GLOWS.get(place.id);
+    if (glow) this.shine(s, d, glow, size);
+  }
+
+  /** The coloured light around something that glows. */
+  private shine(s: number, d: number, { color, reach }: Glow, size: number): void {
+    const [row, column, wide] = [(s - this.start) * 2, d * 2 + SHADE_WIDTH / 2, reach * size * 2];
+    for (let r = Math.max(Math.floor(row - wide), 0); r <= Math.min(row + wide, SHADE_ROWS - 1); r++) {
+      for (let c = Math.max(Math.floor(column - wide), 0); c <= Math.min(column + wide, SHADE_WIDTH - 1); c++) {
+        const far = Math.hypot(r + 0.5 - row, c + 0.5 - column) / wide;
+        if (far < 1) for (let k = 0; k < 3; k++) this.glow[(r * SHADE_WIDTH + c) * 4 + k] += color[k] * (1 - far) ** 2 * size;
+      }
+    }
   }
 
   /** The sky does not reach the ground beside a trunk or under a leaf. */
@@ -104,11 +121,14 @@ function mayStand(order: Planting, number: number, { s, d }: { s: number; d: num
   return height >= order.heights[0] && height <= order.heights[1];
 }
 
+/** Light goes as its square root, so that a weak shine at the edge keeps its steps. */
+const packedLight = (light: number): number => Math.round(Math.sqrt(clamp(light / GLOW_MOST)) * 255);
+
 function plant(planter: Planter, order: Planting, number: number, chunk: number): void {
   const { step, from, to } = order;
   const world = WORLDS.indexOf(order.world);
-  // Shade falls over the edge, so the places of the neighbours count too.
-  const [first, last] = [Math.floor((chunk * CHUNK - 4) / step), Math.ceil(((chunk + 1) * CHUNK + 4) / step)];
+  // Shade and light fall over the edge, so the places of the neighbours count too.
+  const [first, last] = [Math.floor((chunk * CHUNK - 5) / step), Math.ceil(((chunk + 1) * CHUNK + 5) / step)];
   const wide = Math.ceil(to / step);
   const isLarge = order.shade >= 0.9 && step > 5;
   for (let i = first; i <= last; i++) {
@@ -151,5 +171,6 @@ export function makeChunk({ chunk }: ChunkInput): Chunk {
     chunk, ...landOf(chunk), count: planter.count,
     things: planter.things.slice(0, planter.count * THING_FLOATS),
     shade: Uint8Array.from(planter.shade, (light) => Math.round(clamp(light, 0.12) * 255)),
+    glow: Uint8Array.from(planter.glow, packedLight),
   };
 }

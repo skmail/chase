@@ -34,7 +34,7 @@ export async function makeScenePipelines(device: GPUDevice, frame: GPUBindGroupL
   const packed = packedLayout(device);
   const world = worldLayout(device);
   const [animals, flat, ground, things] = await Promise.all([
-    makeAnimalPipelines(device, frame, packed), makeFlatPipeline(device, frame, packed), makeGroundPipelines(device, frame, world), makeThingPipelines(device, { frame, packed, world }),
+    makeAnimalPipelines(device, { frame, packed, world }), makeFlatPipeline(device, frame, packed), makeGroundPipelines(device, frame, world), makeThingPipelines(device, { frame, packed, world }),
   ]);
   return { packed, world, animals, flat, ground, things };
 }
@@ -89,6 +89,7 @@ export class ChaseScene {
       loaded.push({ object: this.file(id), levels: id === 'litter' ? levels.map((parts) => parts.filter(({ name }) => !name.startsWith('ground'))) : levels });
     }
     this.land = new LandView(device, pipelines.world, { ring: this.ring, pictures, mostThings: MOST_THINGS });
+    this.animals.world = this.land.group;
     const things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
     renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land));
   }

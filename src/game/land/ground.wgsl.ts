@@ -89,8 +89,8 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let wide = patches(in.place.xz, 3.0);
   let broad = patches(in.place.xz, 16.0);
   let small = patches(in.place.xz, 0.75);
-  // The clearing that the animals run through is worn: less grass, more soil.
-  let worn = smoothstep(4.2, 0.8, abs(spot.beside) + (wide - 0.5) * 3.0);
+  // Where animals run often the ground is worn, but it is no path: it comes and goes.
+  let worn = smoothstep(3.4, 0.4, abs(spot.beside) + (wide - 0.5) * 4.5) * smoothstep(0.75, 0.35, broad);
   var soil = Soil(vec3f(0.0), 0.0, vec2f(0.0), 0.0);
   // The derivatives of the pictures must be known in all points, so each kind is read before any branch.
   let leaves = soilAt(0, uv, wide);
@@ -123,7 +123,7 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let normal = normalize(up + vec3f(-soil.slope.x, 0.0, -soil.slope.y) * -1.5 * near);
   let open = openAt(in.place, spot.beside, up) * mix(1.0, soil.open, near);
   let color = soil.color * (0.8 + 0.4 * broad) * mix(1.0, 0.6, spot.wet);
-  return vec4f(hazed(color * daylight(normal, in.place, open), in.place), 1.0);
+  return vec4f(hazed(color * (daylight(normal, in.place, open) + glowAt(in.place, spot.beside, normal, 0.0)), in.place), 1.0);
 }
 
 fn earthy(soil: Soil) -> Soil {
