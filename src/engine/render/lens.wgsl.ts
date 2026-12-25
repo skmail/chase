@@ -1,0 +1,275 @@
+import { AIR_WGSL } from './air.wgsl.ts';
+import { FRAME_WGSL } from './frame.wgsl.ts';
+
+/** Metres that stand for the sky. */
+const ENDLESS = '9000.0';
+
+const LENS_WGSL = /* wgsl */ `
+/** place: relative to the camera, and its radius. moved: metres since the last picture, and the height of the ground below it. */
+struct Mover { place: vec4f, moved: vec4f }
+struct Lens {
+  // The last picture: from metres relative to its camera to its screen.
+  before: mat4x4f,
+  // Metres that the camera moved since then, and how many of these moves fit into the time that the film is open.
+  moved: vec3f, open: f32,
+  // Everything between these two distances is sharp. The height of still water relative to the camera.
+  near: f32, far: f32, water: f32,
+  movers: array<Mover, 2>,
+}
+
+/** Along a pixel, for each metre straight ahead. */
+fn rayOf(screen: vec2f) -> vec3f { return view.forward.xyz + view.right.xyz * screen.x + view.up.xyz * screen.y; }
+fn screenOf(uv: vec2f) -> vec2f { return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0); }
+fn uvOf(clip: vec4f) -> vec2f { return vec2f(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5); }
+/** Metres straight ahead. */
+fn aheadOf(depth: f32) -> f32 { return min(view.projection[3].z / max(depth, 0.000001), ${ENDLESS}); }
+/** The same pattern in each picture, so that it cannot flicker. */
+fn grainAt(at: vec2f) -> f32 { return fract(52.9829189 * fract(dot(floor(at), vec2f(0.06711056, 0.00583715)))); }
+`;
+
+/** Light beams: how much more or less light than the even haze the air in front of each place gives, through the shadow pictures. Half the size. */
+export const BEAMS_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var<uniform> lens: Lens;
+@group(1) @binding(1) var depths: texture_depth_multisampled_2d;
+
+fn litAt(place: vec3f) -> f32 {
+  for (var c = 0u; c < 3u; c++) {
+    let spot = (view.sun[c] * vec4f(place, 1.0)).xyz;
+    if (max(abs(spot.x), abs(spot.y)) > 0.97 || spot.z > 1.0 || spot.z < 0.0) { continue; }
+    return textureSampleCompareLevel(shadowMaps, shadowed, vec2f(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5), c, spot.z);
+  }
+  return 1.0;
+}
+
+const STEPS = 28.0;
+/** Air that is mostly in shade is as bright as the even haze says. */
+const EVEN = 0.38;
+const FARTHEST = 95.0;
+
+@fragment fn beams(in: Cover) -> @location(0) vec4f {
+  let ahead = aheadOf(textureLoad(depths, vec2u(in.position.xy) * 2u, 0));
+  let ray = rayOf(in.screen);
+  let long = length(ray);
+  let far = min(ahead * long, FARTHEST);
+  let towards = ray / long;
+  let start = grainAt(in.position.xy);
+  var sum = 0.0;
+  var before = 0.0;
+  for (var k = 0.0; k < STEPS; k += 1.0) {
+    // Short steps near the camera, where the beams are large in the picture.
+    let t = (k + start) / STEPS;
+    let at = far * t * t;
+    let place = towards * at;
+    let thick = (1.0 + look.mist * exp(-max(place.y - look.floor, 0.0) / look.mistHigh)) / look.haze;
+    sum += (litAt(place) - EVEN) * thick * exp(-at / 60.0) * (at - before);
+    before = at;
+  }
+  // Drops and dust send most light straight on: a beam is strong against the sun.
+  let facing = saturate(dot(towards, look.sunDirection) * 0.5 + 0.5);
+  let strength = 0.35 + 1.5 * pow(facing, 4.0);
+  return vec4f(look.sunLight * sum * strength * 0.34, ahead);
+}
+`;
+
+/** The scene with its beams, and still water that mirrors what stands around it. Alpha: metres straight ahead. */
+export const AIRED_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var<uniform> lens: Lens;
+@group(1) @binding(1) var depths: texture_depth_multisampled_2d;
+@group(1) @binding(2) var scene: texture_2d<f32>;
+@group(1) @binding(3) var beamed: texture_2d<f32>;
+@group(1) @binding(4) var softly: sampler;
+
+fn aheadAt(uv: vec2f) -> f32 {
+  let size = vec2f(textureDimensions(depths));
+  return aheadOf(textureLoad(depths, vec2u(clamp(uv * size, vec2f(0.0), size - 1.0)), 0));
+}
+
+/** The beams of the places that are as far away as this one: a beam does not run over the edge of a thing. */
+fn beamsAt(uv: vec2f, ahead: f32) -> vec3f {
+  let size = vec2f(textureDimensions(beamed));
+  var sum = vec4f(0.0);
+  for (var y = -1.5; y <= 1.5; y += 1.0) { for (var x = -1.5; x <= 1.5; x += 1.0) {
+    let found = textureLoad(beamed, vec2u(clamp(uv * size + vec2f(x, y), vec2f(0.0), size - 1.0)), 0);
+    let same = 0.001 + saturate(1.0 - abs(found.a - ahead) / (0.15 * ahead + 0.1));
+    sum += vec4f(found.rgb, 1.0) * same;
+  } }
+  return sum.rgb / sum.a;
+}
+
+const LOOKS = 30.0;
+/** What a ray that leaves the water meets on the screen. Alpha: how sure it is. */
+fn mirrored(place: vec3f, along: vec3f, start: f32) -> vec4f {
+  var last = 0.0;
+  for (var k = 0.0; k < LOOKS; k += 1.0) {
+    let t = (k + start + 0.2) / LOOKS;
+    let far = 45.0 * t * t * t + 1.5 * t;
+    let clip = view.projection * vec4f(place + along * far, 1.0);
+    if (clip.w < 0.1) { return vec4f(0.0); }
+    let uv = uvOf(clip);
+    if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return vec4f(0.0); }
+    let behind = clip.w - aheadAt(uv);
+    if (behind > 0.0 && behind < 0.4 + (far - last) * 2.0) {
+      // Halve the last step to find the edge.
+      var a = last;
+      var b = far;
+      var found = uv;
+      for (var i = 0; i < 5; i++) {
+        let half = (a + b) * 0.5;
+        let there = view.projection * vec4f(place + along * half, 1.0);
+        found = uvOf(there);
+        if (there.w > aheadAt(found)) { b = half; } else { a = half; }
+      }
+      let side = min(min(found.x, 1.0 - found.x), min(found.y, 1.0 - found.y));
+      return vec4f(textureSampleLevel(scene, softly, found, 0.0).rgb, smoothstep(0.0, 0.08, side) * smoothstep(1.0, 0.7, t));
+    }
+    last = far;
+  }
+  return vec4f(0.0);
+}
+
+fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
+  return along * cos(dot(at, along) * 6.2831853 / long + view.eye.w * speed);
+}
+
+@fragment fn aired(in: Cover) -> @location(0) vec4f {
+  let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
+  let found = textureLoad(scene, vec2u(in.position.xy), 0);
+  let ahead = aheadOf(textureLoad(depths, vec2u(in.position.xy), 0));
+  let ray = rayOf(in.screen);
+  var light = found.rgb;
+  // Where water lies, the scene leaves less than 1 in alpha, and the ray meets the plane of the water before the ground.
+  let surface = lens.water / min(ray.y, -0.0001);
+  let covered = 1.0 - found.a;
+  if (covered > 0.01 && ray.y < 0.0 && surface < ahead + 0.02) {
+    let place = ray * surface;
+    let far = length(place);
+    let at = vec2f(place.x + view.eye.x, place.z + view.eye.z);
+    let bend = ripple(at, vec2f(0.8, 0.6), 1.28, 1.9) + ripple(at, vec2f(-0.6, 0.8), 0.64, 2.7) * 0.6 + ripple(at, vec2f(0.28, -0.96), 0.32, 3.9) * 0.35;
+    let normal = normalize(vec3f(bend.x, 0.0, bend.y) * 0.016 * exp(-far / 30.0) + vec3f(0.0, 1.0, 0.0));
+    let along = reflect(place / far, normal);
+    let seen = mirrored(place, vec3f(along.x, abs(along.y), along.z), grainAt(in.position.xy));
+    // The water mirrors the sky already: what stands in front of the sky takes its place.
+    let shine = 0.03 + 0.97 * pow(1.0 - saturate(dot(-place / far, normal)), 5.0);
+    let sky = airAt(normalize(vec3f(along.x, abs(along.y) + 0.02, along.z)));
+    // Dark water shows a little more than a clean mirror would.
+    let share = min(shine * 1.6 + 0.06, 1.0) * covered * seen.a * clearTo(place);
+    light = max(light + (seen.rgb - sky * 0.8) * share, light * 0.25);
+  }
+  light = max(light + beamsAt(uv, ahead), light * 0.7);
+  return vec4f(light, ahead);
+}
+`;
+
+/** One size smaller, softly. */
+export const SMALLER_WGSL = /* wgsl */ `${FRAME_WGSL}
+@group(1) @binding(0) var larger: texture_2d<f32>;
+@group(1) @binding(1) var softly: sampler;
+@fragment fn smaller(in: Cover) -> @location(0) vec4f {
+  let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
+  let step = 1.0 / vec2f(textureDimensions(larger));
+  var sum = vec3f(0.0);
+  for (var y = -1.0; y <= 1.0; y += 1.0) { for (var x = -1.0; x <= 1.0; x += 1.0) {
+    sum += min(textureSampleLevel(larger, softly, uv + vec2f(x, y) * step * 1.5, 0.0).rgb, vec3f(4.0));
+  } }
+  return vec4f(sum / 9.0, 1.0);
+}
+`;
+
+/** Light on film: what moves is drawn out, what is not in focus is soft, then halo, exposure, tone curve, grade, sRGB and dither. */
+export const OUTPUT_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var<uniform> lens: Lens;
+@group(1) @binding(1) var aired: texture_2d<f32>;
+@group(1) @binding(2) var halo: texture_2d<f32>;
+@group(1) @binding(3) var softly: sampler;
+
+/** How far a place moved on the screen while the film was open. */
+fn moveOf(screen: vec2f, ahead: f32) -> vec2f {
+  let place = rayOf(screen) * ahead;
+  var moved = lens.moved;
+  for (var k = 0u; k < 2u; k++) {
+    let mover = lens.movers[k];
+    let inside = smoothstep(mover.place.w, mover.place.w * 0.8, length(place - mover.place.xyz)) * smoothstep(0.02, 0.12, place.y - mover.moved.w);
+    moved -= mover.moved.xyz * inside;
+  }
+  let was = lens.before * vec4f(place + moved, 1.0);
+  if (was.w < 0.05) { return vec2f(0.0); }
+  let step = (screen - was.xy / was.w) * vec2f(0.5, -0.5) * lens.open;
+  return step * min(1.0, 0.035 / max(length(step), 0.0001));
+}
+
+/** The radius of the soft disc of a point, as a part of the height of the picture. */
+fn softOf(ahead: f32) -> f32 {
+  let before = saturate(1.0 - ahead / lens.near);
+  let behind = saturate(1.0 - lens.far / ahead);
+  return before * 0.009 + behind * behind * 0.0021;
+}
+
+// Khronos PBR Neutral: colours below the shoulder stay as they were authored, and only highlights are compressed.
+fn neutral(light: vec3f) -> vec3f {
+  let start = 0.8 - 0.04;
+  let low = min(light.r, min(light.g, light.b));
+  let offset = select(0.04, low - 6.25 * low * low, low < 0.08);
+  let color = light - offset;
+  let peak = max(color.r, max(color.g, color.b));
+  if (peak < start) { return color; }
+  let room = 1.0 - start;
+  let newPeak = 1.0 - room * room / (peak + room - start);
+  let pale = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
+  return mix(color * newPeak / peak, vec3f(newPeak), pale);
+}
+
+fn encode(color: vec3f) -> vec3f {
+  return select(1.055 * pow(color, vec3f(1.0 / 2.4)) - 0.055, color * 12.92, color <= vec3f(0.0031308));
+}
+
+/** A print of a film: a soft S for depth, cool shade and warm light. */
+fn graded(color: vec3f) -> vec3f {
+  // The film holds detail in the shade.
+  let raised = color + 0.05 * color * (1.0 - color) / (color + 0.12);
+  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.12);
+  let bright = dot(curved, vec3f(0.2126, 0.7152, 0.0722));
+  let tint = mix(vec3f(0.965, 1.0, 1.05), vec3f(1.025, 1.0, 0.965), smoothstep(0.1, 0.7, bright));
+  return mix(vec3f(bright), curved, 0.93) * tint;
+}
+
+const TAPS = 14.0;
+fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
+  let here = textureSampleLevel(aired, softly, uv, 0.0);
+  let size = vec2f(textureDimensions(aired));
+  let drawn = moveOf(screen, here.a);
+  let soft = softOf(here.a);
+  // Less than a point: nothing to do.
+  if (length(drawn * size) < 1.0 && soft * size.y < 0.6) { return here.rgb; }
+  var sum = vec4f(here.rgb, 1.0);
+  for (var k = 0.0; k < TAPS; k += 1.0) {
+    let turn = (k + grain) * 2.3999632;
+    let disc = vec2f(cos(turn) * size.y / size.x, sin(turn)) * sqrt((k + 0.5) / TAPS) * soft;
+    let at = uv + drawn * ((k + grain) / TAPS - 0.5) + disc;
+    let found = textureSampleLevel(aired, softly, clamp(at, vec2f(0.0), vec2f(1.0)), 0.0);
+    // A sharp thing in front does not run into what moves behind it.
+    let share = smoothstep(0.72, 0.92, found.a / here.a) + 0.0001;
+    sum += vec4f(found.rgb, 1.0) * share;
+  }
+  return sum.rgb / sum.a;
+}
+
+fn haloAt(uv: vec2f) -> vec3f {
+  var sum = vec3f(0.0);
+  for (var level = 0.0; level < 4.0; level += 1.0) {
+    let step = 0.5 * exp2(level) / vec2f(textureDimensions(halo));
+    for (var k = 0; k < 4; k++) { sum += textureSampleLevel(halo, softly, uv + vec2f(f32(k & 1) * 2.0 - 1.0, f32(k >> 1) * 2.0 - 1.0) * step, level).rgb; }
+  }
+  return sum / 16.0;
+}
+
+@fragment fn output(in: Cover) -> @location(0) vec4f {
+  let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
+  let grain = grainAt(in.position.xy);
+  // Light that spreads in the glass: a veil, not a glow.
+  let light = mix(onFilm(uv, in.screen, grain), haloAt(uv), 0.055) * look.exposure;
+  let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
+  let color = encode(saturate(graded(saturate(neutral(light * corner)))));
+  // It hides the steps of 8 bits.
+  return vec4f(color + (grain - 0.5) / 255.0, 1.0);
+}
+`;

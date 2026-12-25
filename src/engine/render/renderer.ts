@@ -2,48 +2,39 @@ import { VIEW_FLOATS, type Camera } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
 import { CASCADES, SCENE_DEPTH, SCENE_SAMPLES, SHADOW_DEPTH, type Drawing } from './drawing.ts';
 import { LOOK_FLOATS } from './look.ts';
-import { OUTPUT_WGSL } from './output.wgsl.ts';
+import { Lens, makeLensPipelines, type LensPipelines } from './lens.ts';
 import { SKY_WGSL } from './sky.wgsl.ts';
 import { SHADOW_SIZE, SunView } from './sun-view.ts';
 
 /** A target that lives only inside one pass needs no memory on a card that draws in tiles. An older browser does not know the flag. */
 const IN_PASS = (GPUTextureUsage as { TRANSIENT_ATTACHMENT?: number }).TRANSIENT_ATTACHMENT ?? 0;
 
-interface Pipelines { sky: GPURenderPipeline; output: GPURenderPipeline }
-interface Layouts { frame: GPUBindGroupLayout; scene: GPUBindGroupLayout }
+interface Pipelines { sky: GPURenderPipeline; lens: LensPipelines }
 
-function makeLayouts(device: GPUDevice): Layouts {
+function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
-  return {
-    frame: device.createBindGroupLayout({
-      label: 'frame', entries: [
-        { binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} },
-        { binding: 2, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
-        { binding: 3, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, sampler: { type: 'comparison' } },
-      ],
-    }),
-    scene: device.createBindGroupLayout({ label: 'scene picture', entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }] }),
-  };
+  return device.createBindGroupLayout({
+    label: 'frame', entries: [
+      { binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, sampler: { type: 'comparison' } },
+    ],
+  });
 }
 
-async function makePipelines({ device, format }: Gpu, { frame, scene }: Layouts): Promise<Pipelines> {
-  const make = (label: string, code: string, bindGroupLayouts: GPUBindGroupLayout[], into: Pick<GPURenderPipelineDescriptor, 'depthStencil' | 'multisample'> & { format: GPUTextureFormat }) => {
-    const module = device.createShaderModule({ label, code });
-    const { format: target, ...rest } = into;
-    return device.createRenderPipelineAsync({
-      label,
-      layout: device.createPipelineLayout({ label, bindGroupLayouts }),
-      vertex: { module, entryPoint: 'cover' },
-      fragment: { module, entryPoint: label, targets: [{ format: target }] },
-      ...rest,
-    });
-  };
-  const [sky, output] = await Promise.all([
-    // After everything solid, and only where nothing covers it.
-    make('sky', SKY_WGSL, [frame], { format: SCENE_FORMAT, depthStencil: { format: SCENE_DEPTH, depthWriteEnabled: false, depthCompare: 'equal' }, multisample: { count: SCENE_SAMPLES } }),
-    make('output', OUTPUT_WGSL, [frame, scene], { format }),
+async function makePipelines(gpu: Gpu, frame: GPUBindGroupLayout): Promise<Pipelines> {
+  const { device } = gpu;
+  const module = device.createShaderModule({ label: 'sky', code: SKY_WGSL });
+  const [sky, lens] = await Promise.all([
+    device.createRenderPipelineAsync({
+      label: 'sky', layout: device.createPipelineLayout({ label: 'sky', bindGroupLayouts: [frame] }),
+      vertex: { module, entryPoint: 'cover' }, fragment: { module, entryPoint: 'sky', targets: [{ format: SCENE_FORMAT }] },
+      // After everything solid, and only where nothing covers it.
+      depthStencil: { format: SCENE_DEPTH, depthWriteEnabled: false, depthCompare: 'equal' }, multisample: { count: SCENE_SAMPLES },
+    }),
+    makeLensPipelines(gpu, frame),
   ]);
-  return { sky, output };
+  return { sky, lens };
 }
 
 /** The shadow pictures, and a frame group for each of them with the sun as the camera. */
@@ -86,14 +77,16 @@ class Shadows {
   }
 }
 
-/** Draws one frame: shadows, the drawings and the sky in HDR, then the output pass to the canvas. One encoder and one submit for each frame. */
+/** Draws one frame: shadows, the drawings and the sky in HDR, then the way through the lens to the canvas. One encoder and one submit for each frame. */
 export class Renderer {
   /** The light of this frame, see `writeLook`. The game fills it. */
   readonly look = new Float32Array(LOOK_FLOATS);
   readonly shadows: Shadows;
+  readonly lens: Lens;
   private readonly canvas: HTMLCanvasElement;
   private readonly gpu: Gpu;
-  private readonly layouts: Layouts;
+  /** Group 0 of each drawing. */
+  readonly frameLayout: GPUBindGroupLayout;
   private readonly pipelines: Pipelines;
   private readonly drawings: Drawing[] = [];
   private readonly view = new Float32Array(VIEW_FLOATS);
@@ -103,29 +96,29 @@ export class Renderer {
   private sceneTexture: GPUTexture | undefined;
   private sampleTexture: GPUTexture | undefined;
   private depthTexture: GPUTexture | undefined;
-  private sceneGroup: GPUBindGroup | undefined;
   private wanted: [width: number, height: number];
   // Made once and changed in place, so that a frame allocates no descriptors.
   // The samples live only inside the pass: it keeps their average.
   private readonly sceneTarget: GPURenderPassColorAttachment = { view: undefined as unknown as GPUTextureView, loadOp: 'clear', storeOp: 'discard' };
-  private readonly depthTarget: GPURenderPassDepthStencilAttachment = { view: undefined as unknown as GPUTextureView, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' };
+  private readonly depthTarget: GPURenderPassDepthStencilAttachment = { view: undefined as unknown as GPUTextureView, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' };
   private readonly screenTarget: GPURenderPassColorAttachment = { view: undefined as unknown as GPUTextureView, loadOp: 'clear', storeOp: 'store' };
   private readonly scenePass: GPURenderPassDescriptor = { label: 'scene', colorAttachments: [this.sceneTarget], depthStencilAttachment: this.depthTarget };
   private readonly outputPass: GPURenderPassDescriptor = { label: 'output', colorAttachments: [this.screenTarget] };
   private readonly submission: GPUCommandBuffer[] = [];
 
-  private constructor(canvas: HTMLCanvasElement, gpu: Gpu, layouts: Layouts, pipelines: Pipelines) {
+  private constructor(canvas: HTMLCanvasElement, gpu: Gpu, frameLayout: GPUBindGroupLayout, pipelines: Pipelines) {
     this.canvas = canvas;
     this.gpu = gpu;
-    this.layouts = layouts;
+    this.frameLayout = frameLayout;
     this.pipelines = pipelines;
     const { device } = gpu;
     const usage = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
     this.viewBuffer = device.createBuffer({ label: 'view', size: VIEW_FLOATS * 4, usage });
     this.lookBuffer = device.createBuffer({ label: 'look', size: LOOK_FLOATS * 4, usage });
-    this.shadows = new Shadows(device, layouts.frame, this.lookBuffer);
+    this.shadows = new Shadows(device, frameLayout, this.lookBuffer);
+    this.lens = new Lens(device, pipelines.lens);
     this.frameGroup = device.createBindGroup({
-      label: 'frame', layout: layouts.frame,
+      label: 'frame', layout: frameLayout,
       entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }, { binding: 2, resource: this.shadows.pictures }, { binding: 3, resource: this.shadows.sampler }],
     });
     this.wanted = [Math.round(canvas.clientWidth * devicePixelRatio), Math.round(canvas.clientHeight * devicePixelRatio)];
@@ -133,13 +126,8 @@ export class Renderer {
   }
 
   static async create(canvas: HTMLCanvasElement, gpu: Gpu): Promise<Renderer> {
-    const layouts = makeLayouts(gpu.device);
-    return new Renderer(canvas, gpu, layouts, await makePipelines(gpu, layouts));
-  }
-
-  /** Group 0 of each drawing. */
-  get frameLayout(): GPUBindGroupLayout {
-    return this.layouts.frame;
+    const layout = makeFrameLayout(gpu.device);
+    return new Renderer(canvas, gpu, layout, await makePipelines(gpu, layout));
   }
 
   /** Drawings come in the order in which they were added. Add what covers much of the picture first. */
@@ -167,12 +155,7 @@ export class Renderer {
     scene.end();
 
     this.screenTarget.view = context.getCurrentTexture().createView();
-    const output = encoder.beginRenderPass(this.outputPass);
-    output.setBindGroup(0, this.frameGroup);
-    output.setBindGroup(1, this.sceneGroup!);
-    output.setPipeline(this.pipelines.output);
-    output.draw(3);
-    output.end();
+    this.lens.draw(encoder, this.frameGroup, this.outputPass);
 
     this.submission[0] = encoder.finish();
     device.queue.submit(this.submission);
@@ -186,6 +169,7 @@ export class Renderer {
     device.queue.writeBuffer(this.viewBuffer, 0, view);
     device.queue.writeBuffer(this.lookBuffer, 0, look);
     shadows.write(device, view);
+    this.lens.write(camera, view, seconds);
   }
 
   /** The browser reports the exact pixels of the canvas. Rounded CSS sizes can be one pixel off, which blurs the whole picture. */
@@ -209,11 +193,11 @@ export class Renderer {
     const { RENDER_ATTACHMENT, TEXTURE_BINDING } = GPUTextureUsage;
     this.sceneTexture = device.createTexture({ label: 'scene picture', size: [width, height], format: SCENE_FORMAT, usage: RENDER_ATTACHMENT | TEXTURE_BINDING });
     this.sampleTexture = device.createTexture({ label: 'scene samples', size: [width, height], format: SCENE_FORMAT, sampleCount: SCENE_SAMPLES, usage: RENDER_ATTACHMENT | IN_PASS });
-    this.depthTexture = device.createTexture({ label: 'scene depth', size: [width, height], format: SCENE_DEPTH, sampleCount: SCENE_SAMPLES, usage: RENDER_ATTACHMENT | IN_PASS });
+    this.depthTexture = device.createTexture({ label: 'scene depth', size: [width, height], format: SCENE_DEPTH, sampleCount: SCENE_SAMPLES, usage: RENDER_ATTACHMENT | TEXTURE_BINDING });
     const picture = this.sceneTexture.createView();
     this.sceneTarget.view = this.sampleTexture.createView();
     this.sceneTarget.resolveTarget = picture;
     this.depthTarget.view = this.depthTexture.createView();
-    this.sceneGroup = device.createBindGroup({ label: 'scene picture', layout: this.layouts.scene, entries: [{ binding: 0, resource: picture }] });
+    this.lens.fit({ scene: this.sceneTexture, depth: this.depthTexture });
   }
 }

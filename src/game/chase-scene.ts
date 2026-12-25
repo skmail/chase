@@ -11,6 +11,7 @@ import { Ground, makeGroundPipelines, type GroundPipelines } from './land/ground
 import { LandView, worldLayout } from './land/land-view.ts';
 import { makeThingPipelines, Things, type LoadedThing, type ThingPipelines } from './land/things.ts';
 import { LEVELS } from './land/things.wgsl.ts';
+import { Life, LIFE_LEVELS, LIFE_OBJECTS, makeLifePipelines, type LifePipelines } from './life/life.ts';
 import { LOOKS } from './look.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
@@ -18,26 +19,26 @@ import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './ren
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
 import { MOST_THINGS, type Chunk } from './world/chunk-job.ts';
 import { WALL_KINDS } from './world/canyon.ts';
-import { heightAt, wayX } from './world/land.ts';
+import { heightAt, WATER, wayX } from './world/land.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
 import { ROUND, sharesAt } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
 const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
-export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'gazelle', ...GROUND_KINDS, ...STANDING];
+export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'gazelle', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
 
 export type SceneFiles = ReadonlyMap<ObjectId, BakedObject>;
-export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines }
+export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; life: LifePipelines }
 export interface SceneParts { device: GPUDevice; renderer: Renderer; files: SceneFiles; pipelines: ScenePipelines; makeLand: (chunk: number) => Promise<Chunk> }
 
 export async function makeScenePipelines(device: GPUDevice, frame: GPUBindGroupLayout): Promise<ScenePipelines> {
   const packed = packedLayout(device);
   const world = worldLayout(device);
-  const [animals, flat, ground, things] = await Promise.all([
-    makeAnimalPipelines(device, { frame, packed, world }), makeFlatPipeline(device, frame, packed), makeGroundPipelines(device, frame, world), makeThingPipelines(device, { frame, packed, world }),
+  const [animals, flat, ground, things, life] = await Promise.all([
+    makeAnimalPipelines(device, { frame, packed, world }), makeFlatPipeline(device, frame, packed), makeGroundPipelines(device, frame, world), makeThingPipelines(device, { frame, packed, world }), makeLifePipelines(device, { frame, packed, world }),
   ]);
-  return { packed, world, animals, flat, ground, things };
+  return { packed, world, animals, flat, ground, things, life };
 }
 
 function bonesOf({ head }: BakedObject) {
@@ -56,6 +57,9 @@ export class ChaseScene {
   private readonly animals: Animals;
   private readonly ring: ChunkRing;
   private land: LandView | undefined;
+  private life: Life | undefined;
+  /** Pieces of land that came before the life was loaded. */
+  private readonly early: Chunk[] = [];
 
   constructor(given: SceneParts) {
     const { device, pipelines, makeLand } = given;
@@ -64,7 +68,12 @@ export class ChaseScene {
     this.lion = new Actor(this.chase.lion.pose);
     this.gazelle = new Actor(this.chase.gazelle.pose);
     this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle]);
-    this.ring = new ChunkRing(makeLand);
+    this.ring = new ChunkRing(async (number) => {
+      const chunk = await makeLand(number);
+      if (this.life) this.life.learn(chunk);
+      else this.early.push(chunk);
+      return chunk;
+    });
   }
 
   private file(id: ObjectId): BakedObject {
@@ -92,7 +101,11 @@ export class ChaseScene {
     this.land = new LandView(device, pipelines.world, { ring: this.ring, pictures, mostThings: MOST_THINGS });
     this.animals.world = this.land.group;
     const things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
-    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land));
+    const beasts: LoadedThing[] = [];
+    for (const id of LIFE_OBJECTS) beasts.push({ object: this.file(id), levels: yield* loader.load(this.file(id), LIFE_LEVELS) });
+    this.life = new Life(device, pipelines.life, { world: this.land.group, loaded: beasts });
+    for (const chunk of this.early.splice(0)) this.life.learn(chunk);
+    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land), this.life);
   }
 
   /** Load work, and for a jump in time: all land that is seen at this moment. */
@@ -111,8 +124,25 @@ export class ChaseScene {
     this.watch(camera, chase);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
+    this.life!.at(seconds, camera);
+    this.focus(camera);
     land!.see(camera, chase, seconds);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
+  }
+
+  /** The lens holds both animals sharp, also when they are far apart. */
+  private focus({ position }: Camera): void {
+    const { chase: { lion, gazelle }, given: { renderer: { lens } } } = this;
+    let [near, far] = [Infinity, 0];
+    for (const [k, { x, y, s, build }] of [lion, gazelle].entries()) {
+      const away = Math.hypot(x - position[0], y - position[1], -s - position[2]);
+      near = Math.min(near, away);
+      far = Math.max(far, away);
+      lens.follow(k, { place: [x, y + 0.6, -s], radius: build.nose + 0.75, floor: y });
+    }
+    lens.near = Math.max(near - 1.6, 0.5) * 0.8;
+    lens.far = far + 6;
+    lens.water = WATER;
   }
 
   private put(number: number, actor: Actor, { pose, x, y, s }: Runner, { position }: Camera): void {

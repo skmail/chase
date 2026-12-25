@@ -21,6 +21,8 @@ for (const [i, text] of views.entries()) {
     chase.loop.stop();
     await chase.landAt?.(second);
     chase.watchFrom(view);
+    // The picture before it, so that the lens knows what moves.
+    if (second > 0.02) chase.loop.show(second - 1 / 60);
     chase.loop.show(second);
     const game = document.querySelector('#game');
     const small = document.createElement('canvas');

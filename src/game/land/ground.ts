@@ -17,10 +17,11 @@ export async function makeGroundPipelines(device: GPUDevice, frame: GPUBindGroup
       primitive: { cullMode: 'back' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES },
     }),
     device.createRenderPipelineAsync({ label: 'ground shadow', layout, vertex, primitive: { cullMode: 'back' }, depthStencil: CASTER }),
+    // It takes its cover away from alpha: the lens mirrors the world there.
     device.createRenderPipelineAsync({
       label: 'water', layout, vertex: { ...vertex, entryPoint: 'pool' }, primitive: { cullMode: 'back' }, multisample: { count: SCENE_SAMPLES },
       depthStencil: { ...SOLID, depthWriteEnabled: false },
-      fragment: { module, entryPoint: 'water', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] },
+      fragment: { module, entryPoint: 'water', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' } } }] },
     }),
   ]);
   return { ground, shadow, water };
