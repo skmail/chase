@@ -61,6 +61,8 @@ const WIDE = { from: 0.9, share: 0.85 };
 const OVER = { grassland: 0.95, marsh: 0.6 };
 /** In the high golden grass it stays close behind them: from the side the stalks cover the legs. This is the share of each angle that is left. */
 const TIGHT = 0.35;
+/** There it also looks higher, over them to the hills: the grass must not fill the whole picture. */
+const AHEAD_UP = 0.75;
 
 /**
  * The camera follows a calm line and not the animals themselves: the mean of so many metres around a place. The picture turns so many metres
@@ -127,7 +129,7 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const seen = lion.s + (gazelle.s - lion.s) * look;
   const follow = (at: number) => lion.wayAt(at) + (gazelle.wayAt(at) - lion.wayAt(at)) * look;
   target[0] = calm(follow, seen - CALM.late, CALM.look);
-  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh');
+  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP;
   target[2] = -seen;
   camera.lookAt(target);
   // The car leans a little into a bend of the way.

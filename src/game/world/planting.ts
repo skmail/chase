@@ -40,7 +40,7 @@ export const PLANTINGS: readonly Planting[] = [
   { id: 'moss-log', world: 'forest', step: 24, chance: 0.5, from: 7, to: 50, size: [0.8, 1.2], groups: 0, sink: 0.05, lies: true, shade: 1.6 },
   { id: 'stump', world: 'forest', step: 23, chance: 0.4, from: 5, to: 40, size: [0.6, 0.95], groups: 0, sink: 0.03, lies: true, shade: 1.5 },
 
-  { id: 'gold-grass', world: 'grassland', step: 1.02, chance: 0.8, from: 0, to: 42, size: [0.75, 1.35], groups: 0.4, shade: 0.55, trodden: true },
+  { id: 'gold-grass', world: 'grassland', step: 0.74, chance: 0.86, from: 0, to: 42, size: [0.8, 1.3], groups: 0.3, shade: 0.55, trodden: true },
   { id: 'gold-grass', world: 'grassland', step: 3.1, chance: 0.8, from: 40, to: 170, size: [1.2, 2.3], groups: 0.45, shade: 0 },
   { id: 'scrub', world: 'grassland', step: 8, chance: 0.4, from: 9, to: 190, size: [0.9, 2.2], groups: 0.75, shade: 0.8 },
   { id: 'acacia', world: 'grassland', step: 34, chance: 0.5, from: 16, to: 230, size: [0.8, 1.3], groups: 0.2, sink: 0.1, shade: 2 },

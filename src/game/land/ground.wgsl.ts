@@ -120,7 +120,7 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let up = normalize(in.normal);
   // Far away the single blades are too small to see: the land itself has the colour of its grass, in tufts and in broad waves.
   let straw = vec3f(0.6, 0.39, 0.15) * (0.42 + 0.55 * patches(in.place.xz, 1.5) + 0.35 * broad);
-  soil.color = mix(soil.color, straw, spot.shares.y * smoothstep(14.0, 48.0, far));
+  soil.color = mix(soil.color, straw, spot.shares.y * mix(0.72, 1.0, smoothstep(8.0, 48.0, far)));
   // Steep land is bare rock in layers.
   let layer = patches(vec2f(in.place.x * 0.06, in.place.y + view.eye.y) , 0.75);
   let rock = mix(vec3f(0.36, 0.15, 0.085), vec3f(0.56, 0.27, 0.15), layer);
