@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "game": {
+      "command": "node",
+      "args": [
+        "tools/agent-bridge/mcp.mjs"
+      ]
+    },
+    "world": {
+      "command": "node",
+      "args": [
+        "path/to/world/mcp/server.ts"
+      ]
+    }
+  }
+}

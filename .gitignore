@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Project
+.env*
+.harness/
+__pycache__/
+scratch/**/*.jpg
+scratch/**/*.png
+src/dev/variants/
+.claude/settings.local.json

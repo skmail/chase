@@ -1,60 +1,94 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import { showLoadView, addLoadReport } from './dev/load-view/load-view.ts';
+import { GpuWatch } from './dev/perf/watch-gpu.ts';
+import { Camera } from './engine/camera/camera.ts';
+import { openGpu } from './engine/gpu/open-gpu.ts';
+import { JobPool } from './engine/jobs/job-pool.ts';
+import { LoadTimeline } from './engine/load/load-timeline.ts';
+import { LoadingScreen } from './engine/load/loading-screen.ts';
+import { runLoad, type LoadStage } from './engine/load/run-load.ts';
+import { FrameLoop } from './engine/loop/frame-loop.ts';
+import { FrameProfiler } from './engine/perf/frame-profiler.ts';
+import { Renderer } from './engine/render/renderer.ts';
+import { LATE_AFTERNOON } from './game/look.ts';
+import type { Jobs } from './jobs/registry.ts';
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+/** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
+const FRAME_MS = 1000 / 60;
 
-<div class="ticks"></div>
+// Development only, and before the first worker starts: it shows what each worker does. `?loading=player` shows the player's screen.
+if (import.meta.env.DEV) showLoadView();
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+const screen = new LoadingScreen();
+const timeline = new LoadTimeline();
+const profiler = new FrameProfiler(FRAME_MS);
+const camera = new Camera();
+const pool = new JobPool<Jobs>({
+  // Vite finds the worker only when this expression stands here in full.
+  spawn: () => new Worker(new URL('./jobs/job-worker.ts', import.meta.url), { type: 'module', name: 'game jobs' }),
+  fallback: async () => (await import('./jobs/registry.ts')).jobs,
+  record: timeline.recorder('job'),
+});
+if (import.meta.env.DEV) addLoadReport(() => timeline.text(false));
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+let device: GPUDevice;
+let renderer: Renderer;
+const loop = new FrameLoop(() => renderer.draw(camera), profiler);
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+async function startRenderer(): Promise<void> {
+  const gpu = await openGpu(canvas);
+  device = gpu.device;
+  if (import.meta.env.DEV) startDevTools(new GpuWatch(device, profiler));
+  void device.lost.then(({ message }) => {
+    loop.stop();
+    screen.fail(`The graphics card stopped the game. Load the page again. ${message}`);
+  });
+  renderer = await Renderer.create(canvas, gpu);
+  renderer.setLook(LATE_AFTERNOON);
+}
+
+/** Development only: a production build drops this function and the bridge with it. The load does not wait for it. */
+function startDevTools(watch: GpuWatch): void {
+  const errors: string[] = [];
+  device.addEventListener('uncapturederror', ({ error }) => { errors.push(error.message); });
+  const debugInfo = () => [
+    `url: ${location.href}`,
+    `canvas: ${canvas.width}x${canvas.height} at DPR ${devicePixelRatio}`,
+    `camera: position ${camera.position.map((n) => n.toFixed(2)).join(' ')}, yaw ${camera.yaw.toFixed(3)}, pitch ${camera.pitch.toFixed(3)}`,
+    'centre of the view: sky, src/engine/render/sky.wgsl.ts with the look in src/game/look.ts',
+    profiler.text(), watch.text(), timeline.text(), `GPU errors: ${errors.join('\n') || 'none'}`,
+  ].join('\n');
+  // For tools/harness/run.mjs.
+  Object.assign(globalThis, { chase: { profiler, device, loop, debugInfo } });
+  void import('./dev/agent-bridge/install.ts').then(({ installAgentBridge }) => installAgentBridge({
+    // Drawn in the same task as the read: a GPU canvas is empty after it.
+    screenshot: () => { loop.show(); return canvas.toDataURL('image/jpeg', 0.85); },
+    debugInfo,
+    focus: ({ object, position, lookAt }) => {
+      if (object) throw new Error(`There is no object '${object}': the scene holds only the sky.`);
+      if (position) [camera.position[0], camera.position[1], camera.position[2]] = position;
+      if (lookAt) camera.lookAt([lookAt[0], lookAt[1], lookAt[2]]);
+    },
+    variantContext: () => ({ renderer, look: LATE_AFTERNOON }),
+  }, { openKey: 'Enter' }));
+}
+
+/** Everything that the game loads is a stage here. Nothing heavy runs outside this list, and nothing heavy runs after it. */
+const stages: LoadStage[] = [
+  { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
+  { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
+  // The loading screen goes only after the GPU finished a real frame.
+  { name: 'first frame', text: 'Loading', weight: 1, after: ['workers', 'renderer'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
+];
+
+try {
+  await runLoad(stages, { progress: (fraction, text) => screen.progress(fraction, text), begin: (name) => timeline.begin(name), record: timeline.recorder('stage') });
+  screen.hide();
+  profiler.reset();
+  loop.start();
+} catch (error) {
+  console.error(error);
+  screen.fail(`The game could not load. ${error instanceof Error ? error.message : String(error)}`);
+} finally {
+  timeline.close();
+}

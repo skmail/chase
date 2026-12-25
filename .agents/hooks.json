@@ -1,0 +1,108 @@
+{
+  "token-budget": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/token_budget.py",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/token_budget.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/token_budget.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/token_budget.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/token_budget.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "snapshot": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/snap_hook.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/snap_hook.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "lint-gate": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/lint_gate.py",
+        "timeout": 25
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/lint_gate.py",
+            "timeout": 25
+          }
+        ]
+      },
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/lint_gate.py",
+            "timeout": 25
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+# MCP servers for Codex: the same as .mcp.json (Claude Code) and .agents/plugins/ (Antigravity).
+
+[mcp_servers.game]
+command = "node"
+args = ["tools/agent-bridge/mcp.mjs"]
+
+[mcp_servers.world]
+command = "node"
+args = ["path/to/world/mcp/server.ts"]

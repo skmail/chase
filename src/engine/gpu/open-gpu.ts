@@ -1,0 +1,21 @@
+export interface Gpu {
+  device: GPUDevice;
+  context: GPUCanvasContext;
+  /** Format of the canvas. The output pass encodes to sRGB itself, so that it can dither after the encoding. */
+  format: GPUTextureFormat;
+}
+
+/** The scene is drawn in this format. rg11b10ufloat has half the bytes, but its few steps show as bands in a smooth sky. */
+export const SCENE_FORMAT: GPUTextureFormat = 'rgba16float';
+
+export async function openGpu(canvas: HTMLCanvasElement): Promise<Gpu> {
+  if (!navigator.gpu) throw new Error('This browser has no WebGPU.');
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) throw new Error('This computer gave no graphics card to the browser.');
+  const device = await adapter.requestDevice({ label: 'game' });
+  const context = canvas.getContext('webgpu');
+  if (!context) throw new Error('The canvas gave no WebGPU context.');
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format, alphaMode: 'opaque' });
+  return { device, context, format };
+}
