@@ -4,7 +4,7 @@
   "plugins": ["typescript", "import", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
   "env": { "browser": true, "node": true, "es2024": true },
-  "ignorePatterns": ["dist/**", "node_modules/**", "public/**", "scratch/**", "tools/q.mjs"],
+  "ignorePatterns": ["dist/**", "node_modules/**", "public/**", "scratch/**", "tools/q.mjs", "src/world-objects/**"],
   "rules": {
     // Size budgets: comments and blank lines are free, so explaining the why never costs budget.
     "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

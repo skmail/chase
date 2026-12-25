@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "bake": "node tools/bake/bake.mjs",
+    "build": "node tools/bake/bake.mjs --check && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "node tools/lint/lint.mjs",
     "lint:all": "node tools/lint/lint.mjs --all",

@@ -1,0 +1,27 @@
+/** Faces, ears, paws and tails for creatures in clay. Every part is measured in centimetres of the head. See docs/clay.md. */
+export { addBigEars, addBigMuzzle, addBigSkull, bigEarAt, bigEarLook, bigEarPaint, type BigFace, bigEyes, bigFine, bigMask, type Muzzle } from "./creature/big-cat.ts";
+export { addBearMuzzle, addBearSkull, bearEyes, bearMask } from "./creature/bear.ts";
+export { addElephantMuzzle, addElephantSkull, addElephantTusks, elephantEyes, elephantMask } from "./creature/elephant.ts";
+export { addGorillaMuzzle, addGorillaSkull, gorillaEyes, gorillaLeather, gorillaMask } from "./creature/gorilla.ts";
+export { addGiraffeMuzzle, addGiraffeSkull, giraffeCrown, giraffeEyes, giraffeMask } from "./creature/giraffe.ts";
+export { giraffePatches } from "./creature/giraffe-coat.ts";
+export { addApeFingers, addApeLimb, apeBlack, apeCoat, apeHair } from "./creature/gorilla-body.ts";
+export { addElephantEars, earRoots } from "./creature/elephant-ears.ts";
+export { feed, swing, type Trunk, trunkBones, trunkOf } from "./creature/trunk.ts";
+export { isBear, isBigCat, isElephant, isGiraffe, isGorilla } from "./creature/grid.ts";
+export { tigerFace } from "./creature/tiger-face.ts";
+export { addLocks, addManeMass, maned, type ManeLook } from "./creature/lion-mane.ts";
+export { addWildLeg } from "./creature/legs.ts";
+export { HeadFrame } from "./creature/frame.ts";
+export { addEyeball, addLids, type Eye, type EyeLook, eyePair, eyeRims, onSkin } from "./creature/eyes.ts";
+export { addGroove } from "./creature/mouth.ts";
+export { addOpenEars, type Ear, earPair, type EarShape } from "./creature/ears.ts";
+export { addEarHair, addWhisker } from "./creature/hairs.ts";
+export { type FineLook, fineOf } from "./creature/fine.ts";
+export { nearestOn, nearLine, wayOf } from "./creature/lines.ts";
+export { addBearClaws, addBearPad, addPad, addTail, tailOf } from "./creature/limbs.ts";
+export { against, blend, bump, irisPixel, LIGHT, nosePixel } from "./creature/paint.ts";
+export { hairWay } from "./creature/way.ts";
+export { addCanineHead, addCanineLeg, addCanineNose, addCanineWhiskers, canineEyes, type CanineHead, canineLips, canineNape } from "./creature/canine.ts";
+export { CANINE, CANINE_CM, CANINE_POLL, CANINE_TAIL, canineMoves } from "./creature/canine-body.ts";
+export { addCanineFur, type CanineFur, canineHair, canineMask, canineNose } from "./creature/canine-coat.ts";

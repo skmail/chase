@@ -1,6 +1,7 @@
 # Lint rules (every agent)
 
-Code in `src/`, `tests/` and `tools/` must meet these rules. `scratch/` is exempt.
+Code in `src/`, `tests/` and `tools/` must meet these rules. `scratch/` is exempt, and so is `src/world-objects/` (sources of the world
+library, never edited here).
 The engine is oxlint (`.oxlintrc.json`), plus structure checks in `tools/lint/structure.mjs`.
 
 | Rule | Limit |

@@ -29,5 +29,7 @@ dist-ssr
 __pycache__/
 scratch/**/*.jpg
 scratch/**/*.png
+# Finished objects: `bun run bake` makes them from src/world-objects
+public/world/
 src/dev/variants/
 .claude/settings.local.json

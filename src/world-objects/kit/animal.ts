@@ -1,0 +1,26 @@
+/** Four-legged animals: a species is a table of measured numbers, and this makes the body, the bones and the movements. See docs/animals.md. */
+export { shapeAnimal } from "./animal/body.ts";
+export { type BandLook, bandedHair } from "./animal/banded.ts";
+export { bonesOf } from "./animal/bones.ts";
+export { type ClayCoat, growClay, legSlices, onClay, type Paint, spineSlices, type Spot as CoatSpot } from "./animal/clay.ts";
+export { addEars, addEye, addMouth, addRim, around, lit, type Outline } from "./animal/face.ts";
+export { EQUINE } from "./animal/equine.ts";
+export { addCalmFace, addEquineFace, type CalmFace, EQUINE_EYE, eyeFrame } from "./animal/equine-face.ts";
+export { addBrush, addTuftTail, type HairDraw } from "./animal/equine-hair.ts";
+export { addFoldedEars, type EarLeaf, type EarLook } from "./animal/ears.ts";
+export { addFoot } from "./animal/feet.ts";
+export { type Cover, growCoat, standUp } from "./animal/grow.ts";
+export { FUR_TILE, growFur, SPARSE_TILE, tress } from "./animal/fur.ts";
+export { lock, tailLine, tilt } from "./animal/hair.ts";
+export { makeLegs } from "./animal/legs.ts";
+export { type Gait, gait, graze, look, stand } from "./animal/moves.ts";
+export { movesOf } from "./animal/strides.ts";
+export { addLidEye, addLips, type Calm, type LidLook } from "./animal/muzzle.ts";
+export { addPaw, type PawLook } from "./animal/paw.ts";
+export { rear, type Rear } from "./animal/rears.ts";
+export { rest, type Rest } from "./animal/rests.ts";
+export { clamp, curve, type Dye, mix, type Place, smooth, type Spine, type V3, vec } from "./animal/skin.ts";
+export type { SkullForm } from "./animal/skull.ts";
+export type { Animal, Bones, Build, BumpRow, FootShape, Leg, LegRow, LegShape, Move, Muscle, Pair, SkullRow, SkullShape, Species, Spot } from "./animal/species.ts";
+export { addThemeParts, type Drape, drape, IRON, loop, steps, strap } from "./animal/tack.ts";
+export { coatPixel, eyePixel, furPixel, hairPixel, hornPixel, leatherPixel, nothing } from "./animal/textures.ts";

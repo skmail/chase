@@ -36,17 +36,20 @@ export function runOxlint(root) {
   return JSON.parse(out).diagnostics.map(fromDiagnostic);
 }
 
+// Sources of the world library (get_object writes them again). The one exception, also in .oxlintrc.json.
+const isOwn = (file) => !file.startsWith('src/world-objects/');
+
 // Tracked and untracked-but-not-ignored files: respects .gitignore without a second ignore list.
 export function listProjectFiles(root) {
   const out = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...LINT_ROOTS], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
-  return out.split('\n').filter(Boolean);
+  return out.split('\n').filter(Boolean).filter(isOwn);
 }
 
 export function changedFiles(root) {
   const run = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
   const tracked = run(['diff', '--name-only', 'HEAD', '--', ...LINT_ROOTS]);
   const untracked = run(['ls-files', '-o', '--exclude-standard', '--', ...LINT_ROOTS]);
-  return [...new Set([...tracked, ...untracked])];
+  return [...new Set([...tracked, ...untracked])].filter(isOwn);
 }
 
 export function repoRoot(from = process.cwd()) {
