@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Drives the running game in the real Chrome on the real GPU. Start `bun run dev` first and give its address with --url.
-//   capture [--out scratch/shots/now.jpg]             the picture, taken twice: both must be equal
+//   capture [--out scratch/shots/now.jpg] [--at 6]    the picture at this second of the game, taken twice: both must be equal
+//           [--object lion] [--from 3,1,0] [--to 0,0.7,0]   from another side, see src/dev/scene/look-at-chase.ts
 //   perf    [--seconds 14] [--vsync]                  frame times and the cause of each slow frame
 //   prove                                             makes one slow frame of each kind: the profiler must name each, and none in a quiet run
 // All: --size 2560x1440, --dpr 1.
@@ -14,6 +15,7 @@ const { values: o, positionals: [command] } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://localhost:5180/' }, size: { type: 'string', default: '2560x1440' }, dpr: { type: 'string', default: '1' },
     out: { type: 'string', default: 'scratch/shots/now.jpg' }, seconds: { type: 'string', default: '14' }, vsync: { type: 'boolean', default: false },
+    at: { type: 'string', default: '6' }, object: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' },
   },
 });
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -35,7 +37,10 @@ async function open(vsync) {
   return { browser, page, errors };
 }
 
-const picture = (page) => page.evaluate(() => { chase.loop.show(); return document.querySelector('#game').toDataURL('image/png'); });
+const spot = (text) => text?.split(',').map(Number);
+const view = { at: Number(o.at), from: { object: o.object, position: spot(o.from), lookAt: spot(o.to) } };
+/** The clock stands still, so the picture can repeat. */
+const picture = (page) => page.evaluate(({ at, from }) => { chase.loop.stop(); chase.watchFrom(from); chase.loop.show(at); return document.querySelector('#game').toDataURL('image/png'); }, view);
 
 async function capture() {
   const pictures = [];
@@ -75,7 +80,7 @@ async function perf() {
 /** Each entry makes one slow frame on purpose. */
 const FAULTS = {
   'nothing at all': [null, null],
-  'game code': [/game code: draw/, () => { const { loop } = chase; const { draw } = loop; loop.draw = () => { loop.draw = draw; const end = performance.now() + 60; while (performance.now() < end); draw(); }; }],
+  'game code': [/game code: draw/, () => { const { loop } = chase; const { draw } = loop; loop.draw = (seconds) => { loop.draw = draw; const end = performance.now() + 60; while (performance.now() < end); draw(seconds); }; }],
   compile: [/pipeline compiled during play: proof/, () => {
     const { device } = chase;
     const lines = Array.from({ length: 3000 }, (_, i) => `x = fract(sin(x * ${i}.37 + ${Math.random()}) * vec4f(x.yzw, ${i}.1));`).join('\n');

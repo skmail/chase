@@ -2,7 +2,7 @@
 
 This is the full game, not an MVP: each step is built in its final form, for the full scale below.
 
-State: M1, **box 1 is next**. The brief is in [docs/brief.md](brief.md). Do one box, show it in the running game, and wait for
+State: M1, **box 1 is built and waits for approval**. The brief is in [docs/brief.md](brief.md). Do one box, show it in the running game, and wait for
 their answer before the next box.
 
 ## Decisions
@@ -68,23 +68,14 @@ One line for each system, in its final form. **Build a system only when its box 
 
 Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. The look comes first: show the strongest version of each thing. The commit message carries its cost, but the cost cuts nothing. Do not invent content, targets or controls: ask.
 
-## Handoff for box 1
+## Handoff for box 2
 
-What is there:
-
-- Finished objects in `public/world`, outside git. `node tools/bake/bake.mjs --check` says if one is missing, `bun run bake` makes it. `manifest.json` has the
-  file name of each id. The ids of this box are `lion` and `gazelle`.
-- `src/game/objects/baked-file.ts`: the form of a file. `readBaked` unpacks it, and it is the worker job `read object`.
-- `src/world-objects/pack/reader.ts`: WGSL that reads the lists of a file: `packedAt` a corner, `movedAt` with bones, `pictureAt` colour and slope. It needs
-  `COMMON` from `src/world-objects/shader.ts`. The bindings of a part and the first number of `bones` are described there. Never edit this folder.
-- `rig` in a file: the skeleton (parents, joints at rest), `moves` (seconds, speed, frames), and for each frame and bone three rows of a matrix. The animals look
-  along +x, and the way goes along -z.
-- The renderer draws only the sky: `src/engine/render/renderer.ts`, started in `src/main.ts`.
-
-What to know:
-
-- The library has no fast gallop. `moves` in each file has the speed at which its feet stand still on the ground. Feet must not slide, so do not
-  just push the animals faster than that.
-- `src/game/world` (land, planting, five worlds) is finished and tested, but nothing calls it. It belongs to boxes 3 and 5. Leave it alone in box 1.
-- Seven notes of feedback are with the world library: triangle limits of `any-tree`, `mushroom`, `reeds` and `fern`, a type error of `any-tree`, a gallop for `lion`, and
-  a gazelle form of `deer`. Call `check_updates` with `into` = the `src` folder of this project at the start of the session.
+- `src/game/chase/chase.ts`: where both animals are, a pure function of time. The step comes from the way (`stride`), so feet cannot slide.
+- `src/engine/animation/skeleton.ts`: `Pose.play` fills the joints, `Pose.write` makes the bones. Layers (turn, lean, look back) belong between the two.
+- `src/game/objects/read-animal.ts`: load job of an animal. It corrects two faults of the library: sliding hind feet (`true-feet.ts`) and a sole over the ground.
+- `src/game/render`: `packed-object.ts` brings finished objects to the card, `animals.ts` draws actors, `ground.ts` is the flat ground until box 3.
+- `src/game/chase/follow-camera.ts`: one take from behind. `src/dev/scene/look-at-chase.ts`: other sides, for the tools.
+- The library has no fast gallop. `Run` and `Leap` carry the chase at 4.4 m/s. Real hunting speed needs a gallop of our own.
+- `src/game/world` (land, planting, five worlds) is finished and tested, but nothing calls it. It belongs to boxes 3 and 5.
+- Many views at once: `scratch/look.mjs`, on the server of `scratch/probe.config.ts`.
+- Call `check_updates` with `into` = the `src` folder of this project at the start of the session.

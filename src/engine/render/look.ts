@@ -14,19 +14,23 @@ export interface Look {
   sunHaze: Rgb;
   /** The disc of the sun. */
   sun: Rgb;
-  /** Haze below the horizon. */
+  /** Haze below the horizon, and the light that comes up from the ground. */
   depth: Rgb;
+  /** What the sun gives to a surface that faces it. */
+  sunLight: Rgb;
+  /** Metres of air that leave a third of the light of a thing. */
+  haze: number;
   exposure: number;
 }
 
-/** Floats of the `Look` struct in WGSL: six vec4. */
-export const LOOK_FLOATS = 24;
+/** Floats of the `Look` struct in WGSL: seven vec4. */
+export const LOOK_FLOATS = 28;
 
 export function packLook(look: Look): Float32Array<ArrayBuffer> {
-  const { sunYaw, sunPitch, exposure } = look;
+  const { sunYaw, sunPitch, exposure, haze } = look;
   const flat = Math.cos(sunPitch);
   return new Float32Array([
     -Math.sin(sunYaw) * flat, Math.sin(sunPitch), -Math.cos(sunYaw) * flat, exposure,
-    ...look.zenith, 0, ...look.horizon, 0, ...look.sunHaze, 0, ...look.sun, 0, ...look.depth, 0,
+    ...look.zenith, haze, ...look.horizon, 0, ...look.sunHaze, 0, ...look.sun, 0, ...look.depth, 0, ...look.sunLight, 0,
   ]);
 }

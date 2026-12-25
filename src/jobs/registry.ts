@@ -1,5 +1,6 @@
 import type { JobRegistry } from '../engine/jobs/job-types.ts';
 import { readBaked } from '../game/objects/baked-file.ts';
+import { readAnimal } from '../game/objects/read-animal.ts';
 import { makeChunk } from '../game/world/chunk-job.ts';
 
 /**
@@ -8,6 +9,7 @@ import { makeChunk } from '../game/world/chunk-job.ts';
  */
 export const jobs = {
   'read object': readBaked,
+  'read animal': readAnimal,
   'make land': makeChunk,
 } satisfies JobRegistry;
 

@@ -1,3 +1,12 @@
+/** Metres. Nothing comes closer to the camera. */
+const NEAR = 0.05;
+/** Metres after which `eye` starts again, so that 32-bit numbers stay fine in an endless world. A pattern that uses it must repeat within this length. */
+export const WRAP = 1024;
+/** Numbers of the uniform `View`: eight vec4. */
+export const VIEW_FLOATS = 32;
+
+const wrapped = (metres: number): number => metres - Math.floor(metres / WRAP) * WRAP;
+
 export type Vec3 = [x: number, y: number, z: number];
 
 /**
@@ -19,8 +28,8 @@ export class Camera {
     this.pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }
 
-  /** Three vec4: right and up, scaled to the edge of the picture, and forward. Their sum is the view ray of a pixel. */
-  writeRays(out: Float32Array, aspect: number): void {
+  /** The uniform `View` of the shaders, see frame.wgsl.ts. */
+  writeView(out: Float32Array, aspect: number): void {
     const tall = Math.tan(this.fov / 2);
     const wide = tall * aspect;
     const sy = Math.sin(this.yaw);
@@ -36,5 +45,25 @@ export class Camera {
     out[8] = -sy * cp;
     out[9] = sp;
     out[10] = -cy * cp;
+    // Columns of the projection. The far plane is endless, and depth goes from 1 to 0: 32-bit numbers are then equally fine near and far.
+    out[12] = cy / wide;
+    out[13] = (sy * sp) / tall;
+    out[14] = 0;
+    out[15] = out[8];
+    out[16] = 0;
+    out[17] = cp / tall;
+    out[18] = 0;
+    out[19] = out[9];
+    out[20] = -sy / wide;
+    out[21] = (cy * sp) / tall;
+    out[22] = 0;
+    out[23] = out[10];
+    out[24] = 0;
+    out[25] = 0;
+    out[26] = NEAR;
+    out[27] = 0;
+    out[28] = wrapped(this.position[0]);
+    out[29] = this.position[1];
+    out[30] = wrapped(this.position[2]);
   }
 }

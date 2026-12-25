@@ -1,5 +1,6 @@
 import { showLoadView, addLoadReport } from './dev/load-view/load-view.ts';
 import { GpuWatch } from './dev/perf/watch-gpu.ts';
+import { describeChase, watchFrom } from './dev/scene/look-at-chase.ts';
 import { Camera } from './engine/camera/camera.ts';
 import { openGpu } from './engine/gpu/open-gpu.ts';
 import { JobPool } from './engine/jobs/job-pool.ts';
@@ -9,7 +10,10 @@ import { runLoad, type LoadStage } from './engine/load/run-load.ts';
 import { FrameLoop } from './engine/loop/frame-loop.ts';
 import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
+import { ChaseScene, makeScenePipelines, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import { LATE_AFTERNOON } from './game/look.ts';
+import type { Manifest } from './game/objects/baked-file.ts';
+import type { ObjectId } from './game/objects/catalogue.ts';
 import type { Jobs } from './jobs/registry.ts';
 
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
@@ -33,7 +37,20 @@ if (import.meta.env.DEV) addLoadReport(() => timeline.text(false));
 
 let device: GPUDevice;
 let renderer: Renderer;
-const loop = new FrameLoop(() => renderer.draw(camera), profiler);
+let files: SceneFiles;
+let pipelines: ScenePipelines;
+let scene: ChaseScene;
+const loop = new FrameLoop((seconds) => {
+  scene.at(seconds, camera);
+  renderer.draw(camera);
+}, profiler);
+
+async function readObjects(): Promise<void> {
+  const manifest = await (await fetch('/world/manifest.json')).json() as Manifest;
+  const at = (id: ObjectId) => `/world/${manifest[id]}`;
+  const [lion, gazelle, land] = await Promise.all([pool.run('read animal', at('lion')), pool.run('read animal', at('gazelle')), pool.run('read object', at('land-earth'))]);
+  files = { lion, gazelle, land };
+}
 
 async function startRenderer(): Promise<void> {
   const gpu = await openGpu(canvas);
@@ -45,6 +62,12 @@ async function startRenderer(): Promise<void> {
   });
   renderer = await Renderer.create(canvas, gpu);
   renderer.setLook(LATE_AFTERNOON);
+  pipelines = await makeScenePipelines(device, renderer.frameLayout);
+}
+
+function* buildScene(): Generator<void, void> {
+  scene = new ChaseScene(device, files, pipelines);
+  yield* scene.load(renderer, device, files, pipelines);
 }
 
 /** Development only: a production build drops this function and the bridge with it. The load does not wait for it. */
@@ -55,30 +78,29 @@ function startDevTools(watch: GpuWatch): void {
     `url: ${location.href}`,
     `canvas: ${canvas.width}x${canvas.height} at DPR ${devicePixelRatio}`,
     `camera: position ${camera.position.map((n) => n.toFixed(2)).join(' ')}, yaw ${camera.yaw.toFixed(3)}, pitch ${camera.pitch.toFixed(3)}`,
-    'centre of the view: sky, src/engine/render/sky.wgsl.ts with the look in src/game/look.ts',
+    describeChase(scene.chase, camera),
     profiler.text(), watch.text(), timeline.text(), `GPU errors: ${errors.join('\n') || 'none'}`,
   ].join('\n');
   // For tools/harness/run.mjs.
-  Object.assign(globalThis, { chase: { profiler, device, loop, debugInfo } });
+  Object.assign(globalThis, { chase: { profiler, device, get renderer() { return renderer; }, loop, debugInfo, watchFrom: (view: Parameters<typeof watchFrom>[0]) => { scene.watch = watchFrom(view); } } });
   void import('./dev/agent-bridge/install.ts').then(({ installAgentBridge }) => installAgentBridge({
     // Drawn in the same task as the read: a GPU canvas is empty after it.
     screenshot: () => { loop.show(); return canvas.toDataURL('image/jpeg', 0.85); },
     debugInfo,
-    focus: ({ object, position, lookAt }) => {
-      if (object) throw new Error(`There is no object '${object}': the scene holds only the sky.`);
-      if (position) [camera.position[0], camera.position[1], camera.position[2]] = position;
-      if (lookAt) camera.lookAt([lookAt[0], lookAt[1], lookAt[2]]);
-    },
-    variantContext: () => ({ renderer, look: LATE_AFTERNOON }),
+    focus: (to) => { scene.watch = watchFrom(to); },
+    pause: (paused) => { if (paused) loop.stop(); else loop.start(); },
+    variantContext: () => ({ renderer, scene, look: LATE_AFTERNOON }),
   }, { openKey: 'Enter' }));
 }
 
 /** Everything that the game loads is a stage here. Nothing heavy runs outside this list, and nothing heavy runs after it. */
 const stages: LoadStage[] = [
   { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
+  { name: 'objects', text: 'Loading', weight: 3, run: readObjects },
   { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
+  { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
   // The loading screen goes only after the GPU finished a real frame.
-  { name: 'first frame', text: 'Loading', weight: 1, after: ['workers', 'renderer'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
+  { name: 'first frame', text: 'Loading', weight: 1, after: ['scene'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
 ];
 
 try {

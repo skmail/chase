@@ -1,14 +1,23 @@
 import type { FrameProfiler } from '../../engine/perf/frame-profiler.ts';
 
 /** Bytes for each pixel. A format that is missing here stops the watch with its name, so that the list never lies. */
-const PIXEL_BYTES: Partial<Record<GPUTextureFormat, number>> = { rgba16float: 8, bgra8unorm: 4, rgba8unorm: 4 };
+const PIXEL_BYTES: Partial<Record<GPUTextureFormat, number>> = {
+  rgba16float: 8, bgra8unorm: 4, rgba8unorm: 4, 'rgba8unorm-srgb': 4, depth32float: 4,
+  'bc4-r-unorm': 0.5, 'bc5-rg-unorm': 1, 'bc7-rgba-unorm': 1, 'bc7-rgba-unorm-srgb': 1,
+};
+const { TRANSIENT_ATTACHMENT = 0 } = GPUTextureUsage as { TRANSIENT_ATTACHMENT?: number };
 
-function bytesOf({ label, size, format, mipLevelCount = 1, sampleCount = 1 }: GPUTextureDescriptor): number {
+function bytesOf({ label, size, format, usage, mipLevelCount = 1, sampleCount = 1 }: GPUTextureDescriptor): number {
   const [width, height = 1, layers = 1] = Symbol.iterator in size ? [...size] : [size.width, size.height, size.depthOrArrayLayers];
   const pixel = PIXEL_BYTES[format];
   if (!pixel) throw new Error(`Texture '${label}': add ${format} to PIXEL_BYTES in src/dev/perf/watch-gpu.ts.`);
+  // It lives in the tiles of the card.
+  if (usage & TRANSIENT_ATTACHMENT) return 0;
+  // A packed picture has blocks of 4 x 4 pixels, also in its smallest copies.
+  const step = format.startsWith('bc') ? 4 : 1;
+  const side = (length: number, level: number) => Math.ceil(Math.max(1, length >> level) / step) * step;
   let pixels = 0;
-  for (let level = 0; level < mipLevelCount; level++) pixels += Math.max(1, width >> level) * Math.max(1, height >> level);
+  for (let level = 0; level < mipLevelCount; level++) pixels += side(width, level) * side(height, level);
   return pixels * layers * pixel * sampleCount;
 }
 
