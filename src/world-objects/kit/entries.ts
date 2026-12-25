@@ -45,8 +45,20 @@ export const LIBRARY: Entry[] = [
     load: async () => ({ ...((await import("../objects/cliff/generator.ts")) as { default: AnyGenerator }).default, name: "cliff", meta: {"title":"Cliff","description":"Rock walls, corners, ends, bridges and falls that join into endless lines: same rock, height and seam number at a seam. The next piece goes on by the length and turns by the bend.","tags":["canyon","sandstone","basalt","cave","coast","arch","waterfall","terrain"],"where":["mountain","sea","desert"],"era":["any"],"role":["scenery","climb","wall"],"on":["ground"],"size":{"width":12,"height":4.93,"depth":4.26}} }),
   },
   {
+    name: "crow", family: "animals/wild",
+    load: async () => ({ ...((await import("../objects/crow/generator.ts")) as { default: AnyGenerator }).default, name: "crow", meta: {"title":"Crow","description":"A black crow, hooded crow, raven, jackdaw, rook or magpie with a strong bill and a soft blue sheen; it walks, hops, pecks, calls, takes off, flies and glides.","tags":["raven","rook","magpie","jackdaw","bird","corvid","flying"],"where":["field","forest","city","graveyard"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.439,"height":0.282,"depth":0.128}} }),
+  },
+  {
     name: "deer", family: "animals/wild",
     load: async () => ({ ...((await import("../objects/deer/generator.ts")) as { default: AnyGenerator }).default, name: "deer", meta: {"title":"Deer","description":"A deer on slender legs with grown antlers: red stag, roe buck, spotted fallow buck with flat antlers, hind, fawn, white stag and reindeer.","tags":["stag","buck","antlers","fawn","reindeer","forest"],"where":["forest","field","mountain"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":2.05,"height":2.4,"depth":0.9}} }),
+  },
+  {
+    name: "duck", family: "animals/farm",
+    load: async () => ({ ...((await import("../objects/duck/generator.ts")) as { default: AnyGenerator }).default, name: "duck", meta: {"title":"Duck","description":"A duck with a boat-shaped body, a flat bill with a nail, webbed feet and a coloured wing patch; it waddles, dabbles and swims.","tags":["mallard","drake","duckling","poultry","bird","pond"],"where":["river","farm","garden"],"era":["any"],"role":["animal"],"on":["water"],"size":{"width":0.548,"height":0.466,"depth":0.272}} }),
+  },
+  {
+    name: "eagle", family: "animals/wild",
+    load: async () => ({ ...((await import("../objects/eagle/generator.ts")) as { default: AnyGenerator }).default, name: "eagle", meta: {"title":"Eagle","description":"A bird of prey with a hooked bill, a brow over the eye, strong talons and real wings that fold and open; it walks, takes off, flaps, glides and soars.","tags":["bald-eagle","golden-eagle","falcon","raptor","bird-of-prey","flying"],"where":["mountain","forest","field"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.593,"height":0.606,"depth":0.287}} }),
   },
   {
     name: "fallen-log", family: "nature/trees",
@@ -55,6 +67,14 @@ export const LIBRARY: Entry[] = [
   {
     name: "fern", family: "nature/plants",
     load: async () => ({ ...((await import("../objects/fern/generator.ts")) as { default: AnyGenerator }).default, name: "fern", meta: {"title":"Fern","description":"Feathered fronds that uncurl from one crown: lady fern, sword fern, bracken on tall stalks, tree fern, a dry one and young curled shoots.","tags":["frond","bracken","forest","undergrowth","jungle","fiddlehead"],"where":["forest","jungle","swamp"],"era":["any"],"role":["plant"],"on":["ground"],"size":{"width":1.2,"height":0.538,"depth":1.3}} }),
+  },
+  {
+    name: "fox", family: "animals/wild",
+    load: async () => ({ ...((await import("../objects/fox/generator.ts")) as { default: AnyGenerator }).default, name: "fox", meta: {"title":"Fox","description":"A fox with a measured pointed head, very large ears, black stockings and a thick brush with a white tip.","tags":["predator","forest","canine","fennec","arctic"],"where":["forest","field","mountain"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.893,"height":0.511,"depth":0.162}} }),
+  },
+  {
+    name: "frog", family: "animals/reptiles",
+    load: async () => ({ ...((await import("../objects/frog/generator.ts")) as { default: AnyGenerator }).default, name: "frog", meta: {"title":"Frog","description":"A frog that breathes with its throat, hops, swims and croaks: tree frog, common frog, toad, poison frog, bullfrog, glass frog and horned frog.","tags":["amphibian","toad","tree-frog","bullfrog","poison-frog"],"where":["swamp","river","forest"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.066,"height":0.035,"depth":0.083}} }),
   },
   {
     name: "grass-clump", family: "nature/plants",
@@ -77,6 +97,10 @@ export const LIBRARY: Entry[] = [
     load: async () => ({ ...((await import("../objects/mushroom/generator.ts")) as { default: AnyGenerator }).default, name: "mushroom", meta: {"title":"Mushroom","description":"Any mushroom from one generator: red cap with white warts, forest bolete, slim groups, shelf fungi on wood, blue fantasy and giant ones.","tags":["toadstool","fungus","forest","fly-agaric","fantasy","giant","bracket-fungus"],"where":["forest","cave"],"era":["any"],"role":["plant"],"on":["ground"],"size":{"width":0.14,"height":0.16,"depth":0.14}} }),
   },
   {
+    name: "rabbit", family: "animals/farm",
+    load: async () => ({ ...((await import("../objects/rabbit/generator.ts")) as { default: AnyGenerator }).default, name: "rabbit", meta: {"title":"Rabbit","description":"Rabbits and hares with a round back, long hind feet, large eyes and thin ears that stand or hang.","tags":["bunny","hare","pet"],"where":["field","forest","farm"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.278,"height":0.267,"depth":0.139}} }),
+  },
+  {
     name: "reeds", family: "nature/plants",
     load: async () => ({ ...((await import("../objects/reeds/generator.ts")) as { default: AnyGenerator }).default, name: "reeds", meta: {"title":"Reeds","description":"Plants of a bank or a swamp: common reed with feathery heads, cattail, bulrush, a sedge tuft, papyrus and giant reed, as a patch or a row.","tags":["cattail","papyrus","sedge","bulrush","swamp","pond","riverbank"],"where":["swamp","river"],"era":["any"],"role":["plant"],"on":["ground"],"size":{"width":2.33,"height":2.65,"depth":2.12}} }),
   },
@@ -91,5 +115,9 @@ export const LIBRARY: Entry[] = [
   {
     name: "tree-stump", family: "nature/trees",
     load: async () => ({ ...((await import("../objects/tree-stump/generator.ts")) as { default: AnyGenerator }).default, name: "tree-stump", meta: {"title":"Tree stump","description":"What stays of a cut or broken tree, with bark, rings, cracks and roots: sawn, axed, storm broken, hollow, chopping block or with young shoots.","tags":["wood","forest","roots","chopping-block","moss","rings"],"where":["forest","farm"],"era":["any"],"role":["plant","scenery"],"on":["ground"],"size":{"width":1.88,"height":0.57,"depth":1.74}} }),
+  },
+  {
+    name: "zebra", family: "animals/wild",
+    load: async () => ({ ...((await import("../objects/zebra/generator.ts")) as { default: AnyGenerator }).default, name: "zebra", meta: {"title":"Zebra","description":"A standing, walking or grazing plains zebra with an upright mane, a tufted tail and stripes that bend, fork and end, also as a foal.","tags":["safari","savanna","africa","stripes","equine","mammal"],"where":["field"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":2.11,"height":1.73,"depth":0.555}} }),
   },
 ];

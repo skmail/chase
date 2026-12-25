@@ -3,10 +3,12 @@
  * A tree or a bird with thousands of leaves or feathers loses whole ones, and the others grow, so that it stays as full.
  */
 import * as MATHS from "../maths/index.ts";
+import { FAR, fewestPieces, spread } from "./far.ts";
 import { boundsOf, type Part } from "./mesh.ts";
 import { hasPattern, isCut, MOST_PATCHED, patchesOf, Pattern } from "./patches.ts";
+import { type Scraps, scrapsOf } from "./scraps.ts";
 import { bodiesOf, bodyOf } from "./seams.ts";
-import { isThin, simplifierOf, type Simplifier } from "./simplify.ts";
+import { areaOf, isThin, simplifierOf, type Simplifier } from "./simplify.ts";
 import type { Look } from "./slim.ts";
 import { CORNER, weld, type Welded } from "./weld.ts";
 
@@ -18,6 +20,12 @@ const MOST_GROWN = 1.7;
 const LARGE = 0.1;
 /** How far each piece may change, in parts of the size of a middle one. */
 const SIMPLER = [0.01, 0.03, 0.06, 0.12];
+/** The same for far away, and the largest share of the triangles that stems may have there. */
+const [SIMPLEST, STEMS] = [[0.2, 0.35], 0.4];
+/** Rather a third of the leaves in a good form than all of them without one. */
+const FEWER_RATHER = 3;
+/** So many times the last error stems may have there, one after the other. */
+const LOOSER = [0.06, 0.12, 0.25, 0.5, 1, 2, 4];
 /** The first step in parts of the size of the object, and how much coarser each next one is. */
 const [FIRST, STEP] = [1 / 20_000, 1.45];
 /** A wrong light on a corner is seen sooner than a corner that moved. In parts of the size, for a normal that turns by one. */
@@ -49,6 +57,9 @@ const WIDTHS = { position: 3, normal: 3, uv: 2, color: 3, bones: 4, weights: 4, 
 /** Together, in triangles. */
 export const facesOf = (parts: readonly Part[]) => parts.reduce((sum, { position }) => sum + position.length / 9, 0);
 
+/** The same, of some parts. */
+const facesIn = (parts: readonly Part[], is: (i: number) => boolean) => parts.reduce((sum, { position }, i) => sum + (is(i) ? position.length / 9 : 0), 0);
+
 /** The part with only these of its corners, three for each triangle. */
 function picked<P extends Part>(part: P, corners: Uint32Array): P {
   const made: Record<string, Float32Array | Uint16Array> = {};
@@ -60,52 +71,6 @@ function picked<P extends Part>(part: P, corners: Uint32Array): P {
     made[name] = to;
   }
   return { ...part, ...made };
-}
-
-/** Leaves or feathers: which one each place belongs to, and what is known of each. */
-interface Scraps {
-  of: Uint32Array;
-  /** Fixed for each piece, so that the same ones are left when the share changes a little. */
-  rank: Float32Array;
-  /** From corner to corner, in metres. */
-  size: Float32Array;
-  count: number;
-}
-
-function scrapsOf({ index, place, places, corners }: Welded): Scraps {
-  const parent = Uint32Array.from({ length: places }, (_, i) => i);
-  const root = (at: number): number => {
-    let i = at;
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
-    return i;
-  };
-  for (let i = 0; i < index.length; i += 3) {
-    const a = root(place[index[i]!]!);
-    parent[root(place[index[i + 1]!]!)] = a;
-    parent[root(place[index[i + 2]!]!)] = a;
-  }
-  const names = new Map<number, number>();
-  const of = Uint32Array.from({ length: places }, (_, at) => {
-    const top = root(at);
-    if (!names.has(top)) names.set(top, names.size);
-    return names.get(top)!;
-  });
-  const count = names.size;
-  const rank = Float32Array.from({ length: count }, (_, i) => {
-    const mixed = Math.imul(i ^ (i >>> 7) ^ 0x3c6ef372, 0x9e3779b1);
-    return (Math.imul(mixed ^ (mixed >>> 15), 0x5bd1e995) >>> 0) / 2 ** 32;
-  });
-  const [low, high] = [new Float32Array(count * 3).fill(Infinity), new Float32Array(count * 3).fill(-Infinity)];
-  for (const corner of index) {
-    const at = of[place[corner]!]! * 3;
-    for (let k = 0; k < 3; k++) {
-      const value = corners[corner * CORNER + k]!;
-      low[at + k] = Math.min(low[at + k]!, value);
-      high[at + k] = Math.max(high[at + k]!, value);
-    }
-  }
-  const size = Float32Array.from({ length: count }, (_, i) => Math.max(0, Math.hypot(high[i * 3]! - low[i * 3]!, high[i * 3 + 1]! - low[i * 3 + 1]!, high[i * 3 + 2]! - low[i * 3 + 2]!)));
-  return { of, rank, size, count };
 }
 
 /** Takes small pieces away and makes the others a little larger, so that together they cover nearly as much. Large ones stay as they are. */
@@ -129,6 +94,16 @@ function thinOut<P extends Part>(part: P, { place, source }: Welded, index: Uint
       position[i * 3 + k] = at + (position[i * 3 + k]! - at) * grown;
     }
   }
+  return made;
+}
+
+/** At most so many triangles of leaves, the simplest ones. */
+function fewLeaves(part: Part, { mesh, scraps: { of, rank }, forms }: Pieces, triangles: number): Part {
+  const { index, corners, place, source } = mesh;
+  const form = forms.find((list) => list.length / 3 <= triangles * FEWER_RATHER) ?? forms.at(-1)!;
+  const kept = fewestPieces(form, (at) => of[place[form[at]!]!]!, rank, triangles);
+  const made = picked(part, Uint32Array.from(kept, (corner) => source[corner]!));
+  spread(made.position, Array.from(kept, (corner) => of[place[corner]!]!), areaOf(index, corners) / (areaOf(kept, corners) || 1));
   return made;
 }
 
@@ -163,11 +138,11 @@ interface Pieces {
 
 const piecesIn = (index: Uint32Array, { place }: Welded, { of }: Scraps): number => new Set(Array.from(index, (corner) => of[place[corner]!]!)).size;
 
-function simplerPieces(mesh: Welded, { size }: Scraps): Uint32Array[] {
+function simplerPieces(mesh: Welded, { size }: Scraps, errors: readonly number[] = SIMPLER): Uint32Array[] {
   const simplifier = simplifierOf(mesh);
   const middle = [...size].toSorted((a, b) => a - b)[size.length >> 1]!;
   const forms = [mesh.index];
-  for (const error of SIMPLER) forms.push(simplifier.to(forms.at(-1)!, middle * error));
+  for (const error of errors) forms.push(simplifier.to(forms.at(-1)!, middle * error));
   return forms;
 }
 
@@ -223,6 +198,8 @@ function groupsOf(mesh: Welded, whole: number): Group[] {
 export class Fewer {
   private readonly parts: readonly Part[];
   private readonly kinds: (Side | Pieces | null)[];
+  /** All leaves for far away, also where there are only a few. */
+  private readonly leaves: () => (Pieces | null)[];
   private readonly forms: Form[] = [];
   /** How far each level may be from the form, in metres. */
   private readonly errors = [0];
@@ -250,6 +227,14 @@ export class Fewer {
       solid.push({ part: i, mesh, isPatched: canPatch && hasPattern(mesh) && !isCut(mesh) });
       return null;
     });
+    let leaves: (Pieces | null)[] | undefined;
+    this.leaves = () => (leaves ??= parts.map((part, i) => {
+      const kind = this.kinds[i];
+      if ((kind && "form" in kind) || looks[i]!.isSolid || looks[i]!.isGlass || part.position.length === 0) return null;
+      const mesh = kind?.mesh ?? weld(part);
+      const scraps = kind?.scraps ?? scrapsOf(mesh);
+      return { mesh, scraps, forms: simplerPieces(mesh, scraps, [...SIMPLER, ...SIMPLEST]) };
+    }));
     for (const together of bodiesOf(solid.map(({ mesh }) => mesh))) {
       const sides = together.map((i) => solid[i]!);
       const { mesh, starts, seam } = bodyOf(sides.map((side) => side.mesh));
@@ -286,7 +271,44 @@ export class Fewer {
       share *= 0.99 * roomFor(made);
       made = this.to(share, gentle);
     }
+    if (most <= FAR && !gentle && facesOf(made) > most) return this.withPatterns(this.far(most, made));
     return this.withPatterns(facesOf(made) > most * OUT_OF_REACH ? this.to(most / facesOf(this.parts), gentle, STILL_WHOLE) : made);
+  }
+
+  /** Exactly within the limit, wherever leaves and stems can give enough. What a wall has is not touched. */
+  private far(most: number, near: readonly Part[]): Part[] {
+    const leaves = this.leaves();
+    const isStem = (i: number) => Boolean(this.kinds[i] && "form" in this.kinds[i]!);
+    const [stems, whole, all] = [facesIn(this.parts, isStem), facesIn(near, (i) => !isStem(i) && !leaves[i]), facesIn(this.parts, (i) => Boolean(leaves[i]))];
+    const room = Math.max(most - whole, 0);
+    const lighter = new Map(this.forms.map((form) => [form, this.barest(form, Math.min((all > 0 ? room * STEMS : room) / Math.max(stems, 1), 1))]));
+    const made = this.parts.map((part, i) => {
+      const kind = this.kinds[i];
+      if (!kind || !("form" in kind)) return near[i]!;
+      return picked(part, Uint32Array.from(lighter.get(kind.form)!.filter((corner) => corner >= kind.from && corner < kind.to), (corner) => kind.form.mesh.source[corner]!));
+    });
+    const forLeaves = most - whole - facesIn(made, isStem);
+    return made.map((part, i) => {
+      const kind = leaves[i];
+      return kind ? fewLeaves(this.parts[i]!, kind, Math.max((forLeaves * this.parts[i]!.position.length) / 9 / all, 2)) : part;
+    });
+  }
+
+  /** Each stalk and twig as simple as it can be, and the smallest ones go. */
+  private barest({ groups, simplifier, mesh }: Form, share: number): Uint32Array {
+    let made = Uint32Array.from(groups.flatMap(({ levels }) => [...levels[0]!]));
+    const most = Math.floor((made.length / 3) * share);
+    for (const more of LOOSER) {
+      if (made.length / 3 <= most) return made;
+      const next = simplifier.to(made, this.size * LAST * more, most, 0, true);
+      if (next.length < made.length) made = Uint32Array.from(next);
+    }
+    // Then the pieces of which one sees the least go.
+    const { of, count } = scrapsOf(mesh);
+    const pieceOf = (at: number) => of[mesh.place[made[at]!]!]!;
+    const seen = new Float32Array(count);
+    for (let i = 0; i < made.length; i += 3) seen[pieceOf(i)]! -= areaOf(made.subarray(i, i + 3), mesh.corners);
+    return fewestPieces(made, pieceOf, seen, most);
   }
 
   /** Paints the patterns. That takes longer than all the rest, so it comes last. */

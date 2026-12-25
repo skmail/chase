@@ -190,6 +190,44 @@
     }
   },
   {
+    "name": "crow",
+    "version": "1.0.1",
+    "family": "animals/wild",
+    "meta": {
+      "title": "Crow",
+      "description": "A black crow, hooded crow, raven, jackdaw, rook or magpie with a strong bill and a soft blue sheen; it walks, hops, pecks, calls, takes off, flies and glides.",
+      "tags": [
+        "raven",
+        "rook",
+        "magpie",
+        "jackdaw",
+        "bird",
+        "corvid",
+        "flying"
+      ],
+      "where": [
+        "field",
+        "forest",
+        "city",
+        "graveyard"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 0.439,
+        "height": 0.282,
+        "depth": 0.128
+      }
+    }
+  },
+  {
     "name": "deer",
     "version": "1.0.0",
     "family": "animals/wild",
@@ -222,6 +260,78 @@
         "width": 2.05,
         "height": 2.4,
         "depth": 0.9
+      }
+    }
+  },
+  {
+    "name": "duck",
+    "version": "1.0.0",
+    "family": "animals/farm",
+    "meta": {
+      "title": "Duck",
+      "description": "A duck with a boat-shaped body, a flat bill with a nail, webbed feet and a coloured wing patch; it waddles, dabbles and swims.",
+      "tags": [
+        "mallard",
+        "drake",
+        "duckling",
+        "poultry",
+        "bird",
+        "pond"
+      ],
+      "where": [
+        "river",
+        "farm",
+        "garden"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "water"
+      ],
+      "size": {
+        "width": 0.548,
+        "height": 0.466,
+        "depth": 0.272
+      }
+    }
+  },
+  {
+    "name": "eagle",
+    "version": "1.0.1",
+    "family": "animals/wild",
+    "meta": {
+      "title": "Eagle",
+      "description": "A bird of prey with a hooked bill, a brow over the eye, strong talons and real wings that fold and open; it walks, takes off, flaps, glides and soars.",
+      "tags": [
+        "bald-eagle",
+        "golden-eagle",
+        "falcon",
+        "raptor",
+        "bird-of-prey",
+        "flying"
+      ],
+      "where": [
+        "mountain",
+        "forest",
+        "field"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 0.593,
+        "height": 0.606,
+        "depth": 0.287
       }
     }
   },
@@ -295,6 +405,76 @@
         "width": 1.2,
         "height": 0.538,
         "depth": 1.3
+      }
+    }
+  },
+  {
+    "name": "fox",
+    "version": "1.0.2",
+    "family": "animals/wild",
+    "meta": {
+      "title": "Fox",
+      "description": "A fox with a measured pointed head, very large ears, black stockings and a thick brush with a white tip.",
+      "tags": [
+        "predator",
+        "forest",
+        "canine",
+        "fennec",
+        "arctic"
+      ],
+      "where": [
+        "forest",
+        "field",
+        "mountain"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 0.893,
+        "height": 0.511,
+        "depth": 0.162
+      }
+    }
+  },
+  {
+    "name": "frog",
+    "version": "1.0.0",
+    "family": "animals/reptiles",
+    "meta": {
+      "title": "Frog",
+      "description": "A frog that breathes with its throat, hops, swims and croaks: tree frog, common frog, toad, poison frog, bullfrog, glass frog and horned frog.",
+      "tags": [
+        "amphibian",
+        "toad",
+        "tree-frog",
+        "bullfrog",
+        "poison-frog"
+      ],
+      "where": [
+        "swamp",
+        "river",
+        "forest"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 0.066,
+        "height": 0.035,
+        "depth": 0.083
       }
     }
   },
@@ -480,6 +660,39 @@
     }
   },
   {
+    "name": "rabbit",
+    "version": "1.0.2",
+    "family": "animals/farm",
+    "meta": {
+      "title": "Rabbit",
+      "description": "Rabbits and hares with a round back, long hind feet, large eyes and thin ears that stand or hang.",
+      "tags": [
+        "bunny",
+        "hare",
+        "pet"
+      ],
+      "where": [
+        "field",
+        "forest",
+        "farm"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 0.278,
+        "height": 0.267,
+        "depth": 0.139
+      }
+    }
+  },
+  {
     "name": "reeds",
     "version": "1.0.0",
     "family": "nature/plants",
@@ -622,6 +835,40 @@
         "width": 1.88,
         "height": 0.57,
         "depth": 1.74
+      }
+    }
+  },
+  {
+    "name": "zebra",
+    "version": "1.0.2",
+    "family": "animals/wild",
+    "meta": {
+      "title": "Zebra",
+      "description": "A standing, walking or grazing plains zebra with an upright mane, a tufted tail and stripes that bend, fork and end, also as a foal.",
+      "tags": [
+        "safari",
+        "savanna",
+        "africa",
+        "stripes",
+        "equine",
+        "mammal"
+      ],
+      "where": [
+        "field"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 2.11,
+        "height": 1.73,
+        "depth": 0.555
       }
     }
   }

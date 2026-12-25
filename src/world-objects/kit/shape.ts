@@ -167,6 +167,8 @@ export class Skin {
   follow: ((point: Point) => Hold) | undefined;
   /** What everything that is added after it is set means for the styles: `skin.mark = mark("band")`, and `undefined` ends it. */
   mark: Mark | undefined;
+  /** Hair: nothing stands on it, and it can lie on the ground. */
+  isHair = false;
   private readonly marks: Mark[] = [];
   private readonly marked: number[] = [];
   /** Room for the four corners of a face. Plain numbers, because a large form has a hundred thousand corners. */

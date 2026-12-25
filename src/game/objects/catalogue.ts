@@ -26,6 +26,8 @@ const REED = { levels: [5200, 1700, { triangles: 420, settings: { density: 0.3, 
 const PLANT = { levels: [2600, 900, 260], density: 1024, resolution: 512 } as const;
 const ROCK = { levels: [6000, 1500, 400], density: 512, resolution: 1024 } as const;
 const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
+const HERD = { levels: [14000, 5000, 1600], density: 1024, resolution: 1024 } as const;
+const SMALL = { levels: [9000, 3000, 1000], density: 2048, resolution: 512 } as const;
 const RED = { rock: 'red sandstone', moss: 0, crust: 0.1, damp: 0, stains: 0.6, fallen: 0, grass: 0, strong: 0.85, ground: 'clay', footGround: 'clay' } as const;
 
 export const CATALOGUE = [
@@ -68,6 +70,20 @@ export const CATALOGUE = [
   { id: 'glow-blue', object: 'mushroom', preset: 'blue fantasy', settings: { group: 9, spread: 0.7 }, levels: [5000, 1400], density: 2048, resolution: 512 },
   { id: 'glow-amber', object: 'mushroom', preset: 'slim group', settings: { height: 0.24, group: 12, spread: 0.6, skin: '#e09a3c', edge: '#ffd58a', gill: '#ffdf9e', stem: '#e8c892' }, levels: [5000, 1400, 350], density: 2048, resolution: 512 },
   { id: 'glow-bell', object: 'any-plant', preset: 'tulip', settings: { height: 0.6, stems: 5, bloom: 5, bell: 1, nod: 0.9, petals: 6, flowerSize: 0.16, flower: '#58c8d8', middle: '#bff4ff', foliage: '#2f5a50' }, ...PLANT },
+
+  // The herds and birds that live beside the way, see src/game/life.
+  { id: 'stag', object: 'deer', preset: 'redStag', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Leap', 'Graze', 'Look around'] },
+  { id: 'hind', object: 'deer', preset: 'hind', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Leap', 'Graze', 'Look around'] },
+  { id: 'fawn', object: 'deer', preset: 'fawn', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Leap', 'Graze', 'Look around'] },
+  { id: 'fallow', object: 'deer', preset: 'fallowBuck', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Leap', 'Graze', 'Look around'] },
+  { id: 'hare', object: 'rabbit', preset: 'hare', settings: { headTurn: 0 }, ...SMALL, moves: ['Hop', 'Run', 'Alert', 'Graze'] },
+  { id: 'fox', object: 'fox', preset: 'redFox', settings: { headTurn: 0 }, ...SMALL, moves: ['Walk', 'Run', 'Look around'] },
+  { id: 'crow', object: 'crow', preset: 'carrion', ...SMALL, moves: ['Idle', 'Walk', 'Peck', 'Fly'] },
+  { id: 'zebra', object: 'zebra', preset: 'plains', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Gallop', 'Graze', 'Look around'] },
+  { id: 'zebra-foal', object: 'zebra', preset: 'foal', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Gallop', 'Graze', 'Look around'] },
+  { id: 'eagle', object: 'eagle', preset: 'golden', ...SMALL, moves: ['Soar', 'Flap'] },
+  { id: 'duck', object: 'duck', preset: 'swimming', ...SMALL },
+  { id: 'frog', object: 'frog', preset: 'bullfrog', settings: { length: 0.2 }, ...SMALL, moves: ['Idle', 'Hop'] },
 
   // Only their two pictures are used, as the materials of the land.
   { id: 'land-forest', object: 'ground', preset: 'forestFloor', ...GROUND },

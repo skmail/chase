@@ -16,7 +16,7 @@ export interface Gait {
   /** Seconds of one full step of an animal of this height in metres. */
   seconds: number;
   height: number;
-  /** The part of the time that a foot stands. */
+  /** The part of the time that a front foot stands. A hind foot that goes further stands longer, or it would slide: see `standsOf`. */
   stands: number;
   /** When each foot comes down, in the order of LEGS. */
   lands: readonly [number, number, number, number];
@@ -56,20 +56,24 @@ interface Foot {
   stands: boolean;
 }
 
+/** The ground moves with one speed under all feet, so the time that a foot stands goes with its way over the ground. */
+export const standsOf = ({ front, hind, stands }: Gait, isFront: boolean): number => (isFront ? stands : (stands * (hind[0] + hind[1])) / (front[0] + front[1]));
+
 /** Where a foot is at a moment of its own step. 0 is when it comes down. It stands still on the ground, and the ground moves back. */
 function footAt(gait: Gait, { isFront, shape, neutral: rest }: Leg, long: number, ground: number, p: number): Foot {
   const [ahead, behind] = (isFront ? gait.front : gait.hind).map((part) => part * long) as [number, number];
   const n = isFront ? 0 : 1;
   const { roll = 0.6 } = gait;
-  const s = p / gait.stands;
+  const stands = standsOf(gait, isFront);
+  const s = p / stands;
   if (s < 1) {
     // The heel comes up first, and the foot rolls over the toe.
     const tip = -roll * smooth(0.72, 1.12, s);
     return { fetlock: fetlockOver(vec(rest.x + mix(ahead, -behind, s), ground), shape.foot, tip), tip, stands: true };
   }
-  const u = (p - gait.stands) / (1 - gait.stands);
+  const u = (p - stands) / (1 - stands);
   // The foot leaves and comes down with the speed of the ground.
-  const slope = -(ahead + behind) * Math.min((1 - gait.stands) / gait.stands, gait.fling);
+  const slope = -(ahead + behind) * Math.min((1 - stands) / stands, gait.fling);
   const x = (2 * u ** 3 - 3 * u * u + 1) * -behind + (u ** 3 - 2 * u * u + u) * slope + (-2 * u ** 3 + 3 * u * u) * ahead + (u ** 3 - u * u) * slope;
   const high = gait.lift[n]! * long * Math.sin(Math.PI * u ** 0.8) ** 1.4;
   const start = -roll * smooth(0.72, 1.12, 1);

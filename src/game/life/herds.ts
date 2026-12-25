@@ -1,0 +1,243 @@
+import { SPEED } from '../chase/story.ts';
+import { isInWall } from '../world/canyon.ts';
+import { heightAt, WATER, wayX } from '../world/land.ts';
+import { clamp, Dice, smooth } from '../world/noise.ts';
+import { sharesAt, WORLDS, type WorldName } from '../world/worlds.ts';
+import { BANDS, SKY, SPECIES, type Band, type Species } from './kinds.ts';
+
+/** Metres of the way for each place of a group on the ground, and in the air. */
+export const GROUP_STEP = 32;
+export const SKY_STEP = 70;
+
+/** A group beside the way: a pure function of its number, without the single animals. */
+export interface Group {
+  cell: number;
+  band: Band;
+  world: WorldName;
+  /** Its middle: metres of the way, and to the side of it. */
+  s: number;
+  d: number;
+  /** Where the chase is on its way when the first heads come up, and when the group runs or flies up. */
+  alertS: number;
+  fleeS: number;
+}
+
+/** Seconds from the first head that comes up to the first animal that runs. */
+const ALERT = 1.7;
+
+function groupFrom(cell: number, step: number, bandsOf: (world: WorldName) => readonly Band[]): Group | null {
+  const dice = new Dice(cell, 6007 + step);
+  const s = (cell + dice.between(0.3, 0.7)) * step;
+  const shares = sharesAt(s);
+  const most = Math.max(...shares);
+  // In the change of two worlds the animals of neither one are at home.
+  if (most < 0.7) return null;
+  const world = WORLDS[shares.indexOf(most)];
+  let luck = dice.next();
+  const band = bandsOf(world).find(({ chance }) => (luck -= chance) < 0);
+  if (!band) return null;
+  const d = dice.between(...band.beside) * (dice.next() < 0.5 ? -1 : 1);
+  const fleeS = s - band.shy;
+  return { cell, band, world, s, d, fleeS, alertS: fleeS - ALERT * SPEED };
+}
+export const groupOf = (cell: number): Group | null => groupFrom(cell, GROUP_STEP, (world) => BANDS[world]);
+export const skyGroupOf = (cell: number): Group | null => groupFrom(cell, SKY_STEP, (world) => (SKY[world] ? [SKY[world]] : []));
+
+/** One animal of a group. `x` and `s` are where it stands when it begins to flee. */
+export interface Member {
+  species: number;
+  kind: Species;
+  on: Band['on'];
+  x: number;
+  s: number;
+  y: number;
+  size: number;
+  /** Where it looks while it is calm, and where it flees: 0 is to the right of the way, a quarter turn is along the way. */
+  facing: number;
+  flight: number;
+  /** Metres after which its flight ends: so far its way is free. */
+  far: number;
+  calm: string;
+  /** Seconds of the chase at which it flees, and before that the seconds in which it looks up. */
+  fleesAt: number;
+  looks: number;
+  /** A number of its own, so that no two move in step. */
+  own: number;
+}
+
+/** A tree or a rock: nothing stands in it or runs through it. */
+export interface Block { x: number; s: number; reach: number }
+
+/** Metres that a flight must be free, and its nearest distance to the way. */
+const RUN = 42;
+const WAY = 5;
+const TRIES = 40;
+
+export function isClear({ x, s }: { x: number; s: number }, angle: number, { long, body, blocks }: { long: number; body: number; blocks: readonly Block[] }): boolean {
+  const [ax, as] = [Math.cos(angle), Math.sin(angle)];
+  for (const block of blocks) {
+    const [bx, bs] = [block.x - x, block.s - s];
+    const along = clamp(bx * ax + bs * as, 0, long);
+    if ((bx - ax * along) ** 2 + (bs - as * along) ** 2 < (block.reach + body) ** 2) return false;
+  }
+  for (let m = 0; m <= long; m += 1.5) {
+    const at = s + as * m;
+    const d = x + ax * m - wayX(at);
+    if (Math.abs(d) < WAY) return false;
+    if (sharesAt(at)[2] > 0.08 && isInWall(at, d)) return false;
+  }
+  return true;
+}
+
+/** The free way that is nearest to the wish: first a long one, and in a narrow place a shorter one. */
+function flightFrom(place: { x: number; s: number }, wish: number, body: number, blocks: readonly Block[]): { flight: number; far: number } | null {
+  for (const long of [RUN, RUN * 0.6]) for (let k = 0; k < 25; k++) {
+    const angle = wish + Math.ceil(k / 2) * (k % 2 ? 0.1 : -0.1);
+    if (isClear(place, angle, { long, body, blocks })) return { flight: angle, far: long };
+  }
+  return null;
+}
+
+/** All animals of a group. An animal that finds no free place stays away. */
+export function membersOf(group: Group, blocks: readonly Block[]): Member[] {
+  const { band, cell } = group;
+  const dice = new Dice(cell, band.on === 'air' ? 6211 : 6101);
+  const side = Math.sign(group.d);
+  // On with the chase and away from the way: the camera comes nearer slowly and sees them run for some seconds.
+  const ahead = dice.between(1.1, 1.3);
+  const wish = side > 0 ? ahead : Math.PI - ahead;
+  const members: Member[] = [];
+  for (const [id, least, most] of band.who) {
+    const species = SPECIES.findIndex((one) => one.id === id);
+    const kind: Species = SPECIES[species];
+    const count = Math.round(dice.between(least, most));
+    for (let i = 0; i < count; i++) {
+      const found = placeIn(group, { kind, dice, wish, blocks, members });
+      if (!found) continue;
+      const own = dice.next();
+      const size = dice.between(...band.size);
+      const calm = kind.calm[Math.floor(dice.next() * kind.calm.length)];
+      const facing = found.flight + dice.between(-1.5, 1.5);
+      const height = heightAt(found.x, found.s);
+      const y = band.on === 'water' ? WATER : band.on === 'air' ? height + band.high! + i * 4 : height;
+      const canWalk = calm !== kind.walk || isClear(found, facing + Math.PI, { long: 9, body: kind.body, blocks });
+      members.push({ ...found, species, kind, on: band.on, y, size, facing, calm: canWalk ? calm : kind.calm[0], own, fleesAt: group.fleeS / SPEED + dice.between(0, 0.65), looks: dice.between(0.9, ALERT) });
+    }
+  }
+  return members;
+}
+
+function placeIn({ band, s, d }: Group, given: { kind: Species; dice: Dice; wish: number; blocks: readonly Block[]; members: readonly Member[] }): { x: number; s: number; flight: number; far: number } | null {
+  const { kind, dice, wish, blocks, members } = given;
+  if (band.on === 'air') return { x: wayX(s) + d, s: s + members.length * 7, flight: wish, far: RUN };
+  for (let round = 0; round < TRIES; round++) {
+    const wide = 2.5 + round * 0.16;
+    const at = s + dice.between(-wide, wide) * 2;
+    const beside = d + dice.between(-wide * 0.4, wide) * Math.sign(d);
+    if (Math.abs(beside) < band.beside[0] - 1.5 || beside * d < 0) continue;
+    const place = { x: wayX(at) + beside, s: at };
+    if (members.some((one) => (one.x - place.x) ** 2 + (one.s - at) ** 2 < Math.max(one.kind.apart, kind.apart) ** 2)) continue;
+    if (band.on === 'water' && heightAt(place.x, at) > WATER - 0.05) continue;
+    const flight = flightFrom(place, wish + dice.between(-0.12, 0.12), kind.body, blocks);
+    if (flight) return { ...place, ...flight };
+  }
+  return null;
+}
+
+/** Seconds, metres and turns of a move of an object. */
+export interface Move { seconds: number; speed: number; frames: number; first: number }
+export type Moves = Readonly<Record<string, Move>>;
+
+/** Where an animal is and what it does at one moment. Turns are counted in rounds of a move. */
+export class State {
+  x = 0;
+  s = 0;
+  /** Metres over its ground, or over the water. */
+  up = 0;
+  angle = 0;
+  pitch = 0;
+  roll = 0;
+  /** It stands where it stood in the plan, so its height is known. */
+  isAtHome = true;
+  now = '';
+  nowTurns = 0;
+  before = '';
+  beforeTurns = 0;
+  /** The share of `now`. */
+  weight = 1;
+}
+
+/** Seconds in which a flight comes to its speed. */
+const START = 0.3;
+/** Metres of a circle in the air. */
+const CIRCLE = 15;
+/** Metres that a walk goes before the animal looks up. */
+const STROLL = 8;
+
+export const fleeSpeedOf = ({ kind, size }: Member, moves: Moves): number => {
+  const move = moves[kind.flee];
+  return (kind.stride ? kind.stride / move.seconds * 2.4 : move.speed) * size * kind.pace;
+};
+
+function soar(member: Member, move: Move, seconds: number, out: State): void {
+  const round = (move.speed * seconds) / CIRCLE / member.size + member.own * Math.PI * 2;
+  const angle = round - Math.floor(round / (Math.PI * 2)) * Math.PI * 2;
+  out.x = member.x + Math.cos(angle) * CIRCLE;
+  out.s = member.s + Math.sin(angle) * CIRCLE;
+  out.up = Math.sin(seconds * 0.4 + member.own * 9) * 1.2;
+  out.angle = angle + Math.PI / 2;
+  out.pitch = 0;
+  out.roll = 0.42;
+  out.isAtHome = false;
+  out.now = out.before = 'Soar';
+  out.nowTurns = out.beforeTurns = seconds / move.seconds + member.own;
+  out.weight = 1;
+}
+
+/** Puts an animal where it is at a moment of the chase. A pure function: each moment can be shown again. */
+export function stateOf(member: Member, moves: Moves, seconds: number, out: State): void {
+  const { kind, own, size, on } = member;
+  if (on === 'air') { soar(member, moves.Soar, seconds, out); return; }
+  const since = seconds - member.fleesAt;
+  const own1 = seconds + own * 60;
+  out.x = member.x;
+  out.s = member.s;
+  out.up = 0;
+  out.pitch = out.roll = 0;
+  out.angle = member.facing;
+  out.isAtHome = true;
+  if (since < 0) {
+    const looking = since + member.looks;
+    const calm = moves[member.calm];
+    out.before = member.calm;
+    out.beforeTurns = own1 / calm.seconds;
+    if (member.calm === kind.walk) {
+      const left = Math.min(Math.max(-looking, 0) * calm.speed * size, STROLL);
+      out.x -= Math.cos(member.facing) * left;
+      out.s -= Math.sin(member.facing) * left;
+      out.beforeTurns = own - left / (calm.speed * calm.seconds * size) + 20;
+      out.isAtHome = left === 0;
+    }
+    out.now = kind.alert;
+    out.nowTurns = own1 / moves[kind.alert].seconds;
+    out.weight = smooth(0, 0.45, looking);
+    return;
+  }
+  const speed = fleeSpeedOf(member, moves);
+  const flee = moves[kind.flee];
+  // It ends softly, far away, and the feet go with the ground until then.
+  const way = member.far * Math.tanh((speed * (since - START * (1 - Math.exp(-since / START)))) / member.far);
+  out.x += Math.cos(member.flight) * way;
+  out.s += Math.sin(member.flight) * way;
+  const turn = member.flight - member.facing;
+  out.angle = member.facing + turn * smooth(0, 0.55, since);
+  out.up = kind.climb * (way * way) / (way + 2.5);
+  out.pitch = kind.climb * 0.7 * smooth(0, 0.5, since);
+  out.isAtHome = false;
+  out.before = kind.alert;
+  out.beforeTurns = own1 / moves[kind.alert].seconds;
+  out.now = kind.flee;
+  // Wings beat with the time, feet go with the ground.
+  out.nowTurns = own + (kind.climb > 0 ? (since * 1.0) / flee.seconds * (kind.stride ? 2.4 : 1) : way / (flee.speed * flee.seconds * size));
+  out.weight = smooth(0, 0.28, since);
+}

@@ -67,7 +67,7 @@ function openShare(index: Uint32Array, place: Uint32Array): number {
 /** Leaves, feathers, petals and cloth: sheets with open borders. */
 export const isThin = (index: Uint32Array, place: Uint32Array): boolean => openShare(index, place) > SHEET;
 
-function areaOf(index: Uint32Array, corners: Float32Array): number {
+export function areaOf(index: Uint32Array, corners: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < index.length; i += 3) {
     const [a, b, c] = [index[i]! * CORNER, index[i + 1]! * CORNER, index[i + 2]! * CORNER];
@@ -79,8 +79,8 @@ function areaOf(index: Uint32Array, corners: Float32Array): number {
 }
 
 export interface Simplifier {
-  /** Triangles between the same corners that stay within `error` metres of these, and not fewer than `least`. `light` is how many metres a turned normal counts for. */
-  to(index: Uint32Array, error: number, least?: number, light?: number): Uint32Array;
+  /** Triangles between the same corners that stay within `error` metres of these, and not fewer than `least`. `light` is how many metres a turned normal counts for. With `keepsAll` no piece goes as a whole. */
+  to(index: Uint32Array, error: number, least?: number, light?: number, keepsAll?: boolean): Uint32Array;
 }
 
 /** Both sides of a border between two surfaces move together. The number is the one of the library. */
@@ -97,13 +97,13 @@ export function simplifierOf({ index: whole, corners, place }: Welded, isTinted 
     looks.set(corners.subarray(i * CORNER + 3, (i + 1) * CORNER), i * LOOKS);
   }
   return {
-    to(index, error, least = 0, light = LIGHT) {
+    to(index, error, least = 0, light = LIGHT, keepsAll = false) {
       const drawing = drawingWeight(error);
       const weights = [light, light, light, drawing, drawing, ...Array.from({ length: 3 }, () => (isTinted ? light : 0))];
       const area = isSheet ? areaOf(index, corners) * KEPT_AREA : 0;
       // With less error, more of the thin sheets stay.
       for (let allowed = error; allowed > error / 20; allowed /= 2) {
-        const [fewer] = simplifier.simplifyWithAttributes(index, position, 3, looks, LOOKS, weights, held, least * 3, allowed, ["ErrorAbsolute", "Permissive", "Prune"]);
+        const [fewer] = simplifier.simplifyWithAttributes(index, position, 3, looks, LOOKS, weights, held, least * 3, allowed, keepsAll ? ["ErrorAbsolute", "Permissive"] : ["ErrorAbsolute", "Permissive", "Prune"]);
         if (!isSheet || areaOf(fewer, corners) >= area) return fewer;
       }
       return index;

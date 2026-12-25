@@ -1,5 +1,6 @@
 /** Draws objects with plain WebGPU. `createWorld` in world.ts makes them, and says how to use both. */
 import type { RawObject, RawPart } from "./kit/raw.ts";
+import { MOST_RINGS, type Rings } from "./kit/rings.ts";
 import { WGSL } from "./shader.ts";
 
 export type Move = NonNullable<RawObject["rig"]>["moves"][string];
@@ -204,6 +205,8 @@ export interface View {
   groundColor?: readonly number[];
   /** The time since the start, for water that flows. Without it water stands still. */
   seconds?: number;
+  /** Rings where something touched the water: `rings.touch(x, z, seconds, strength)`, and `rings.step(seconds)` in each frame. */
+  rings?: Rings;
 }
 export interface Painter<Object = Drawable> {
   /** Everything is compiled. Before that the first draw of a new kind of part can take longer than a frame. */
@@ -278,17 +281,18 @@ export function painterFor<Part extends { info: PartInfo }>(device: GPUDevice, r
     const pipeline = await device.createRenderPipelineAsync(recipeFor(...kind));
     pipelines.set(kind.join(" "), pipeline);
   })).then(() => undefined);
-  const frame = device.createBuffer({ size: 160, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frame = device.createBuffer({ size: 160 + MOST_RINGS * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const frameGroup = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: frame } }] });
 
   return {
     ready,
-    look({ viewProjection, eye, sunDirection = [0.62, 0.7, 0.34], sunColor = [1.05, 0.96, 0.84], skyColor = [0.5, 0.53, 0.58], groundColor = [0.24, 0.22, 0.2], seconds = 0 }) {
+    look({ viewProjection, eye, sunDirection = [0.62, 0.7, 0.34], sunColor = [1.05, 0.96, 0.84], skyColor = [0.5, 0.53, 0.58], groundColor = [0.24, 0.22, 0.2], seconds = 0, rings }) {
       const long = Math.hypot(...sunDirection);
       const encodes = format.endsWith("-srgb") ? 0 : 1;
       device.queue.writeBuffer(frame, 0, new Float32Array([
-        ...Array.from(viewProjection), ...eye, 1, ...sunDirection.map((value) => value / long), 0, ...sunColor, 1, ...skyColor, 1, ...groundColor, 1, encodes, seconds, 0, 0,
+        ...Array.from(viewProjection), ...eye, 1, ...sunDirection.map((value) => value / long), 0, ...sunColor, 1, ...skyColor, 1, ...groundColor, 1, encodes, seconds, rings?.count ?? 0, 0,
       ]));
+      if (rings && rings.count > 0) device.queue.writeBuffer(frame, 160, rings.data);
     },
     draw(pass, object, instances, animator) {
       pass.setBindGroup(0, frameGroup);

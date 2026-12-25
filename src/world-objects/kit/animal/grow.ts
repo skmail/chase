@@ -61,16 +61,21 @@ export function growCoat(coat: Skin | Cover, animal: Animal, legs: readonly Leg[
 /** Puts the parts on the ground, in the middle, with the bones in them. `things` are other objects that the animal carries. */
 export function standUp(parts: readonly (readonly [skin: Skin, material: MATHS.Material])[], things: readonly MATHS.Object3D[], animal: Animal, legs: readonly Leg[], bones: Bones): MATHS.Group {
   const body = new MATHS.Group();
-  const box = new MATHS.Box3();
+  const [box, solid] = [new MATHS.Box3(), new MATHS.Box3()];
+  const hairs: MATHS.BufferAttribute[] = [];
   for (const [skin, material] of parts) {
     if (skin.triangles === 0) continue;
     const mesh = new MATHS.Mesh(skin.geometry(), material);
     box.expandByObject(mesh);
+    if (skin.isHair) hairs.push(mesh.geometry.getAttribute("position") as MATHS.BufferAttribute);
+    else solid.expandByObject(mesh);
     body.add(mesh);
   }
+  // It stands on its soles. Hair that hangs lower than them lies on the ground.
+  for (const hair of hairs) for (let i = 0; i < hair.count; i++) hair.setY(i, Math.max(hair.getY(i), solid.min.y));
   for (const thing of things) body.add(thing);
   const middle = box.getCenter(new MATHS.Vector3());
-  body.position.set(-middle.x, -box.min.y, -middle.z);
+  body.position.set(-middle.x, -solid.min.y, -middle.z);
   const group = new MATHS.Group();
   group.add(body);
   const { x, y, z } = body.position;

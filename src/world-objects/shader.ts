@@ -1,4 +1,5 @@
 import { BENDS, DEEP, HORIZON, RAY, RAYS, SHALLOW, SHEEN, ZENITH } from "./kit/flow.ts";
+import { FLECKS, MOST_RINGS, RING, SPLASH } from "./kit/rings.ts";
 
 const three = (numbers: readonly number[]) => `vec3f(${numbers.join(", ")})`;
 const wave = ([u, v, speed]: readonly [number, number, number]) => `dot(uv, vec2f(${u}, ${v})) * 6.2831853 + now * ${speed}`;
@@ -12,8 +13,10 @@ struct Frame {
   sunColor: vec4f,
   skyColor: vec4f,
   groundColor: vec4f,
-  // x: 1 when the target does not turn linear colour into sRGB by itself, y: seconds of the flow of water
+  // x: 1 when the target does not turn linear colour into sRGB by itself, y: seconds of the flow of water, z: how many rings
   output: vec4f,
+  // Where something touched the water: x, z, the second, and its strength. See rings.ts.
+  rings: array<vec4f, ${MOST_RINGS}>,
 }
 struct Surface {
   tint: vec4f,
@@ -137,16 +140,37 @@ fn raysAt(uv: vec2f) -> f32 {
   return pow(saturate(1 - abs(sum) / 3), ${RAY.thin});
 }
 
+/** How the rings bend the surface, along x and z of the world, and how much foam they leave. */
+fn ringsAt(world: vec3f) -> vec3f {
+  var slope = vec2f(0);
+  var foam = 0.0;
+  for (var i = 0u; i < u32(frame.output.z); i++) {
+    let ring = frame.rings[i];
+    let away = world.xz - ring.xy;
+    let far = max(length(away), 0.001);
+    let age = frame.output.y - ring.z;
+    let crest = (far - age * ${RING.speed}) / ((1 + age * 0.7) * ${RING.wide});
+    let calm = saturate(1 - age / ${RING.life});
+    slope += away / far * sin(crest * 3) * exp(crest * crest * -0.4) * calm * calm * ring.w * ${RING.steep};
+    let spread = far / (${SPLASH.wide} + age * ${SPLASH.speed});
+    foam += smoothstep(${SPLASH.from}, 2.0, ring.w) * exp(-spread * spread) * saturate(1 - age / ${SPLASH.life});
+  }
+  let flecks = 0.5 + 0.17 * (${FLECKS.map(([u, v, strong]) => `sin(dot(world.xz, vec2f(${u}, ${v}))) * ${strong}`).join(" + ")});
+  let rest = 1 - min(foam, 1);
+  return vec3f(slope, smoothstep(rest, rest + 0.3, flecks) * smoothstep(0.0, 0.25, foam));
+}
+
 /**
  * Water: seen and one belong to the first place, two to the second. The corners say how much light comes back from the bottom (red and
  * green) and how much foam there is (blue). See Flow in flow.ts.
  */
 fn waterPoint(in: Point, isFront: bool, made: Surface, seen: vec3f, one: vec3f, two: vec3f) -> vec4f {
   let slope = normalize(vec3f(one.xy + two.xy, one.z * two.z));
-  let normal = relief(normalize(in.normal) * select(-1.0, 1.0, isFront), in.world, in.uv, slope);
+  let rings = ringsAt(in.world);
+  let normal = normalize(relief(normalize(in.normal) * select(-1.0, 1.0, isFront), in.world, in.uv, slope) - vec3f(rings.x, 0, rings.y));
   let base = made.water.rgb;
   let fleck = saturate((brightness(seen) - brightness(base)) / (1 - brightness(base)));
-  let foam = smoothstep(1 - in.color.b, 1.5 - in.color.b, fleck);
+  let foam = max(smoothstep(1 - in.color.b, 1.5 - in.color.b, fleck), rings.z);
   let hidden = saturate(1 - in.color.r);
   let view = saturate(abs(dot(normal, normalize(frame.eye.xyz - in.world))));
   let sheen = pow(1 - view, 3.0) * ${SHEEN} * smoothstep(0.0, 0.25, hidden);

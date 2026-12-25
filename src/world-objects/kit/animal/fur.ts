@@ -36,6 +36,7 @@ export interface Tress {
  * many tresses together look like one soft form.
  */
 export function tress(hair: Skin, path: readonly V3[], out: readonly V3[], { width: wanted, thick, roll, tint = [1, 1, 1], lean, sparse, mottle = 1, size = 1, strands }: Tress, rng: Rng): void {
+  hair.isHair = true;
   if (!strands) return lock(hair, path, out, [wanted, thick], rng, { roll, tint });
   // Wider than this, single hairs would be as thick as string.
   const width = Math.min(wanted, 0.11 * size);
