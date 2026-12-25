@@ -23,8 +23,6 @@ Scale cannot be added later, so it is designed in from the first commit.
 
 ## Rules
 
-- **Creativity first, then performance**. The picture and the motion decide what gets built. Choose the most beautiful and
-  alive form, build it, and only then make it fast. Never refuse, shrink or delay an idea because of its frame cost: name the cost in one sentence.
 - Start with [docs/plan.md](docs/plan.md): decisions, frame budget, open milestones in order.
 - Performance: [.agents/rules/performance.md](.agents/rules/performance.md). Read it before you add a system, a pass or a load step.
 - Code limits: [.agents/rules/lint.md](.agents/rules/lint.md). Every finding fails.

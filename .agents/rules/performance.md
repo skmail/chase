@@ -15,9 +15,6 @@ Read this before you add a system, a pass, an asset pipeline or a load step, and
   difference. Do this at the end of each milestone, not once at the end of the game.
 - If the target cannot be reached without a visible change, the agent does not choose. Show the user what each choice costs and how it looks.
 
-**Creativity comes first, then performance**. This file says how to make a chosen thing fast. It never decides what is built,
-and no budget here stops a feature.
-
 ## Never
 
 - **Never buy frame time with quality.** Do not lower resolution, sampling, shadow quality, draw distance or detail, and do not switch a
