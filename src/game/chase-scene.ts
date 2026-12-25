@@ -3,7 +3,7 @@ import type { Camera } from '../engine/camera/camera.ts';
 import type { Renderer } from '../engine/render/renderer.ts';
 import { writeLook } from '../engine/render/look.ts';
 import { Chase } from './chase/chase.ts';
-import { crane } from './chase/crane.ts';
+import { chaseCar } from './chase/chase-car.ts';
 import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
 import { drawGroundPictures, GROUND_KINDS, makeFlatPipeline } from './land/ground-pictures.ts';
@@ -48,7 +48,7 @@ function bonesOf({ head }: BakedObject) {
 export class ChaseScene {
   readonly chase: Chase;
   /** The tools can put another one here to look from another side. */
-  watch: (camera: Camera, chase: Chase) => void = crane;
+  watch: (camera: Camera, chase: Chase) => void = chaseCar;
   private readonly given: SceneParts;
   private readonly lion: Actor;
   private readonly gazelle: Actor;

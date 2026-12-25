@@ -17,6 +17,8 @@ export class Camera {
   readonly position: Vec3 = [0, 0, 0];
   yaw = 0;
   pitch = 0;
+  /** To the right side. */
+  roll = 0;
   /** Vertical field of view in radians. */
   fov = 0.7;
 
@@ -36,26 +38,30 @@ export class Camera {
     const cy = Math.cos(this.yaw);
     const sp = Math.sin(this.pitch);
     const cp = Math.cos(this.pitch);
-    out[0] = cy * wide;
-    out[1] = 0;
-    out[2] = -sy * wide;
-    out[4] = sy * sp * tall;
-    out[5] = cp * tall;
-    out[6] = cy * sp * tall;
+    const [sr, cr] = [Math.sin(this.roll), Math.cos(this.roll)];
+    // Right and up of the picture, turned by the roll.
+    const [rx, ry, rz] = [cy * cr - sy * sp * sr, -cp * sr, -sy * cr - cy * sp * sr];
+    const [ux, uy, uz] = [sy * sp * cr + cy * sr, cp * cr, cy * sp * cr - sy * sr];
+    out[0] = rx * wide;
+    out[1] = ry * wide;
+    out[2] = rz * wide;
+    out[4] = ux * tall;
+    out[5] = uy * tall;
+    out[6] = uz * tall;
     out[8] = -sy * cp;
     out[9] = sp;
     out[10] = -cy * cp;
     // Columns of the projection. The far plane is endless, and depth goes from 1 to 0: 32-bit numbers are then equally fine near and far.
-    out[12] = cy / wide;
-    out[13] = (sy * sp) / tall;
+    out[12] = rx / wide;
+    out[13] = ux / tall;
     out[14] = 0;
     out[15] = out[8];
-    out[16] = 0;
-    out[17] = cp / tall;
+    out[16] = ry / wide;
+    out[17] = uy / tall;
     out[18] = 0;
     out[19] = out[9];
-    out[20] = -sy / wide;
-    out[21] = (cy * sp) / tall;
+    out[20] = rz / wide;
+    out[21] = uz / tall;
     out[22] = 0;
     out[23] = out[10];
     out[24] = 0;

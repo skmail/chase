@@ -60,14 +60,15 @@ One line for each system, in its final form. **Build a system only when its box 
 - **Light:** sun with three cascades, coloured bounce, light through leaves and ears, glow lights in the twilight, fog volume with beams, exposure that adapts.
 - **Particles:** on the graphics card: clods, leaves, dust, drops, pollen, fireflies, spores.
 - **Lens:** 4 samples, focus on the animals, motion blur from true velocities, soft halo.
-- **Camera:** one crane that glides between positions around the chase, never a cut. It rises when one world turns into the next.
+- **Camera:** a chase car that hunts them, never a cut. It always stays behind the lion: low, high, left, right, near and far,
+  and it shakes with the ground under its wheels. It never goes around to the front. It rises when one world turns into the next.
 
 ## Milestones
 
 - [x] M0 Foundation: loading screen and worker pool, first scene (sky, haze, sun), profiler, repeatable capture, bridge.
 - [ ] M1 The chase. Each box ends with something new to see in the running game.
   - [x] 1. The baked lion chases the baked gazelle, with real gaits, on simple ground under the sky that is there, and the camera follows. Nothing else.
-  - [x] 2. Our own gallop at 12 m/s, with turn, lean, skid, look back, leap and lunge, and a crane that goes around the chase.
+  - [x] 2. Our own gallop at 12 m/s, with turn, lean, skid, look back, leap and lunge, and a camera that goes along (now a chase car).
     - New: both animals are solved from fixed steps on the ground, and each round tells one story: near, glance, lunge, cut, leap, away.
     - Weak: no breath, no blink and no ripple of single muscles: the library has no bones for them. The hind feet of the lion pass a log closely.
     - Cost: 0.03 ms of script in the middle frame (measured in Node, `scratch/gait/time.ts`), nothing on the graphics card.
@@ -87,13 +88,13 @@ Rules: final code quality, but only what the current box needs. Do not import or
 ## Decisions of the agent in boxes 2 to 5
 
 - Box 2: the story hangs on the obstacles, one about each 138 m (11 s). The lion strikes 27 m before each one, and the gazelle cuts and leaps over it.
-- Box 2: the crane goes around the chase once in 58 s, always in the same direction. It backs off when the gap opens and comes near when it closes.
+- Box 2: the camera went around the chase. It stays only behind, like somebody who hunts them with a car, with some shake: see `chase-car.ts`.
 - Box 2: the movements of the library have no caller any more. The skeleton of the library stays.
 
 ## Handoff for box 3
 
 - `src/game/chase/story.ts`: gap, cuts, glances and leaps as functions of the way. `rhythm.ts`: the steps on the ground that fit them. `runner.ts`: the pose.
-  `build.ts`: all numbers of both animals. `crane.ts`: the camera. `src/engine/animation/leg.ts`: the solver of a leg.
+  `build.ts`: all numbers of both animals. `chase-car.ts`: the camera. `src/engine/animation/leg.ts`: the solver of a leg.
 - `Land` in `runner.ts` is where the ground of box 3 comes in: `wayX` and `height`. Feet, body and camera use it already.
 - `src/game/render/things.ts` draws only the obstacles. Box 3 replaces its source of places with the chunks of `src/game/world/chunk-job.ts`.
 - `scratch/strip.sh` shows one view at many moments, `scratch/look.mjs` many views, `scratch/gait/worst.ts` the worst number of each rule of the feet.

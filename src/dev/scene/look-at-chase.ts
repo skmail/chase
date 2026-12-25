@@ -1,6 +1,6 @@
 import type { Camera, Vec3 } from '../../engine/camera/camera.ts';
 import type { Chase } from '../../game/chase/chase.ts';
-import { crane } from '../../game/chase/crane.ts';
+import { chaseCar } from '../../game/chase/chase-car.ts';
 import type { Runner } from '../../game/chase/runner.ts';
 
 /** Metres. An animal is a ball of this size around its middle, for the question what the camera looks at. */
@@ -33,7 +33,7 @@ export function describeChase(chase: Chase, camera: Camera): string {
  */
 export function watchFrom({ object, position, lookAt }: { object?: string; position?: number[]; lookAt?: number[] }): (camera: Camera, chase: Chase) => void {
   if (object && !names.includes(object as Name)) throw new Error(`There is no object '${object}'. There are: ${names.join(', ')}.`);
-  if (!object && !position && !lookAt) return crane;
+  if (!object && !position && !lookAt) return chaseCar;
   const from = position ?? [3.2, 0.9, 0];
   const to = lookAt ?? [0, 0.7, 0];
   const target: Vec3 = [0, 0, 0];

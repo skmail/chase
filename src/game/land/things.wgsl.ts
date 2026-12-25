@@ -227,7 +227,7 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
-  let warm = color * vec3f(1.35, 1.25, 0.55) + vec3f(0.02, 0.016, 0.002);
+  let warm = color * vec3f(1.02, 1.22, 0.5) + vec3f(0.01, 0.014, 0.002);
   let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + skylight(normal, in.open)) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.open);
   return vec4f(hazed(light, in.world), cover);
 }
