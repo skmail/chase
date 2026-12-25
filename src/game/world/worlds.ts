@@ -7,7 +7,7 @@ export type WorldName = (typeof WORLDS)[number];
 export type Shares = [forest: number, grassland: number, canyon: number, marsh: number, twilight: number];
 
 /** The worlds that the chase comes through, one after the other. After the last one comes the first one again. */
-export const ROUND: readonly WorldName[] = ['forest'];
+export const ROUND: readonly WorldName[] = WORLDS;
 
 /** Metres of one world, and of the change into the next one: about 30 and 8 seconds of the chase. */
 export const WORLD_LENGTH = 420;

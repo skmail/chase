@@ -5,20 +5,25 @@ import { GROUND_WGSL } from './ground.wgsl.ts';
 import type { LandView } from './land-view.ts';
 import { SLOTS } from './world.wgsl.ts';
 
-export interface GroundPipelines { ground: GPURenderPipeline; shadow: GPURenderPipeline }
+export interface GroundPipelines { ground: GPURenderPipeline; shadow: GPURenderPipeline; water: GPURenderPipeline }
 
 export async function makeGroundPipelines(device: GPUDevice, frame: GPUBindGroupLayout, world: GPUBindGroupLayout): Promise<GroundPipelines> {
   const module = device.createShaderModule({ label: 'ground', code: GROUND_WGSL });
   const layout = device.createPipelineLayout({ label: 'ground', bindGroupLayouts: [frame, world] });
   const vertex: GPUVertexState = { module, entryPoint: 'field', buffers: [{ arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint16x2' }] }] };
-  const [ground, shadow] = await Promise.all([
+  const [ground, shadow, water] = await Promise.all([
     device.createRenderPipelineAsync({
       label: 'ground', layout, vertex, fragment: { module, entryPoint: 'ground', targets: [{ format: SCENE_FORMAT }] },
       primitive: { cullMode: 'back' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES },
     }),
     device.createRenderPipelineAsync({ label: 'ground shadow', layout, vertex, primitive: { cullMode: 'back' }, depthStencil: CASTER }),
+    device.createRenderPipelineAsync({
+      label: 'water', layout, vertex: { ...vertex, entryPoint: 'pool' }, primitive: { cullMode: 'back' }, multisample: { count: SCENE_SAMPLES },
+      depthStencil: { ...SOLID, depthWriteEnabled: false },
+      fragment: { module, entryPoint: 'water', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] },
+    }),
   ]);
-  return { ground, shadow };
+  return { ground, shadow, water };
 }
 
 /** One grid of corners for all pieces of land: the height comes from the map. */
@@ -50,7 +55,10 @@ export class Ground implements Drawing {
   }
 
   cast(pass: GPURenderPassEncoder): void { this.show(pass, this.pipelines.shadow); }
-  draw(pass: GPURenderPassEncoder): void { this.show(pass, this.pipelines.ground); }
+  draw(pass: GPURenderPassEncoder): void {
+    this.show(pass, this.pipelines.ground);
+    this.show(pass, this.pipelines.water);
+  }
 
   private show(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline): void {
     pass.setPipeline(pipeline);

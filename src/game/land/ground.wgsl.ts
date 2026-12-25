@@ -1,13 +1,13 @@
 import { AIR_WGSL } from '../../engine/render/air.wgsl.ts';
 import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
-import { COLUMNS } from '../world/land.ts';
+import { WATER } from '../world/land.ts';
 import { worldWgsl } from './world.wgsl.ts';
 
 /** The order of the pictures of the ground, see `GROUND_KINDS`. */
 export const GROUND_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${worldWgsl(1)}
 struct Ground { @builtin(position) clip: vec4f, @location(0) place: vec3f, @location(1) normal: vec3f }
 
-@vertex fn field(@location(0) corner: vec2u, @builtin(instance_index) slot: u32) -> Ground {
+fn fieldAt(corner: vec2u, slot: u32) -> Ground {
   let piece = world.slots[slot];
   let row = rowAt(i32(piece.y) + i32(corner.y));
   let found = textureLoad(landMap, vec2i(i32(corner.x), row), 0);
@@ -17,6 +17,44 @@ struct Ground { @builtin(position) clip: vec4f, @location(0) place: vec3f, @loca
   out.clip = view.projection * vec4f(out.place, 1.0);
   out.normal = vec3f(-found.y, 1.0, -found.z);
   return out;
+}
+
+@vertex fn field(@location(0) corner: vec2u, @builtin(instance_index) slot: u32) -> Ground { return fieldAt(corner, slot); }
+
+/** The same grid, flat: the water of the marsh. */
+@vertex fn pool(@location(0) corner: vec2u, @builtin(instance_index) slot: u32) -> Ground {
+  var out = fieldAt(corner, slot);
+  out.place.y = ${WATER} - world.eye.z;
+  out.clip = view.projection * vec4f(out.place, 1.0);
+  out.normal = vec3f(0.0, 1.0, 0.0);
+  return out;
+}
+
+fn wave(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
+  return along * cos(dot(at, along) * 6.2831853 / long + world.eye.w * speed);
+}
+
+/** Dark still water: it shows the sky and the ground below it, and small waves run over it. */
+@fragment fn water(in: Ground) -> @location(0) vec4f {
+  let spot = landAt(in.place.xz);
+  let marsh = smoothstep(0.35, 0.8, spot.shares.w);
+  let deep = in.place.y - spot.height;
+  if (marsh <= 0.0 || deep <= 0.0) { discard; }
+  let far = length(in.place);
+  let at = vec2f(in.place.x + view.eye.x, in.place.z + view.eye.z);
+  let calm = exp(-far / 30.0);
+  let bend = wave(at, vec2f(0.8, 0.6), 1.28, 1.9) + wave(at, vec2f(-0.6, 0.8), 0.64, 2.7) * 0.6 + wave(at, vec2f(0.28, -0.96), 0.32, 3.9) * 0.35;
+  let normal = normalize(vec3f(bend.x, 0.0, bend.y) * 0.022 * calm + vec3f(0.0, 1.0, 0.0));
+  let ray = in.place / far;
+  let mirrored = reflect(ray, normal);
+  let sky = airAt(normalize(vec3f(mirrored.x, abs(mirrored.y) + 0.02, mirrored.z)));
+  let shine = 0.03 + 0.97 * pow(1.0 - saturate(dot(-ray, normal)), 5.0);
+  let open = openAt(in.place, spot.beside, vec3f(0.0, 1.0, 0.0));
+  let murk = vec3f(0.02, 0.03, 0.028) * (look.sunLight * sunAt(in.place, normal) * 0.3 + skylight(normal, 1.0)) * 3.0;
+  let light = mix(murk, sky * mix(0.45, 1.0, open), shine);
+  // At its edge the water is thin: the mud shows through it.
+  let cover = saturate(shine + 1.0 - exp(-deep * 14.0)) * smoothstep(0.0, 0.03, deep) * marsh;
+  return vec4f(hazed(light, in.place), cover);
 }
 
 struct Soil { color: vec3f, high: f32, slope: vec2f, open: f32 }
@@ -94,5 +132,4 @@ fn earthy(soil: Soil) -> Soil {
   return out;
 }
 
-/** For the list of corners: ${COLUMNS + 1} in each row. */
 `;

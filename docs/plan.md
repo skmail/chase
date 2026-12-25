@@ -75,6 +75,12 @@ One line for each system, in its final form. **Build a system only when its box 
   - [ ] 3. One world complete around them: ground, shadows, trees, grass.
   - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
   - [ ] 5. The other four worlds, one at a time, with the blend between them.
+  - [ ] 5a. More than a path. No bare lane in each world: they run through grass and
+    between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. Each round is made new by the generator.
+  - [ ] 5b. Life in each world: groups of animals that live there and react to the chase. The library has deer, hare, fox, crow, eagle,
+    zebra, horse, duck, frog and snake. What fits no world is requested from the library, never modelled here.
+  - [ ] 5c. A full 3D sound system: takes from ElevenLabs in `scratch/sound/takes`, checked with
+    `scratch/sound/measure.py`. Each step sounds when its paw lands, birds sit in trees, beds blend with the shares of the worlds.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
 - [ ] Give our better animation back to the world library, at the end of the work. Not before:

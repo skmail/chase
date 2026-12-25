@@ -57,7 +57,7 @@ const ALONG = 0.92;
 /** From the side the camera must see both animals: for each metre of gap it goes back so far, and comes near again when the lion does. */
 const WIDE = { from: 0.9, share: 0.85 };
 /** The car jumps over whatever lies across the way: it starts to rise so many metres before it. */
-const CLEAR = { metres: 17, high: 1.25 };
+const CLEAR = { metres: 22, high: 1.25 };
 
 /**
  * The camera follows a calm line and not the animals themselves: the mean of so many metres around a place. The picture turns so many metres
@@ -84,13 +84,18 @@ function calm(line: (s: number) => number, s: number, reach: number): number {
 }
 
 /** Metres between two points of the ground that the car knows. */
-const KNOT = 4;
+const KNOT = 7;
 
 /** The ground without its bumps, so many metres beside the way: a smooth curve over points that lie still. Points that move along would bring in each corner of the land. */
 function calmGround({ land }: Chase, s: number, beside: number): number {
   const first = Math.floor(s / KNOT);
   const t = s / KNOT - first;
-  const at = (k: number) => land.height(land.wayX((first + k) * KNOT) + beside, (first + k) * KNOT);
+  const at = (k: number) => {
+    const row = (first + k) * KNOT;
+    const x = land.wayX(row) + beside;
+    // It stands on a width, like wheels: on one point it would feel each column of the land when it goes to the side.
+    return (land.height(x - 1.2, row) + 2 * land.height(x - 0.6, row) + 3 * land.height(x, row) + 2 * land.height(x + 0.6, row) + land.height(x + 1.2, row)) / 9;
+  };
   const r = 1 - t;
   return (r * r * r * at(-1) + (3 * t * t * t - 6 * t * t + 4) * at(0) + (3 * r * r * r - 6 * r * r + 4) * at(1) + t * t * t * at(2)) / 6;
 }
