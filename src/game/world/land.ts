@@ -31,6 +31,9 @@ function marshHeight(s: number, d: number): number {
   return clamp(pools - 0.02 + dry, -0.42, 0.4) + smooth(110, 380, Math.abs(d)) * (9 + layers(s / 90, d / 90, SEED + 8, 2) * 7);
 }
 
+/** Metres of the way in one piece of land, with a row of corners for each metre. */
+export const CHUNK = 48;
+
 const shares: Shares = [0, 0, 0, 0, 0];
 
 /** Height of the land at a distance from the way. */
@@ -56,7 +59,19 @@ export function heightBeside(s: number, d: number): number {
   return height;
 }
 
-export const heightAt = (x: number, s: number): number => heightBeside(s, x - wayX(s));
+/** Height of the land as it is drawn: straight between the corners of its grid, so that a foot stands on it and not in it. */
+export function heightAt(x: number, s: number): number {
+  const row = Math.floor(s);
+  const t = s - row;
+  const beside = x - mix(wayX(row), wayX(row + 1), t);
+  // Near the way the columns are even. The animals and the camera never leave this part.
+  const u = clamp(beside, -FINE * FINE_STEP, FINE * FINE_STEP - 0.001) / FINE_STEP;
+  const left = Math.floor(u);
+  const [a, b] = [left * FINE_STEP, (left + 1) * FINE_STEP];
+  const near = mix(heightBeside(row, a), heightBeside(row, b), u - left);
+  const next = mix(heightBeside(row + 1, a), heightBeside(row + 1, b), u - left);
+  return mix(near, next, t);
+}
 
 /**
  * The columns of the land lie close together near the way and far apart beside it. `column` goes from 0 to COLUMNS, the way is in the middle.

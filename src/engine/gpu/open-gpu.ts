@@ -15,7 +15,10 @@ export async function openGpu(canvas: HTMLCanvasElement): Promise<Gpu> {
   // The finished objects hold their pictures in this form. Every desktop card has it.
   const pictures = 'texture-compression-bc';
   if (!adapter.features.has(pictures)) throw new Error('This graphics card cannot read the pictures of the game.');
-  const device = await adapter.requestDevice({ label: 'game', requiredFeatures: [pictures] });
+  // The card itself decides which objects it draws, and each kind has its own part of one list.
+  const lists = 'indirect-first-instance';
+  if (!adapter.features.has(lists)) throw new Error('This graphics card cannot choose what it draws.');
+  const device = await adapter.requestDevice({ label: 'game', requiredFeatures: [pictures, lists] });
   const context = canvas.getContext('webgpu');
   if (!context) throw new Error('The canvas gave no WebGPU context.');
   const format = navigator.gpu.getPreferredCanvasFormat();

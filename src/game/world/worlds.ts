@@ -1,15 +1,18 @@
 import { smooth } from './noise.ts';
 
-/** The order of the worlds along the way. After the last one comes the first one again. */
+/** All worlds, in the order of `Shares`. */
 export const WORLDS = ['forest', 'grassland', 'canyon', 'marsh', 'twilight'] as const;
 export type WorldName = (typeof WORLDS)[number];
 /** The share of each world, in the order of WORLDS. The sum is 1. */
 export type Shares = [forest: number, grassland: number, canyon: number, marsh: number, twilight: number];
 
+/** The worlds that the chase comes through, one after the other. After the last one comes the first one again. */
+export const ROUND: readonly WorldName[] = ['forest'];
+
 /** Metres of one world, and of the change into the next one: about 30 and 8 seconds of the chase. */
 export const WORLD_LENGTH = 420;
 export const CHANGE_LENGTH = 110;
-export const ROUND_LENGTH = WORLD_LENGTH * WORLDS.length;
+export const ROUND_LENGTH = WORLD_LENGTH * ROUND.length;
 
 /** The worlds at `s` metres of the way. */
 export function sharesAt(s: number, out: Shares = [0, 0, 0, 0, 0]): Shares {
@@ -18,12 +21,13 @@ export function sharesAt(s: number, out: Shares = [0, 0, 0, 0, 0]): Shares {
   const index = Math.floor(place);
   const into = (place - index) * WORLD_LENGTH;
   const half = CHANGE_LENGTH / 2;
-  const own = ((index % 5) + 5) % 5;
+  const count = ROUND.length;
+  const at = (step: number) => WORLDS.indexOf(ROUND[(((index + step) % count) + count) % count]);
   const next = smooth(WORLD_LENGTH - half, WORLD_LENGTH + half, into);
   const before = 1 - smooth(-half, half, into);
-  out[own] = 1 - next - before;
-  out[(own + 1) % 5] += next;
-  out[(own + 4) % 5] += before;
+  out[at(0)] = 1 - next - before;
+  out[at(1)] += next;
+  out[at(-1)] += before;
   return out;
 }
 

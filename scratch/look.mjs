@@ -17,8 +17,9 @@ fs.mkdirSync('scratch/shots', { recursive: true });
 const files = [];
 for (const [i, text] of views.entries()) {
   const [at, object, from, to] = text.split(':');
-  const data = await page.evaluate(({ at: second, view }) => {
+  const data = await page.evaluate(async ({ at: second, view }) => {
     chase.loop.stop();
+    await chase.landAt?.(second);
     chase.watchFrom(view);
     chase.loop.show(second);
     const game = document.querySelector('#game');

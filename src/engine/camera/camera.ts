@@ -2,8 +2,8 @@
 const NEAR = 0.05;
 /** Metres after which `eye` starts again, so that 32-bit numbers stay fine in an endless world. A pattern that uses it must repeat within this length. */
 export const WRAP = 1024;
-/** Numbers of the uniform `View`: eight vec4. */
-export const VIEW_FLOATS = 32;
+/** Numbers of the uniform `View`: eight vec4, then the matrix of each shadow picture. */
+export const VIEW_FLOATS = 32 + 48;
 
 const wrapped = (metres: number): number => metres - Math.floor(metres / WRAP) * WRAP;
 
@@ -28,8 +28,8 @@ export class Camera {
     this.pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }
 
-  /** The uniform `View` of the shaders, see frame.wgsl.ts. */
-  writeView(out: Float32Array, aspect: number): void {
+  /** The first part of the uniform `View` of the shaders, see frame.wgsl.ts. */
+  writeView(out: Float32Array, aspect: number, seconds: number): void {
     const tall = Math.tan(this.fov / 2);
     const wide = tall * aspect;
     const sy = Math.sin(this.yaw);
@@ -65,5 +65,6 @@ export class Camera {
     out[28] = wrapped(this.position[0]);
     out[29] = this.position[1];
     out[30] = wrapped(this.position[2]);
+    out[31] = wrapped(seconds);
   }
 }

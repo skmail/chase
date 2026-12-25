@@ -1,0 +1,239 @@
+import { AIR_WGSL } from '../../engine/render/air.wgsl.ts';
+import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
+import { READER } from '../../world-objects/pack/reader.ts';
+import { COMMON } from '../../world-objects/shader.ts';
+import { MOST_THINGS } from '../world/chunk-job.ts';
+import { worldWgsl } from './world.wgsl.ts';
+
+/** Pictures in which things are drawn: the camera and three shadows. */
+export const VIEWS = 4;
+/** Things that all lists of one view can hold. A thing between two levels of detail is in two lists. */
+export const LISTED = 160_000;
+export const LEVELS = 3;
+
+const KIND = /* wgsl */ `
+/** One kind of object. box: its radius around the upright axis, its height, the metres from which it is gone, and how far wind bends its top. */
+struct Kind { box: vec4f, near: vec4f }
+/** place: x and height in the world, z in its piece of land, size. turn: around the upright axis, how the ground rises along x and z, kind with its own number from 0 to 1. */
+struct Thing { place: vec4f, turn: vec4f }
+fn placeOf(thing: Thing, slot: u32) -> vec3f {
+  return vec3f(thing.place.x - world.eye.y, thing.place.y - world.eye.z, thing.place.z - world.slots[slot].x);
+}
+`;
+
+/** Chooses what each view shows, and at which level of detail. First it counts, then it gives each list its place, then it writes the lists. */
+export const CHOOSE_WGSL = /* wgsl */ `${FRAME_WGSL}${worldWgsl(1)}${KIND}
+struct Part { count: u32, bucket: u32, isIndexed: u32, pad: u32 }
+@group(2) @binding(0) var<storage, read> kinds: array<Kind>;
+@group(2) @binding(1) var<storage, read> things: array<Thing>;
+@group(2) @binding(2) var<storage, read> parts: array<Part>;
+@group(2) @binding(3) var<storage, read_write> counts: array<atomic<u32>>;
+@group(2) @binding(4) var<storage, read_write> starts: array<atomic<u32>>;
+@group(2) @binding(5) var<storage, read_write> lists: array<u32>;
+@group(2) @binding(6) var<storage, read_write> orders: array<u32>;
+
+fn isSeen(matrix: mat4x4f, middle: vec3f, radius: f32) -> bool {
+  let rows = transpose(matrix);
+  for (var i = 0u; i < 4u; i++) {
+    let axis = rows[i / 2u] * select(1.0, -1.0, (i & 1u) == 1u);
+    let plane = rows[3] + axis;
+    if (dot(plane.xyz, middle) + plane.w < -radius * length(plane.xyz)) { return false; }
+  }
+  return true;
+}
+
+/** The two levels of a thing in a view, and how far the second one has come: x is 9 when it is not there. */
+fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
+  let far = length(place);
+  let high = kind.box.y * size;
+  let radius = max(kind.box.x * size, high * 0.5) * 1.05;
+  if (far > kind.box.z * mix(size, 1.0, 0.5) + radius) { return vec3f(9.0); }
+  let middle = place + vec3f(0.0, high * 0.5, 0.0);
+  if (view_ == 0u) {
+    if (!isSeen(view.projection, middle, radius)) { return vec3f(9.0); }
+  } else {
+    // Small plants throw no shadow into the wide picture: a point of it is larger than their leaves.
+    if (view_ == 3u && kind.box.y < 1.5) { return vec3f(9.0); }
+    if (!isSeen(view.sun[view_ - 1u], middle, radius)) { return vec3f(9.0); }
+  }
+  let near = far / mix(size, 1.0, 0.5);
+  let last = kind.near.z - 1.0;
+  let one = min(smoothstep(kind.near.x * 0.88, kind.near.x, near), last);
+  let two = min(smoothstep(kind.near.y * 0.88, kind.near.y, near), max(last - 1.0, 0.0));
+  if (view_ > 0u) { return vec3f(min(round(one) + round(two) + select(0.0, 1.0, view_ == 3u), last), 0.0, 0.0); }
+  let level = one + two;
+  let base = min(floor(level), last);
+  return vec3f(base, min(base + 1.0, last), level - base);
+}
+
+struct Found { thing: u32, kind: u32, levels: vec3f }
+fn find(id: vec3u) -> Found {
+  let slot = id.y;
+  if (f32(id.x) >= world.slots[slot].z || world.slots[slot].w == 0.0) { return Found(0u, 0u, vec3f(9.0)); }
+  let number = slot * ${MOST_THINGS}u + id.x;
+  let thing = things[number];
+  let kind = u32(thing.turn.w);
+  if (kinds[kind].box.z == 0.0) { return Found(0u, 0u, vec3f(9.0)); }
+  return Found(number, kind, levelsOf(id.z, kinds[kind], placeOf(thing, slot), thing.place.w));
+}
+fn bucketOf(view_: u32, kind: u32, level: f32) -> u32 { return (view_ * arrayLength(&kinds) + kind) * ${LEVELS}u + u32(level); }
+
+@compute @workgroup_size(64) fn count(@builtin(global_invocation_id) id: vec3u) {
+  let found = find(id);
+  if (found.levels.x > 8.0) { return; }
+  atomicAdd(&counts[bucketOf(id.z, found.kind, found.levels.x)], 1u);
+  if (found.levels.z > 0.0) { atomicAdd(&counts[bucketOf(id.z, found.kind, found.levels.y)], 1u); }
+}
+
+@compute @workgroup_size(1) fn order() {
+  let buckets = arrayLength(&kinds) * ${LEVELS}u;
+  for (var v = 0u; v < ${VIEWS}u; v++) {
+    var sum = v * ${LISTED}u;
+    for (var b = 0u; b < buckets; b++) {
+      atomicStore(&starts[v * buckets + b], sum);
+      sum += atomicLoad(&counts[v * buckets + b]);
+    }
+    for (var i = 0u; i < arrayLength(&parts); i++) {
+      let part = parts[i];
+      let o = (v * arrayLength(&parts) + i) * 5u;
+      let bucket = v * buckets + part.bucket;
+      orders[o] = part.count;
+      orders[o + 1u] = atomicLoad(&counts[bucket]);
+      orders[o + 2u] = 0u;
+      orders[o + 3u] = select(atomicLoad(&starts[bucket]), 0u, part.isIndexed == 1u);
+      orders[o + 4u] = atomicLoad(&starts[bucket]);
+    }
+  }
+}
+
+@compute @workgroup_size(64) fn place(@builtin(global_invocation_id) id: vec3u) {
+  let found = find(id);
+  if (found.levels.x > 8.0) { return; }
+  let share = u32(found.levels.z * 127.0);
+  let end = (id.z + 1u) * ${LISTED}u;
+  let at = atomicAdd(&starts[bucketOf(id.z, found.kind, found.levels.x)], 1u);
+  if (at < end) { lists[at] = found.thing | (share << 17u); }
+  if (found.levels.z > 0.0) {
+    let next = atomicAdd(&starts[bucketOf(id.z, found.kind, found.levels.y)], 1u);
+    if (next < end) { lists[next] = found.thing | (share << 17u) | (1u << 24u); }
+  }
+}
+`;
+
+/** Draws the chosen things. Group 1 is the part of the object, group 2 the lists, group 3 the land. */
+export const THINGS_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${COMMON}${READER}${worldWgsl(3)}${KIND}
+@group(2) @binding(0) var<storage, read> kinds: array<Kind>;
+@group(2) @binding(1) var<storage, read> things: array<Thing>;
+@group(2) @binding(2) var<storage, read> lists: array<u32>;
+
+struct Shown {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) color: vec3f, @location(4) spot: vec2f,
+  // How far this level of detail has come or gone, below 0 when it goes. Then the light of the sky, and the thing's own number.
+  @location(5) @interpolate(flat) fade: f32, @location(6) open: f32, @location(7) @interpolate(flat) own: f32,
+}
+
+/** The wind runs over the land in long waves, with small ones in them. */
+fn windAt(place: vec2f, own: f32) -> vec2f {
+  let at = place + vec2f(world.eye.y, -world.eye.x);
+  let time = world.eye.w;
+  let wave = sin(dot(at, vec2f(0.21, 0.13)) - time * 1.7) * 0.6 + sin(dot(at, vec2f(-0.47, 0.71)) - time * 2.9 + own * 3.0) * 0.4;
+  let small = sin(time * (5.0 + own * 3.0) + own * 40.0);
+  return vec2f(0.75, 0.66) * (0.55 + 0.45 * wave) + vec2f(-0.66, 0.75) * small * 0.16;
+}
+
+fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
+  let number = listed & 0x1ffffu;
+  let share = f32((listed >> 17u) & 127u) / 127.0;
+  let isNext = (listed >> 24u) == 1u;
+  let found = packedAt(index);
+  let thing = things[number];
+  let kind = kinds[u32(thing.turn.w)];
+  let own = fract(thing.turn.w);
+  let place = placeOf(thing, number / ${MOST_THINGS}u);
+  var size = thing.place.w;
+  // A small plant grows out of the ground far away, and does not come from nothing.
+  if (kind.box.z < 300.0) { size *= smoothstep(1.0, 0.8, length(place) / (kind.box.z * mix(size, 1.0, 0.5))); }
+  let s = sin(thing.turn.x);
+  let c = cos(thing.turn.x);
+  let model = found.position * size;
+  var spot = vec3f(c * model.x + s * model.z, model.y, c * model.z - s * model.x);
+  let up = saturate(found.position.y / kind.box.y);
+  spot.y += dot(spot.xz, thing.turn.yz);
+  let bend = windAt(place.xz, own) * look.wind * kind.box.w * up * up * size * kind.box.y;
+  spot += vec3f(bend.x, -dot(bend, bend) * 0.5 / max(kind.box.y * size, 0.1), bend.y);
+  if (isLeaf) {
+    // Each spray trembles by itself.
+    let own_ = dot(found.position, vec3f(7.1, 5.3, 9.7));
+    spot += vec3f(sin(world.eye.w * 3.1 + own_), sin(world.eye.w * 2.3 + own_ * 1.7), cos(world.eye.w * 2.7 + own_)) * look.wind * 0.012 * kind.box.y * up * kind.box.w * 4.0;
+  }
+  let normal = vec3f(c * found.normal.x + s * found.normal.z, found.normal.y, c * found.normal.z - s * found.normal.x);
+  var out: Shown;
+  out.world = spot + place;
+  out.clip = view.projection * vec4f(out.world, 1.0);
+  out.normal = vec3f(normal.x - thing.turn.y * normal.y, normal.y, normal.z - thing.turn.z * normal.y);
+  out.uv = found.uv;
+  out.color = found.color * 2.0;
+  out.spot = found.spot;
+  out.fade = select(-share, 1.0 - share, isNext);
+  out.own = own;
+  // Deep in a crown or a clump little sky is left.
+  let across = length(found.position.xz) / kind.box.x;
+  if (kind.box.y > 4.0) { out.open = select(0.8, mix(0.3, 1.0, smoothstep(0.35, 1.0, max(across * 1.15, up))), isLeaf); }
+  else { out.open = mix(select(0.55, 0.3, isLeaf), 1.0, smoothstep(0.0, select(0.4, 0.8, isLeaf), up)); }
+  return out;
+}
+
+@vertex fn solidCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Shown {
+  var out = stand(index, lists[number], false);
+  // A solid thing changes its level at once, in the middle of the change of its leaves.
+  if (out.fade < -0.5 || out.fade > 0.5) { out.clip = vec4f(0.0, 0.0, -1.0, 1.0); }
+  return out;
+}
+@vertex fn leafCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Shown { return stand(index, lists[number], true); }
+
+fn pointOf(in: Shown) -> Point { return Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot); }
+
+@fragment fn solid(in: Shown) -> @location(0) vec4f {
+  let seen = pictureAt(in.uv);
+  let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
+  let tint = tintAt(pointOf(in), textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
+  let color = graded(seen.color.rgb * tint, part.surface) * (0.86 + 0.28 * in.own);
+  return vec4f(hazed(color * daylight(normal, in.world, in.open), in.world), 1.0);
+}
+
+/** How much of a pixel a leaf covers. A card that is seen from its side would be a streak. */
+fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
+  let level = levelOf(uv * vec2f(textureDimensions(coverMap)));
+  let share = saturate((alpha - 0.2) / 0.8);
+  let sharp = max(1.0 / max(fwidth(share), 0.001), 1.0);
+  let cover = saturate(((share - 0.5) * mix(sharp, 1.0, smoothstep(0.0, 1.5, level)) + 0.5) * (level * 0.03 + 1.0));
+  let facing = abs(dot(normalize(cross(dpdx(place), dpdy(place))), normalize(place)));
+  return cover * smoothstep(0.04, 0.2, facing);
+}
+
+@fragment fn leaf(in: Shown, @builtin(front_facing) isFront: bool) -> @location(0) vec4f {
+  let seen = pictureAt(in.uv);
+  let cover = coverOf(seen.color.a, in.uv, in.world);
+  let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
+  let tint = tintAt(pointOf(in), vec3f(0.5));
+  // The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves.
+  let grain = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))));
+  let isGone = select((grain < -in.fade), (grain < in.fade), (in.fade > 0.0));
+  if (cover < 0.04 || isGone) { discard; }
+  let color = graded(seen.color.rgb * tint, part.surface) * (0.82 + 0.36 * in.own);
+  let sun = sunAt(in.world, normal);
+  let toSun = dot(normal, look.sunDirection);
+  // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
+  let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
+  let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
+  let warm = color * vec3f(1.35, 1.25, 0.55) + vec3f(0.02, 0.016, 0.002);
+  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + skylight(normal, in.open)) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.open);
+  return vec4f(hazed(light, in.world), cover);
+}
+
+@fragment fn leafShadow(in: Shown) {
+  let alpha = textureSample(coverMap, smoothly, in.uv).r;
+  if (alpha < 0.4) { discard; }
+}
+`;

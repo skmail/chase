@@ -1,9 +1,10 @@
 import { VIEW_FLOATS, type Camera } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { SCENE_DEPTH, SCENE_SAMPLES, type Drawing } from './drawing.ts';
-import { LOOK_FLOATS, packLook, type Look } from './look.ts';
+import { CASCADES, SCENE_DEPTH, SCENE_SAMPLES, SHADOW_DEPTH, type Drawing } from './drawing.ts';
+import { LOOK_FLOATS } from './look.ts';
 import { OUTPUT_WGSL } from './output.wgsl.ts';
 import { SKY_WGSL } from './sky.wgsl.ts';
+import { SHADOW_SIZE, SunView } from './sun-view.ts';
 
 /** A target that lives only inside one pass needs no memory on a card that draws in tiles. An older browser does not know the flag. */
 const IN_PASS = (GPUTextureUsage as { TRANSIENT_ATTACHMENT?: number }).TRANSIENT_ATTACHMENT ?? 0;
@@ -12,9 +13,15 @@ interface Pipelines { sky: GPURenderPipeline; output: GPURenderPipeline }
 interface Layouts { frame: GPUBindGroupLayout; scene: GPUBindGroupLayout }
 
 function makeLayouts(device: GPUDevice): Layouts {
-  const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+  const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   return {
-    frame: device.createBindGroupLayout({ label: 'frame', entries: [{ binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} }] }),
+    frame: device.createBindGroupLayout({
+      label: 'frame', entries: [
+        { binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+        { binding: 3, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, sampler: { type: 'comparison' } },
+      ],
+    }),
     scene: device.createBindGroupLayout({ label: 'scene picture', entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }] }),
   };
 }
@@ -39,8 +46,51 @@ async function makePipelines({ device, format }: Gpu, { frame, scene }: Layouts)
   return { sky, output };
 }
 
-/** Draws one frame: the drawings and the sky in HDR, then the output pass to the canvas. One encoder and one submit for each frame. */
+/** The shadow pictures, and a frame group for each of them with the sun as the camera. */
+class Shadows {
+  readonly passes: GPURenderPassDescriptor[] = [];
+  readonly groups: GPUBindGroup[] = [];
+  readonly pictures: GPUTextureView;
+  readonly sampler: GPUSampler;
+  readonly sun = new SunView();
+  private readonly buffers: GPUBuffer[] = [];
+  private readonly own: Float32Array<ArrayBuffer>[] = [];
+
+  constructor(device: GPUDevice, layout: GPUBindGroupLayout, look: GPUBuffer) {
+    const { RENDER_ATTACHMENT, TEXTURE_BINDING } = GPUTextureUsage;
+    const texture = device.createTexture({ label: 'shadows', size: [SHADOW_SIZE, SHADOW_SIZE, CASCADES], format: SHADOW_DEPTH, usage: RENDER_ATTACHMENT | TEXTURE_BINDING });
+    // A pass cannot read the picture that it draws, so the sun gets an empty one.
+    const empty = device.createTexture({ label: 'no shadow', size: [1, 1, CASCADES], format: SHADOW_DEPTH, usage: TEXTURE_BINDING }).createView({ dimension: '2d-array' });
+    this.pictures = texture.createView({ dimension: '2d-array' });
+    this.sampler = device.createSampler({ label: 'shadow', compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' });
+    for (let c = 0; c < CASCADES; c++) {
+      const buffer = device.createBuffer({ label: `sun view ${c}`, size: VIEW_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.buffers.push(buffer);
+      this.own.push(new Float32Array(VIEW_FLOATS));
+      this.groups.push(device.createBindGroup({ label: `sun view ${c}`, layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: { buffer: look } }, { binding: 2, resource: empty }, { binding: 3, resource: this.sampler }] }));
+      this.passes.push({
+        label: `shadow ${c}`, colorAttachments: [],
+        depthStencilAttachment: { view: texture.createView({ dimension: '2d', baseArrayLayer: c, arrayLayerCount: 1 }), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      });
+    }
+  }
+
+  /** The view of each cascade is that of the camera, with the matrix of the sun in the place of the projection. */
+  write(device: GPUDevice, view: Float32Array): void {
+    for (let c = 0; c < CASCADES; c++) {
+      const own = this.own[c];
+      own.set(view);
+      for (let k = 0; k < 16; k++) own[12 + k] = this.sun.matrices[c * 16 + k];
+      device.queue.writeBuffer(this.buffers[c], 0, own);
+    }
+  }
+}
+
+/** Draws one frame: shadows, the drawings and the sky in HDR, then the output pass to the canvas. One encoder and one submit for each frame. */
 export class Renderer {
+  /** The light of this frame, see `writeLook`. The game fills it. */
+  readonly look = new Float32Array(LOOK_FLOATS);
+  readonly shadows: Shadows;
   private readonly canvas: HTMLCanvasElement;
   private readonly gpu: Gpu;
   private readonly layouts: Layouts;
@@ -49,7 +99,7 @@ export class Renderer {
   private readonly view = new Float32Array(VIEW_FLOATS);
   private readonly viewBuffer: GPUBuffer;
   private readonly lookBuffer: GPUBuffer;
-  private readonly frameGroup: GPUBindGroup;
+  readonly frameGroup: GPUBindGroup;
   private sceneTexture: GPUTexture | undefined;
   private sampleTexture: GPUTexture | undefined;
   private depthTexture: GPUTexture | undefined;
@@ -73,7 +123,11 @@ export class Renderer {
     const usage = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
     this.viewBuffer = device.createBuffer({ label: 'view', size: VIEW_FLOATS * 4, usage });
     this.lookBuffer = device.createBuffer({ label: 'look', size: LOOK_FLOATS * 4, usage });
-    this.frameGroup = device.createBindGroup({ label: 'frame', layout: layouts.frame, entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }] });
+    this.shadows = new Shadows(device, layouts.frame, this.lookBuffer);
+    this.frameGroup = device.createBindGroup({
+      label: 'frame', layout: layouts.frame,
+      entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }, { binding: 2, resource: this.shadows.pictures }, { binding: 3, resource: this.shadows.sampler }],
+    });
     this.wanted = [Math.round(canvas.clientWidth * devicePixelRatio), Math.round(canvas.clientHeight * devicePixelRatio)];
     this.followSize();
   }
@@ -93,17 +147,18 @@ export class Renderer {
     this.drawings.push(...drawings);
   }
 
-  setLook(look: Look): void {
-    this.gpu.device.queue.writeBuffer(this.lookBuffer, 0, packLook(look));
-  }
-
-  draw(camera: Camera): void {
+  draw(camera: Camera, seconds: number): void {
     const { device, context } = this.gpu;
     this.fitSize();
-    camera.writeView(this.view, this.canvas.width / this.canvas.height);
-    device.queue.writeBuffer(this.viewBuffer, 0, this.view);
-
+    this.writeFrame(camera, seconds);
     const encoder = device.createCommandEncoder({ label: 'frame' });
+    for (const drawing of this.drawings) drawing.prepare?.(encoder);
+    for (let c = 0; c < CASCADES; c++) {
+      const shadow = encoder.beginRenderPass(this.shadows.passes[c]);
+      shadow.setBindGroup(0, this.shadows.groups[c]);
+      for (const drawing of this.drawings) drawing.cast?.(shadow, c);
+      shadow.end();
+    }
     const scene = encoder.beginRenderPass(this.scenePass);
     scene.setBindGroup(0, this.frameGroup);
     for (const drawing of this.drawings) drawing.draw(scene);
@@ -121,6 +176,16 @@ export class Renderer {
 
     this.submission[0] = encoder.finish();
     device.queue.submit(this.submission);
+  }
+
+  private writeFrame(camera: Camera, seconds: number): void {
+    const { view, look, shadows, gpu: { device } } = this;
+    camera.writeView(view, this.canvas.width / this.canvas.height, seconds);
+    shadows.sun.aim(camera, look);
+    view.set(shadows.sun.matrices, 32);
+    device.queue.writeBuffer(this.viewBuffer, 0, view);
+    device.queue.writeBuffer(this.lookBuffer, 0, look);
+    shadows.write(device, view);
   }
 
   /** The browser reports the exact pixels of the canvas. Rounded CSS sizes can be one pixel off, which blurs the whole picture. */

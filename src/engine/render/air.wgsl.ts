@@ -10,17 +10,64 @@ fn airAt(ray: vec3f) -> vec3f {
   return mix(air, look.depth, 1.0 - exp(min(ray.y, 0.0) * 7.0));
 }
 
-/** Light that a matte surface gets: the sun, the half of the sky that it sees, and the ground for the rest. */
-fn daylight(normal: vec3f) -> vec3f {
-  let sun = max(dot(normal, look.sunDirection), 0.0) * look.sunLight;
-  let sky = airAt(normalize(normal + vec3f(0.0, 1.001, 0.0)));
-  return sun + mix(look.depth, sky, normal.y * 0.5 + 0.5);
+/** One shadow picture, softly: nine looks, each of them the mean of four points. */
+fn shadowIn(cascade: u32, spot: vec3f) -> f32 {
+  let uv = vec2f(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5);
+  let step = 1.0 / 2048.0;
+  var sum = 0.0;
+  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
+    sum += textureSampleCompareLevel(shadowMaps, shadowed, uv + vec2f(f32(x), f32(y)) * step * 1.25, cascade, spot.z);
+  } }
+  return sum / 9.0;
+}
+
+/** How much of the sun reaches a place, 0 to 1. place: metres relative to the camera. */
+fn sunAt(place: vec3f, normal: vec3f) -> f32 {
+  var before = 0.0;
+  var left = 1.0;
+  for (var c = 0u; c < 3u; c++) {
+    // A little out of the surface, by the size of a point of this picture: a surface at a flat angle would shade itself.
+    let size = array(0.012, 0.045, 0.18)[c];
+    let spot = (view.sun[c] * vec4f(place + normal * size, 1.0)).xyz;
+    let edge = max(abs(spot.x), abs(spot.y));
+    if (edge > 0.98 || spot.z > 1.0 || spot.z < 0.0) { continue; }
+    // Near its edge one picture goes over into the next one, without a line.
+    let share = left * smoothstep(0.98, 0.86, edge);
+    before += share * shadowIn(c, spot);
+    left -= share;
+    if (left < 0.01) { break; }
+  }
+  return before + left;
+}
+
+/** Light of the half of the sky that a matte surface sees, and of the ground for the rest. open: 1 where nothing hides the sky. */
+fn skylight(normal: vec3f, open: f32) -> vec3f {
+  let sky = airAt(normalize(normal + vec3f(0.0, 1.001, 0.0))) * look.roof;
+  return mix(look.bounce, sky, normal.y * 0.5 + 0.5) * open;
+}
+
+/** All light that a matte surface gets. */
+fn daylight(normal: vec3f, place: vec3f, open: f32) -> vec3f {
+  let facing = max(dot(normal, look.sunDirection), 0.0);
+  var sun = 0.0;
+  if (facing > 0.0) { sun = facing * sunAt(place, normal); }
+  return sun * look.sunLight + skylight(normal, open);
+}
+
+/** The part of the light that comes through the air from a place: the haze is even, and the mist lies on the ground. */
+fn clearTo(place: vec3f) -> f32 {
+  let far = length(place);
+  // The mean of the mist between two heights over the ground.
+  let a = max(-look.floor, 0.0) / look.mistHigh;
+  let b = max(place.y - look.floor, 0.0) / look.mistHigh;
+  let step = b - a;
+  let mean = select(exp(-(a + b) * 0.5), (exp(-a) - exp(-b)) / step, abs(step) > 0.01);
+  return exp(-far / look.haze * (1.0 + look.mist * mean));
 }
 
 /** Light of a place behind so much air. place: metres relative to the camera. */
 fn hazed(light: vec3f, place: vec3f) -> vec3f {
-  let far = length(place);
-  let ray = place / max(far, 0.001);
-  return mix(airAt(vec3f(ray.x, max(ray.y, 0.0), ray.z)), light, exp(-far / look.haze));
+  let ray = place / max(length(place), 0.001);
+  return mix(airAt(vec3f(ray.x, max(ray.y, 0.0), ray.z)), light, clearTo(place));
 }
 `;

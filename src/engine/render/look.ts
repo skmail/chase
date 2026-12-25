@@ -14,23 +14,56 @@ export interface Look {
   sunHaze: Rgb;
   /** The disc of the sun. */
   sun: Rgb;
-  /** Haze below the horizon, and the light that comes up from the ground. */
+  /** Haze below the horizon. */
   depth: Rgb;
   /** What the sun gives to a surface that faces it. */
   sunLight: Rgb;
+  /** Light that comes up from the ground. It has the colour of the world: red in a red canyon. */
+  bounce: Rgb;
   /** Metres of air that leave a third of the light of a thing. */
   haze: number;
+  /** How much thicker the air is at the ground, and at which height only a third of that is left. */
+  mist: number;
+  mistHigh: number;
+  /** The part of the sky that reaches the ground: less below a roof of leaves. */
+  roof: number;
+  /** How much sun goes through a leaf. */
+  leafLight: number;
+  /** 0 is still, 1 a strong wind. */
+  wind: number;
   exposure: number;
 }
 
-/** Floats of the `Look` struct in WGSL: seven vec4. */
-export const LOOK_FLOATS = 28;
+/** Floats of the `Look` struct in WGSL: eight vec4. */
+export const LOOK_FLOATS = 32;
+const THIRDS = ['zenith', 'horizon', 'sunHaze', 'sun', 'depth', 'sunLight', 'bounce'] as const;
+const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as const;
 
-export function packLook(look: Look): Float32Array<ArrayBuffer> {
-  const { sunYaw, sunPitch, exposure, haze } = look;
-  const flat = Math.cos(sunPitch);
-  return new Float32Array([
-    -Math.sin(sunYaw) * flat, Math.sin(sunPitch), -Math.cos(sunYaw) * flat, exposure,
-    ...look.zenith, haze, ...look.horizon, 0, ...look.sunHaze, 0, ...look.sun, 0, ...look.depth, 0, ...look.sunLight, 0,
-  ]);
+/** Writes the mean of some looks. `parts` say how much of each: their sum is 1. `floor`: height of the ground relative to the camera. */
+export function writeLook(out: Float32Array, looks: readonly Look[], parts: ArrayLike<number>, floor: number): void {
+  out.fill(0);
+  for (let i = 0; i < looks.length; i++) {
+    const part = parts[i];
+    if (part === 0) continue;
+    const look = looks[i];
+    const flat = Math.cos(look.sunPitch);
+    // The sum of directions is not one metre long: see the end.
+    out[0] -= Math.sin(look.sunYaw) * flat * part;
+    out[1] += Math.sin(look.sunPitch) * part;
+    out[2] -= Math.cos(look.sunYaw) * flat * part;
+    out[3] += look.exposure * part;
+    for (let k = 0; k < THIRDS.length; k++) {
+      const color = look[THIRDS[k]];
+      const o = 4 + k * 4;
+      for (let c = 0; c < 3; c++) out[o + c] += color[c] * part;
+      const last = LASTS[k];
+      // Haze is mixed as thickness: 80 m and 300 m are far apart to the eye, 300 m and 520 m are not.
+      if (last === 'haze') out[o + 3] += part / look.haze;
+      else if (last) out[o + 3] += look[last] * part;
+    }
+  }
+  const long = Math.hypot(out[0], out[1], out[2]);
+  for (let k = 0; k < 3; k++) out[k] /= long;
+  out[7] = 1 / out[7];
+  out[19] = floor;
 }

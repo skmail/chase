@@ -27,12 +27,15 @@ export interface Planting {
 }
 
 export const PLANTINGS: readonly Planting[] = [
-  { id: 'forest-oak', world: 'forest', step: 9, chance: 0.62, from: 8.5, to: 95, size: [0.85, 1.25], groups: 0.1, sink: 0.15, shade: 1.5 },
-  { id: 'forest-tall', world: 'forest', step: 7.5, chance: 0.5, from: 7.5, to: 110, size: [0.8, 1.2], groups: 0.2, sink: 0.12, shade: 1 },
+  { id: 'forest-oak', world: 'forest', step: 9.5, chance: 0.6, from: 12.5, to: 95, size: [0.85, 1.25], groups: 0.1, sink: 0.15, shade: 1.5 },
+  { id: 'forest-tall', world: 'forest', step: 7.5, chance: 0.5, from: 9.5, to: 110, size: [0.8, 1.2], groups: 0.2, sink: 0.12, shade: 1 },
   { id: 'forest-young', world: 'forest', step: 9, chance: 0.4, from: 6.5, to: 60, size: [0.6, 1.2], groups: 0.4, sink: 0.05, shade: 0.7 },
   { id: 'fern', world: 'forest', step: 1.5, chance: 0.6, from: 2.6, to: 30, size: [0.7, 1.35], groups: 0.75, shade: 0.5 },
   { id: 'bracken', world: 'forest', step: 3, chance: 0.35, from: 4.5, to: 40, size: [0.7, 1.1], groups: 0.7, shade: 0.7 },
   { id: 'forest-bush', world: 'forest', step: 5.5, chance: 0.35, from: 5.5, to: 50, size: [0.6, 1.1], groups: 0.4, shade: 0.9 },
+  { id: 'forest-grass', world: 'forest', step: 0.52, chance: 0.62, from: 1.5, to: 26, size: [0.55, 1.15], groups: 0.8, shade: 0.22 },
+  { id: 'forest-cover', world: 'forest', step: 2.6, chance: 0.4, from: 3.4, to: 34, size: [0.6, 1.1], groups: 0.8, sink: 0.03, lies: true, shade: 0.7 },
+  { id: 'litter', world: 'forest', step: 2.1, chance: 0.75, from: 0, to: 22, size: [0.8, 1.15], groups: 0.25, sink: 0.012, lies: true, shade: 0 },
   { id: 'moss-rock', world: 'forest', step: 11, chance: 0.4, from: 4.2, to: 60, size: [0.3, 1], groups: 0.3, sink: 0.12, lies: true, shade: 1.4 },
   { id: 'moss-log', world: 'forest', step: 24, chance: 0.5, from: 7, to: 50, size: [0.8, 1.2], groups: 0, sink: 0.05, lies: true, shade: 1.6 },
   { id: 'stump', world: 'forest', step: 23, chance: 0.4, from: 5, to: 40, size: [0.6, 0.95], groups: 0, sink: 0.03, lies: true, shade: 1.5 },

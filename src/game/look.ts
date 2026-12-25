@@ -1,15 +1,12 @@
 import type { Look } from '../engine/render/look.ts';
 
-/** Late afternoon: a low warm sun, deep haze, long distances. Two hues only, sand and slate. */
-export const LATE_AFTERNOON: Look = {
-  sunYaw: -0.22,
-  sunPitch: 0.13,
-  zenith: [0.13, 0.22, 0.34],
-  horizon: [0.52, 0.5, 0.47],
-  sunHaze: [0.86, 0.56, 0.33],
-  sun: [1.25, 1.02, 0.74],
-  depth: [0.2, 0.17, 0.16],
-  sunLight: [3.3, 2.3, 1.35],
-  haze: 80,
-  exposure: 1,
+/** Early morning in a green wood: the sun comes low through the crowns, warm on cool green shade, and mist lies on the ground. */
+const FOREST: Look = {
+  sunYaw: 0.24, sunPitch: 0.62,
+  zenith: [0.3, 0.46, 0.58], horizon: [0.56, 0.68, 0.6], sunHaze: [0.95, 0.8, 0.5], sun: [1.3, 1.15, 0.85], depth: [0.2, 0.24, 0.18],
+  sunLight: [6.2, 5, 3.2], bounce: [0.2, 0.2, 0.1],
+  haze: 210, mist: 0.9, mistHigh: 3, roof: 1.15, leafLight: 0.9, wind: 0.3, exposure: 1,
 };
+
+/** The light of each world, in the order of WORLDS. */
+export const LOOKS: readonly Look[] = [FOREST];

@@ -5,16 +5,26 @@ struct View {
   right: vec4f, up: vec4f, forward: vec4f,
   // From metres relative to the camera to the picture. Depth is 1 at the near plane and 0 at an endless distance.
   projection: mat4x4f,
-  // The camera in the world, x and z wrapped at WRAP metres: only for patterns that repeat within it.
+  // The camera in the world, x and z wrapped at WRAP metres: only for patterns that repeat within it. Then the seconds, wrapped too.
   eye: vec4f,
+  // From metres relative to the camera to each shadow picture.
+  sun: array<mat4x4f, 3>,
 }
 struct Look {
   sunDirection: vec3f, exposure: f32,
   zenith: vec3f, haze: f32,
-  horizon: vec3f, sunHaze: vec3f, sun: vec3f, depth: vec3f, sunLight: vec3f,
+  // mist: how much thicker the air is at the ground, and at which height a third of that is left. floor: height of the ground around the chase, relative to the camera.
+  horizon: vec3f, mist: f32,
+  sunHaze: vec3f, mistHigh: f32,
+  sun: vec3f, floor: f32,
+  depth: vec3f, roof: f32,
+  sunLight: vec3f, leafLight: f32,
+  bounce: vec3f, wind: f32,
 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> look: Look;
+@group(0) @binding(2) var shadowMaps: texture_depth_2d_array;
+@group(0) @binding(3) var shadowed: sampler_comparison;
 
 struct Cover { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 

@@ -41,7 +41,7 @@ test('lookAt puts the point on the forward ray, also far away in an endless worl
   camera.position[0] = 5e6;
   camera.lookAt([5e6 + 3, 4, -12]);
   const rays = new Float32Array(VIEW_FLOATS);
-  camera.writeView(rays, 1.6);
+  camera.writeView(rays, 1.6, 0);
   for (const [i, part] of [3 / 13, 4 / 13, -12 / 13].entries()) assert.ok(Math.abs(rays[8 + i] - part) < 1e-6);
   const dot = rays[0] * rays[8] + rays[1] * rays[9] + rays[2] * rays[10] + rays[4] * rays[8] + rays[5] * rays[9] + rays[6] * rays[10];
   assert.ok(Math.abs(dot) < 1e-6);
@@ -52,7 +52,7 @@ test('the projection agrees with the rays of the pixels, and depth goes from 1 n
   camera.yaw = 0.7;
   camera.pitch = -0.3;
   const view = new Float32Array(VIEW_FLOATS);
-  camera.writeView(view, 1.6);
+  camera.writeView(view, 1.6, 0);
   const [x, y, far] = [0.4, -0.8, 30];
   const place = [0, 1, 2].map((k) => (view[8 + k] + view[k] * x + view[4 + k] * y) * far);
   const clip = [0, 1, 2, 3].map((row) => place.reduce((sum, metres, column) => sum + view[12 + column * 4 + row] * metres, view[24 + row]));

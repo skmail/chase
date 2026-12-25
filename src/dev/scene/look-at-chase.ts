@@ -20,7 +20,7 @@ function inMiddle({ position: [x, y, z], yaw, pitch }: Camera, { s, x: own, y: g
 /** For the debug report of the bridge. */
 export function describeChase(chase: Chase, camera: Camera): string {
   const [seen] = names.map((name) => ({ name, far: inMiddle(camera, chase[name]) })).filter(({ far }) => far < Infinity).sort((a, b) => a.far - b.far);
-  const rest = camera.pitch < 0 ? 'the ground, src/game/render/ground.wgsl.ts' : 'the sky, src/engine/render/sky.wgsl.ts with the look in src/game/look.ts';
+  const rest = camera.pitch < 0 ? 'the ground, src/game/land/ground.wgsl.ts' : 'the sky, src/engine/render/sky.wgsl.ts with the look in src/game/look.ts';
   return [
     `centre of the view: ${seen ? `${SOURCES[seen.name]}, ${seen.far.toFixed(1)} m away` : rest}`,
     `chase: ${chase.gap.toFixed(2)} m from nose to rump, ${names.map((name) => `${name} at ${chase[name].s.toFixed(1)} m, step ${chase[name].phase.toFixed(2)}`).join(', ')}`,

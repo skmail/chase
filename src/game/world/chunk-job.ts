@@ -1,19 +1,17 @@
 import { CATALOGUE } from '../objects/catalogue.ts';
-import { COLUMNS, distanceOf, heightBeside, wayX, WATER } from './land.ts';
+import { CHUNK, COLUMNS, distanceOf, heightBeside, wayX, WATER } from './land.ts';
 import { clamp, Dice, noise, smooth } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP } from './obstacles.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
 import { sharesAt, WORLDS } from './worlds.ts';
 
-/** Metres of the way in one chunk, with a row of corners for each metre. */
-export const CHUNK = 48;
 export const ROWS = CHUNK + 1;
 /** The shade on the ground under plants and stones: a point for each half metre, 32 m to both sides. */
 export const SHADE_WIDTH = 128;
 export const SHADE_ROWS = CHUNK * 2;
 /** Numbers of one thing: x, y, z in the chunk, size, turn, lean along x and z, and its kind with its own number from 0 to 1. */
 export const THING_FLOATS = 8;
-export const MOST_THINGS = 3600;
+export const MOST_THINGS = 8000;
 
 export interface ChunkInput { chunk: number }
 export interface Chunk {

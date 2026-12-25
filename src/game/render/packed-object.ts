@@ -41,17 +41,23 @@ export class PackedLoader {
     this.noPicture = device.createTexture({ label: 'no picture', size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING }).createView();
   }
 
-  /** The finest level of an object. It gives turns between the uploads, so that the loading screen keeps moving. */
-  *load({ head, bytes }: BakedObject, parts: PackedPart[]): Generator<void, void> {
+  /** The parts of the first levels of detail, the finest first. It gives turns between the uploads, so that the loading screen keeps moving. */
+  *load({ head, bytes }: BakedObject, most: number): Generator<void, PackedPart[][]> {
     const surfaces = new Map<string, GPUBindingResource[]>();
     for (const [name, surface] of Object.entries(head.surfaces)) {
       surfaces.set(name, this.surface(`${head.id} surface`, bytes, surface));
       yield;
     }
-    for (const part of head.levels[0].parts) {
-      parts.push(this.part(`${head.id} ${part.name}`, bytes, part, surfaces.get(part.surface)!));
-      yield;
+    const levels: PackedPart[][] = [];
+    for (const level of head.levels.slice(0, most)) {
+      const parts: PackedPart[] = [];
+      for (const part of level.parts) {
+        parts.push(this.part(`${head.id} ${part.name}`, bytes, part, surfaces.get(part.surface)!));
+        yield;
+      }
+      levels.push(parts);
     }
+    return levels;
   }
 
   private surface(label: string, bytes: Uint8Array<ArrayBuffer>, { first, second, palette, cover, how }: BakedSurface): GPUBindingResource[] {

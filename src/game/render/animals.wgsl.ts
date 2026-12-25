@@ -20,14 +20,22 @@ export const ANIMALS_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${COMMON}${READE
   return out;
 }
 
+/** The belly sees the ground only, and the body hides much of that. */
+fn openOf(normal: vec3f) -> f32 { return mix(0.45, 1.0, smoothstep(-0.9, 0.4, normal.y)); }
+
 fn lit(in: Point, seen: Picture, facing: f32) -> vec3f {
   let normal = relief(normalize(in.normal) * facing, in.world, in.uv, seen.slope);
   let tint = tintAt(in, textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
-  return hazed(graded(seen.color.rgb * tint, part.surface) * daylight(normal), in.world);
+  return hazed(graded(seen.color.rgb * tint, part.surface) * daylight(normal, in.world, openOf(normal)), in.world);
 }
 
 @fragment fn skin(in: Point) -> @location(0) vec4f {
   return vec4f(lit(in, pictureAt(in.uv), 1.0), 1.0);
+}
+
+@fragment fn hairShadow(in: Point) {
+  let alpha = textureSample(coverMap, smoothly, in.uv).r;
+  if (alpha < 0.5) { discard; }
 }
 
 /** Locks of hair on cards. The alpha chooses the samples, so the edge of a hair is soft. Both sides of a card take the light as one soft form. */

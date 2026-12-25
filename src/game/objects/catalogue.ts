@@ -38,6 +38,10 @@ export const CATALOGUE = [
   { id: 'fern', object: 'fern', preset: 'lady', ...FERN },
   { id: 'bracken', object: 'fern', preset: 'bracken', ...FERN },
   { id: 'forest-bush', object: 'any-bush', preset: 'wild', levels: [5000, 1600, 420], density: 1024, resolution: 512 },
+  { id: 'forest-grass', object: 'grass-clump', preset: 'shortMeadow', settings: { height: 0.34 }, ...PLANT },
+  { id: 'forest-cover', object: 'any-bush', preset: 'groundCover', levels: [4200, 1500, 420], density: 1024, resolution: 512 },
+  // Only what lies on this ground is drawn: its fallen leaves and twigs.
+  { id: 'litter', object: 'ground', preset: 'forestFloor', settings: { width: 2.4, depth: 2.4, relief: 0, level: 1, leaves: 1, twigs: 1, stones: 0.4, plants: 0 }, levels: [7000, 2200], density: 512, resolution: 512 },
   { id: 'moss-log', object: 'fallen-log', preset: 'mossyRotten', settings: { length: 5.6, width: 0.62, branches: 5, branchLength: 0.35 }, ...ROCK },
   { id: 'moss-rock', object: 'boulder', preset: 'rounded', settings: { moss: 0.65 }, ...ROCK },
   { id: 'stump', object: 'tree-stump', preset: 'largeOldRoots', ...ROCK },
@@ -70,6 +74,8 @@ export const CATALOGUE = [
   { id: 'land-dry', object: 'ground', preset: 'meadow', settings: { kind: 'dry grass', plants: 0 }, ...GROUND },
   { id: 'land-earth', object: 'ground', preset: 'earthTile', settings: { plants: 0, stones: 0 }, ...GROUND },
   { id: 'land-clay', object: 'ground', preset: 'crackedEarth', settings: { kind: 'clay' }, ...GROUND },
+  { id: 'land-needles', object: 'ground', preset: 'forestFloor', settings: { kind: 'needles', leaves: 0, twigs: 0 }, ...GROUND },
+  { id: 'land-gravel', object: 'ground', preset: 'gravel', settings: { outline: 'tile', plants: 0, stones: 0 }, ...GROUND },
   { id: 'land-mud', object: 'ground', preset: 'mudPuddles', settings: { kind: 'mud', water: 0, hollows: 0 }, ...GROUND },
 ] as const satisfies readonly ObjectOrder[];
 
