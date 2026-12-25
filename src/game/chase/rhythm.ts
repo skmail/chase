@@ -47,7 +47,7 @@ export class Rhythm {
     const round = Math.floor(s / 138);
     if (round === this.round) return this;
     this.round = round;
-    this.leaps = [-3, -2, -1, 0, 1, 2].flatMap((k) => leapsOf(this.who, round + k)).sort((a, b) => a.s - b.s);
+    this.leaps = [-2, -1, 0, 1].flatMap((k) => leapsOf(this.who, round + k)).sort((a, b) => a.s - b.s);
     const { leaps, done, build } = this;
     done.length = 0;
     done.push(build.flight);
@@ -64,20 +64,29 @@ export class Rhythm {
 
   /** The strides that are done at a place. The rest after the comma is the phase. */
   strides(s: number): number {
-    const { leaps, done } = this;
+    const { leaps } = this;
     let i = 0;
     while (i < leaps.length - 2 && s > leaps[i + 1].s) i++;
+    return this.stridesAfter(i, s);
+  }
+
+  /** The same for a place that lies between leap `i` and the next one. */
+  private stridesAfter(i: number, s: number): number {
+    const { leaps, done } = this;
     const [a, b] = [leaps[i], leaps[i + 1]];
     const run = s - a.s - a.extra * (flown(a, s) - 0.5) - b.extra * flown(b, s);
     return done[i] + (run / this.metres(i)) * (done[i + 1] - done[i]);
   }
 
   private placeOf(strides: number): number {
-    const { leaps } = this;
-    let [low, high] = [leaps[0].s, leaps[leaps.length - 1].s];
-    for (let i = 0; i < 44; i++) {
+    const { leaps, done } = this;
+    let i = 0;
+    while (done[i + 1] < strides) i++;
+    let [low, high] = [leaps[i].s, leaps[i + 1].s];
+    // 24 halves of at most 200 m: a hundredth of a millimetre.
+    for (let round = 0; round < 24; round++) {
       const middle = (low + high) / 2;
-      if (this.strides(middle) < strides) low = middle;
+      if (this.stridesAfter(i, middle) < strides) low = middle;
       else high = middle;
     }
     return (low + high) / 2;

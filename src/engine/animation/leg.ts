@@ -48,8 +48,8 @@ export class Leg {
     this.aside = at(d)[2] - at(a)[2];
   }
 
-  /** The body bone and the first joint of the leg must be solved. target: the foot joint, footTurn: the turn of the foot, both over the ground of the actor. */
-  reach(target: Float64Array, footTurn: Float64Array): void {
+  /** The body bone and the first joint of the leg must be solved. target: the foot joint, footTurn: the turn of the foot, both over the ground of the actor. lead: radians that the first bone is ahead of where it would be. */
+  reach(target: Float64Array, footTurn: Float64Array, lead: number): void {
     const { pose: { solved, joints }, long: [one, two, three], rest, style, aside } = this;
     const [a, b, c, d] = this.bones;
     const body = this.body * JOINT;
@@ -70,7 +70,7 @@ export class Leg {
     // The first bone, as an angle ahead of the line to the foot: only where the two others can still reach the foot.
     const limit = (rest3: number) => Math.acos(Math.min(Math.max((one * one + far * far - rest3 * rest3) / (2 * one * far), -1), 1));
     const [near, wide] = [limit((two + three) * FLAT), limit(most)];
-    const wish = rest[0] + style.follow * line + style.fold * Math.max(1 - far / (one + two + three), 0) - line;
+    const wish = lead + rest[0] + style.follow * line + style.fold * Math.max(1 - far / (one + two + three), 0) - line;
     const lifted = near + Math.log1p(Math.exp((wish - near) * 14)) / 14;
     const first = line + softLow(lifted, wide);
 

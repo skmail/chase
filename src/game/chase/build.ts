@@ -25,6 +25,8 @@ export interface Build {
   ahead: { front: number; hind: number };
   /** How high the feet come up between two steps. */
   lift: { front: number; hind: number };
+  /** Radians by which the upper leg swings ahead of its foot: shoulder first, then elbow, and the paw comes last. */
+  lead: { front: number; hind: number };
   /** The turn of the lifted foot: its toes hang behind. */
   curl: { front: number; hind: number };
   /** From the foot joint to the point where the toes leave the ground. */
@@ -54,11 +56,11 @@ export interface Build {
 export const LION: Build = {
   middle: 0, nose: 1.37, rump: 0.85,
   stride: 4.6, stance: 0.4, snatch: 0.19,
-  beats: { leftHind: 0.08, rightHind: 0.165, rightFront: 0.545, leftFront: 0.625 }, flight: 0.355,
+  beats: { leftHind: 0.06, rightHind: 0.18, rightFront: 0.52, leftFront: 0.65 }, flight: 0.355,
   narrow: { front: 0.075, hind: 0.085 }, ahead: { front: -0.02, hind: 0.02 },
-  lift: { front: 0.2, hind: 0.16 }, curl: { front: 1.25, hind: 1 },
+  lift: { front: 0.2, hind: 0.16 }, lead: { front: 0.3, hind: 0.34 }, curl: { front: 1.25, hind: 1 },
   toe: { ahead: 0.13, down: 0.09 }, rollOff: 0.75,
-  low: 0.115, bob: 0.045, rock: 0.11, coil: 0.4, stretch: 0.07,
+  low: 0.125, bob: 0.045, rock: 0.11, coil: 0.4, stretch: 0.07,
   blade: { slide: 0.07, rise: 0.035 },
   neck: { low: -0.42, head: 0.1 }, tail: { lift: 0.35, wave: 0.16, curve: -0.02 },
   lean: 0.85, mostLean: 0.55, skid: 0.16,
@@ -69,9 +71,9 @@ export const LION: Build = {
 export const GAZELLE: Build = {
   middle: -0.3, nose: 1.05, rump: 0.43,
   stride: 4.7, stance: 0.34, snatch: 0.13,
-  beats: { leftHind: 0.12, rightHind: 0.18, rightFront: 0.55, leftFront: 0.62 }, flight: 0.355,
+  beats: { leftHind: 0.095, rightHind: 0.185, rightFront: 0.552, leftFront: 0.655 }, flight: 0.355,
   narrow: { front: 0.035, hind: 0.045 }, ahead: { front: -0.03, hind: 0.02 },
-  lift: { front: 0.2, hind: 0.17 }, curl: { front: 1.5, hind: 1.3 },
+  lift: { front: 0.2, hind: 0.17 }, lead: { front: 0.26, hind: 0.3 }, curl: { front: 1.5, hind: 1.3 },
   toe: { ahead: 0.06, down: 0.097 }, rollOff: 0.8,
   low: 0.06, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.025,
   blade: { slide: 0.03, rise: 0.012 },

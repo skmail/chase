@@ -121,7 +121,7 @@ export class Runner {
     // The hind feet push the front up, and the front feet catch it: the body rocks once in a stride.
     const rock = build.rock * beat(build.flight - 0.2) + climb * 0.75 + slope - lunge * 0.05;
     // The back is long in one flight and round in the other one.
-    const round = (1 - beat(build.flight + 0.03)) / 2;
+    const round = (1 - beat(build.flight + 0.06)) / 2;
     const coil = build.coil * (round - 0.3) * (1 - lunge * 0.4) - lunge * 0.1;
     const long = build.stretch * (beat(build.flight) + lunge * 1.2);
     const bend = (this.headingAt(s + 0.55) - this.headingAt(s - 0.55)) / 2;
@@ -158,6 +158,7 @@ export class Runner {
     let pitch = 0;
     let lift = 0;
     let reach = 0;
+    let lead = 0;
     if (stands) {
       foot.through = (strides - now.down) / (now.up - now.down);
       pitch = -build.rollOff * smooth(0.55, 1.12, foot.through) * 1.05;
@@ -169,8 +170,10 @@ export class Runner {
       const swing = stride - stance * 2;
       way = s - stance + stride * ramp(t, snatch) - swing * t;
       const start = build.rollOff * smooth(0.55, 1.12, 1) * 1.05;
-      pitch = -mix(start, 0, smooth(0.45, 0.95, t)) - (build.curl[kind] - start) * smooth(0, 0.3, t) * smooth(0.85, 0.42, t) + 0.25 * smooth(0.6, 0.85, t) * smooth(1, 0.88, t);
-      lift = build.lift[kind] * (kind === 'hind' ? 6.75 * t * t * (1 - t) : (4 * t * (1 - t)) ** 1.3) + rhythm.high(s) * smooth(0, 0.2, t) * smooth(1, 0.94, t) * (kind === 'front' ? 1.15 : 1);
+      pitch = -mix(start, 0, smooth(0.45, 0.95, t)) - (build.curl[kind] - start) * smooth(0.04, 0.42, t) * smooth(0.93, 0.55, t) + 0.25 * smooth(0.6, 0.85, t) * smooth(1, 0.88, t);
+      lift = build.lift[kind] * (kind === 'hind' ? 6.75 * t * t * (1 - t) : (4 * t * (1 - t)) ** 1.3) + rhythm.high(s) * smooth(0, 0.08, t) * smooth(1, 0.94, t) * (kind === 'front' ? 1.15 : 1);
+      // The upper leg goes first and the foot still hangs behind. Before the foot lands, the upper leg is already on its way back.
+      lead = build.lead[kind] * Math.sin(Math.min(t * 1.25, 1) * TURN) * (1 - t) * 1.6;
       const tuck = rhythm.tuck(kind, s);
       lift += tuck * (kind === 'front' ? 0.2 : 0.3);
       pitch -= tuck * 0.7;
@@ -196,7 +199,7 @@ export class Runner {
 
     this.slideBlade(leg, kind, foot.s - hip - s);
     pose.solve(leg.bones[0]);
-    leg.reach(target, footTurn);
+    leg.reach(target, footTurn, lead);
     foot.missed = leg.missed;
   }
 
