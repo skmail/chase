@@ -48,16 +48,15 @@ export const PLANTINGS: readonly Planting[] = [
   { id: 'scrub', world: 'grassland', step: 8, chance: 0.4, from: 9, to: 190, size: [0.9, 2.2], groups: 0.75, shade: 0.8 },
   { id: 'acacia', world: 'grassland', step: 34, chance: 0.5, from: 16, to: 230, size: [0.8, 1.3], groups: 0.2, sink: 0.1, shade: 2 },
   { id: 'field-rock', world: 'grassland', step: 19, chance: 0.45, from: 5.5, to: 150, size: [0.4, 1.7], groups: 0.3, sink: 0.1, lies: true, shade: 1.6 },
-  { id: 'reeds', world: 'grassland', step: 2.2, chance: 0.75, from: 4.5, to: 60, size: [0.55, 0.95], groups: 0.9, shade: 0.9, heights: [-0.6, 0.1] },
-  { id: 'cattails', world: 'grassland', step: 2.7, chance: 0.6, from: 4.5, to: 60, size: [0.55, 0.9], groups: 0.9, shade: 0.8, heights: [-0.5, 0.1] },
+  { id: 'reeds', world: 'grassland', step: 2.2, chance: 0.5, from: 4.5, to: 60, size: [0.55, 0.95], groups: 0.9, shade: 0.9, heights: [-0.6, 0.1] },
+  { id: 'cattails', world: 'grassland', step: 2.7, chance: 0.35, from: 4.5, to: 60, size: [0.55, 0.9], groups: 0.9, shade: 0.8, heights: [-0.5, 0.1] },
   { id: 'sedge', world: 'grassland', step: 1.3, chance: 0.6, from: 4, to: 40, size: [0.6, 1.2], groups: 0.7, shade: 0.4, heights: [-0.2, 0.45] },
 
   { id: 'red-stack', world: 'canyon', step: 38, chance: 0.6, from: 9, to: 13.5, size: [0.6, 1.25], groups: 0, sink: 0.5, shade: 2.2 },
   { id: 'red-rock', world: 'canyon', step: 5.5, chance: 0.5, from: 4, to: 52, size: [0.16, 0.8], groups: 0.4, sink: 0.08, lies: true, shade: 1.1 },
   { id: 'scrub', world: 'canyon', step: 3, chance: 0.45, from: 1.2, to: 52, size: [0.6, 1.4], groups: 0.4, shade: 0.5, trodden: true },
   { id: 'dead-tree', world: 'canyon', step: 37, chance: 0.45, from: 7, to: 13, size: [0.6, 1], groups: 0, sink: 0.08, shade: 0.8 },
-  { id: 'river-stone', world: 'canyon', step: 1.5, chance: 0.62, from: 2.7, to: 40, size: [0.6, 1.5], groups: 0.45, sink: 0.02, lies: true, shade: 0.5, heights: [-0.5, 0.35] },
-  { id: 'river-bank', world: 'canyon', step: 2.6, chance: 0.6, from: 3, to: 34, size: [0.6, 1.1], groups: 0.3, sink: 0.03, lies: true, shade: 0.7, heights: [-0.3, 0.45] },
+  { id: 'red-river-stone', world: 'canyon', step: 1.5, chance: 0.62, from: 2.7, to: 40, size: [0.6, 1.5], groups: 0.45, sink: 0.02, lies: true, shade: 0.5, heights: [-0.5, 0.35] },
   { id: 'sedge', world: 'canyon', step: 1.4, chance: 0.5, from: 3.2, to: 16, size: [0.6, 1.1], groups: 0.8, shade: 0.4, heights: [0, 0.5] },
 
   { id: 'reeds', world: 'marsh', step: 2.4, chance: 0.6, from: 2, to: 60, size: [0.7, 1.1], groups: 0.8, shade: 0.9, trodden: true, heights: [-0.42, 0.2] },
@@ -78,4 +77,7 @@ export const PLANTINGS: readonly Planting[] = [
   { id: 'reeds', world: 'twilight', step: 2.2, chance: 0.75, from: 4.5, to: 60, size: [0.55, 0.95], groups: 0.9, shade: 0.9, heights: [-0.6, 0.1] },
   { id: 'cattails', world: 'twilight', step: 2.7, chance: 0.6, from: 4.5, to: 60, size: [0.55, 0.9], groups: 0.9, shade: 0.8, heights: [-0.5, 0.1] },
   { id: 'sedge', world: 'twilight', step: 1.3, chance: 0.6, from: 4, to: 40, size: [0.6, 1.2], groups: 0.7, shade: 0.4, heights: [-0.2, 0.45] },
+  // They crowd at the water, which mirrors their light.
+  { id: 'glow-blue', world: 'twilight', step: 1.2, chance: 0.8, from: 5, to: 64, size: [0.9, 2.2], groups: 0.5, sink: 0.01, shade: 0.35, heights: [0.02, 0.4] },
+  { id: 'glow-amber', world: 'twilight', step: 1.9, chance: 0.6, from: 5, to: 64, size: [1, 2.2], groups: 0.7, sink: 0.01, shade: 0.3, heights: [0.02, 0.5] },
 ];

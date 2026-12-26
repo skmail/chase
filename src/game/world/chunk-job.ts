@@ -1,6 +1,6 @@
 import { CATALOGUE } from '../objects/catalogue.ts';
 import { CHUNK, COLUMNS, distanceOf, heightBeside, waySlope, wayX } from './land.ts';
-import { facesBetween, flowAt, isBare, isView, waterBeside } from './forms.ts';
+import { facesBetween, flowAt, isBare, isLagoon, isView, waterBeside } from './forms.ts';
 import { MARSH_WATER } from './open-land.ts';
 import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
@@ -62,7 +62,7 @@ function landOf(chunk: number): Pick<Chunk, 'land' | 'low' | 'high'> {
 }
 
 /** Stones that break the water of a river. */
-const FOAMING: ReadonlySet<string> = new Set(['river-stone', 'river-bank', 'moss-rock', 'red-rock']);
+const FOAMING: ReadonlySet<string> = new Set(['river-stone', 'red-river-stone', 'river-bank', 'moss-rock', 'red-rock']);
 
 /** Everything that stands in one chunk, in the lists of the job. */
 class Planter {
@@ -157,6 +157,7 @@ function mayStand(order: Planting, number: number, { s, d }: { s: number; d: num
 /** Rock is bare, and tall plants do not stand in front of what is worth a look. */
 function isKeptFree({ world, step, lies }: Planting, s: number, d: number): boolean {
   if (world === 'canyon' && isInWall(s, d)) return true;
+  if (world === 'marsh' && step > 2 && step < 5 && isLagoon(s, d)) return true;
   return isBare(s, d) || (step > 5 && !lies && isView(s, d));
 }
 
@@ -215,9 +216,9 @@ function plantWalls(planter: Planter, chunk: number): void {
   for (const piece of wallsBetween(chunk * CHUNK, (chunk + 1) * CHUNK, (s) => sharesAt(s)[canyon], waySlope)) {
     planter.put({ ...piece, sink: piece.sink / piece.size, lies: false, shade: 2.5, own: 0.5 });
   }
-  for (const { s, d, ahead, side, level } of facesBetween(chunk * CHUNK, (chunk + 1) * CHUNK)) {
+  for (const { id, s, d, ahead, side, level } of facesBetween(chunk * CHUNK, (chunk + 1) * CHUNK)) {
     const turn = Math.atan2(side, -ahead) - Math.atan(waySlope(s));
-    planter.put({ id: 'moss-wall', s, d, size: 1, turn, sink: heightBeside(s, d) - level + 0.7, lies: false, shade: 2, own: 0.5 });
+    planter.put({ id, s, d, size: 1, turn, sink: heightBeside(s, d) - level + (id === 'moss-wall' ? 0.7 : 0), lies: false, shade: 2, own: 0.5 });
   }
 }
 

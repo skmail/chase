@@ -1,5 +1,6 @@
 import { SPEED } from '../chase/story.ts';
 import { isInWall } from '../world/canyon.ts';
+import { isFirm } from '../world/forms.ts';
 import { heightAt, waterAt, wayX } from '../world/land.ts';
 import { clamp, Dice, smooth } from '../world/noise.ts';
 import { sharesAt, WORLDS, type WorldName } from '../world/worlds.ts';
@@ -151,6 +152,7 @@ function placeIn({ band, s, d }: Group, given: { kind: Species; dice: Dice; wish
     const place = { x: wayX(at) + beside, s: at };
     if (members.some((one) => (one.x - place.x) ** 2 + (one.s - at) ** 2 < Math.max(one.kind.apart, kind.apart) ** 2)) continue;
     if (band.on === 'water' && heightAt(place.x, at) > waterAt(place.x, at) - 0.05) continue;
+    if (band.on === 'ground' && !isFirm(at, beside)) continue;
     const flight = flightFrom(place, wish + dice.between(-0.12, 0.12), kind.body, blocks);
     if (flight) return { ...place, ...flight };
   }

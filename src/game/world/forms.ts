@@ -1,3 +1,4 @@
+import type { ObjectId } from '../objects/catalogue.ts';
 import { climbAt, freeNear } from './climb.ts';
 import { clamp, layers, mix, noise, smooth } from './noise.ts';
 import { MARSH_WATER, openLand } from './open-land.ts';
@@ -31,7 +32,7 @@ function riverAt(s: number, side: 1 | -1, kind: River['kind']): River {
 function lakeAt(s: number, side: 1 | -1, size: Pick<Lake, 'u' | 'long' | 'wide' | 'deep'>): Lake {
   let low = Infinity;
   for (let k = -3; k <= 3; k++) low = Math.min(low, wayHeight(s + k * size.long * 0.25));
-  return { s, side, ...size, level: low - 0.65 };
+  return { s, side, ...size, level: low - 1 };
 }
 
 const known = new Map<number, Forms>();
@@ -138,11 +139,11 @@ function cutLake(lake: Lake, s: number, d: number, land: number): number {
 
 // ---- the edge of the high land
 
-const SCARP = { edge: 12.5, long: 72, deep: 36, river: 105, half: 9 };
+const SCARP = { edge: 8.6, long: 80, deep: 36, river: 84, half: 13 };
 /** Metres over the edge. */
 function overEdge({ s: middle }: Forms['scarp'], s: number, u: number, grassland: number): number {
   const t = (s - middle) / SCARP.long;
-  return u - SCARP.edge - noise(s / 14, 5, SEED + 5) * 1.8 - noise(s / 4.5, 5, SEED + 6) * 0.5 - t * t * 26 - (1 - grassland) * 300;
+  return u - SCARP.edge - noise(s / 14, 5, SEED + 5) * 1.3 - noise(s / 4.5, 5, SEED + 6) * 0.4 - t * t * 20 - (1 - grassland) * 300;
 }
 /** Three walls with a terrace below each of them, 0 at the top and 1 on the floor of the valley. */
 const wallsOf = (over: number): number => 0.36 * smooth(0, 3, over) + 0.34 * smooth(6, 9.5, over) + 0.3 * smooth(12, 34, over);
@@ -151,11 +152,11 @@ const valleyRiver = (s: number, u: number): number => Math.abs(u - SCARP.river -
 function cutScarp(forms: Forms, s: number, d: number, land: number): number {
   const { scarp } = forms;
   const u = d * scarp.side;
-  if (u < 8 || Math.abs(s - scarp.s) > 250) return land;
+  if (u < 5 || Math.abs(s - scarp.s) > 250) return land;
   const over = overEdge(scarp, s, u, sharesAt(s, shares)[1]);
   if (over <= 0) return land;
   const floor = scarp.top - SCARP.deep;
-  const plain = floor + 3 + layers(s / 40, d / 40, SEED + 7, 2) * 2 + smooth(190, 350, u) * (24 + noise(s / 70, d / 70, SEED + 8) * 16);
+  const plain = floor + 2.6 + layers(s / 40, d / 40, SEED + 7, 2) * 1.8 + smooth(150, 350, u) * (5 + noise(s / 70, d / 70, SEED + 8) * 5);
   const r = valleyRiver(s, u);
   const valley = mix(floor + bed(r) * 1.5, plain, smooth(1.2, 3.5, r));
   return mix(land, valley, wallsOf(over));
@@ -254,7 +255,7 @@ export function mirrorAt(s: number): number {
 // ---- what stands there
 
 /** Metres over the edge of the high land, or less than 0. */
-const dropAt = ({ scarp }: Forms, s: number, d: number): number => (Math.abs(s - scarp.s) < 250 ? overEdge(scarp, s, d * scarp.side, sharesAt(s, shares)[1]) : -1);
+const dropAt = ({ scarp }: Forms, s: number, d: number): number => (Math.abs(s - scarp.s) < 250 ? overEdge(scarp, s, d * scarp.side, sharesAt(s, shares)[1]) : -Infinity);
 
 /** True where rock is bare: nothing grows there. */
 export function isBare(s: number, d: number): boolean {
@@ -264,7 +265,19 @@ export function isBare(s: number, d: number): boolean {
   const into = u > 9 && Math.abs(s - river.s) < 130 ? intoBluff(river, s, u) : -Infinity;
   if (into > -2 && into < BLUFF.steep + 2.5) return true;
   const over = dropAt(forms, s, d);
-  return over > -0.6 && over < 34;
+  return over > -2.6 && over < 34;
+}
+
+/** True on the open water beside the dam: only a few low plants stand there. */
+export const isLagoon = (s: number, d: number): boolean => Math.abs(s - formsOf(s).lagoon) < LAGOON.long && lagoonAt(formsOf(s).lagoon, s, d) > 0.12;
+
+/** True where an animal can stand and run away from the way: no water, no rock and no edge. */
+export function isFirm(s: number, d: number): boolean {
+  for (let out = 0; out <= 32; out += 4) {
+    const beside = d + Math.sign(d) * out;
+    if (isBare(s, beside) || waterBeside(s, beside) > shapeLand(s, beside, openLand(s, beside) + climbAt(s))) return false;
+  }
+  return true;
 }
 
 /** True where no tree stands, so that a river, a wall, a lake or a valley is seen from the way. */
@@ -278,15 +291,15 @@ export function isView(s: number, d: number): boolean {
   return lakes.some((lake) => d * lake.side > 2 && Math.abs(s - lake.s) < lake.long * 0.95 && lakeEdge(lake, s, d * lake.side) < (d * lake.side < 30 ? 2.08 : 1.08));
 }
 
-/** A piece of rock wall that covers the bluff, and which way its face looks: along the way and to the side. */
-export interface FacePiece { s: number; d: number; ahead: number; side: number; level: number }
+/** A piece of rock wall that covers the bluff or the edge of the high land: where its foot is, and which way its face looks: along the way and to the side. */
+export interface FacePiece { id: ObjectId; s: number; d: number; ahead: number; side: number; level: number }
 const FACE_STEP = 9;
 export function facesBetween(from: number, to: number): FacePiece[] {
   const pieces: FacePiece[] = [];
   const [river] = formsOf(from).rivers;
   const { side, level } = river;
   const pool = poolS(river);
-  const put = (s: number, u: number, ahead: number, across: number) => { if (s >= from && s < to) pieces.push({ s, d: u * side, ahead, side: across * side, level }); };
+  const put = (s: number, u: number, ahead: number, across: number) => { if (s >= from && s < to) pieces.push({ id: 'moss-wall', s, d: u * side, ahead, side: across * side, level }); };
   for (let k = -8; k <= 9; k++) {
     const s = pool + k * FACE_STEP;
     let u = 12;
@@ -298,6 +311,25 @@ export function facesBetween(from: number, to: number): FacePiece[] {
     put(s, u + 2.2, bend / long, -1 / long);
   }
   for (const turn of [-1.15, -0.4, 0.35, 1.1]) put(pool + Math.sin(turn) * (BLUFF.pool + 2.2), BLUFF.poolAt + Math.cos(turn) * (BLUFF.pool + 2.2), -Math.sin(turn), -Math.cos(turn));
+  pieces.push(...edgeFaces(from, to));
+  return pieces;
+}
+
+/** The rock of the edge of the high land: its face looks into the valley. */
+const EDGE = { step: 11, high: 13.8, most: 120 };
+function edgeFaces(from: number, to: number): FacePiece[] {
+  const { scarp } = formsOf(from);
+  const pieces: FacePiece[] = [];
+  const lineAt = (s: number) => -overEdge(scarp, s, 0, sharesAt(s, shares)[1]);
+  for (let k = Math.ceil(from / EDGE.step); k * EDGE.step < to; k++) {
+    const s = k * EDGE.step;
+    const u = lineAt(s);
+    if (Math.abs(s - scarp.s) > 200 || u > EDGE.most) continue;
+    const bend = (lineAt(s + 5) - lineAt(s - 5)) / 10;
+    const long = Math.hypot(1, bend);
+    const inside = (u - 1) * scarp.side;
+    pieces.push({ id: 'gold-wall', s, d: (u + 2.4) * scarp.side, ahead: -bend / long, side: scarp.side / long, level: openLand(s, inside) + climbAt(s) - EDGE.high });
+  }
   return pieces;
 }
 

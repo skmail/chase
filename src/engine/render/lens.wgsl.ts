@@ -96,13 +96,14 @@ fn beamsAt(uv: vec2f, ahead: f32) -> vec3f {
   return sum.rgb / sum.a;
 }
 
-const LOOKS = 30.0;
+const LOOKS = 36.0;
 /** What a ray that leaves the water meets on the screen. Alpha: how sure it is. */
 fn mirrored(place: vec3f, along: vec3f, start: f32) -> vec4f {
   var last = 0.0;
   for (var k = 0.0; k < LOOKS; k += 1.0) {
     let t = (k + start + 0.2) / LOOKS;
-    let far = 45.0 * t * t * t + 1.5 * t;
+    // The first steps are short for what stands in the water, and the last ones reach the hills behind a lake.
+    let far = 240.0 * t * t * t * t + 1.5 * t;
     let clip = view.projection * vec4f(place + along * far, 1.0);
     if (clip.w < 0.1) { return vec4f(0.0); }
     let uv = uvOf(clip);
@@ -120,7 +121,7 @@ fn mirrored(place: vec3f, along: vec3f, start: f32) -> vec4f {
         if (there.w > aheadAt(found)) { b = half; } else { a = half; }
       }
       let side = min(min(found.x, 1.0 - found.x), min(found.y, 1.0 - found.y));
-      return vec4f(textureSampleLevel(scene, softly, found, 0.0).rgb, smoothstep(0.0, 0.08, side) * smoothstep(1.0, 0.7, t));
+      return vec4f(textureSampleLevel(scene, softly, found, 0.0).rgb, smoothstep(0.0, 0.08, side) * smoothstep(1.0, 0.9, t));
     }
     last = far;
   }

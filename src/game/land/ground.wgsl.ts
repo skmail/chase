@@ -147,6 +147,8 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let mud = soilAt(5, uv, wide);
   let needles = soilAt(6, uv, small);
   let gravel = soilAt(7, uv, wide);
+  // On steep rock the picture stands upright.
+  let cracks = soilAt(4, vec2f(in.place.x + view.eye.x + in.place.z + view.eye.z, (in.place.y + view.eye.y) * 1.6) / 5.0, wide);
   var dark = leaves;
   dark.color *= vec3f(0.62, 0.55, 0.46);
   if (spot.shares.x > 0.0) { // Needles and old leaves in the wood, trodden earth with small stones where the animals run, and moss only in islands.
@@ -177,8 +179,9 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let rock = mix(vec3f(0.36, 0.15, 0.085), vec3f(0.56, 0.27, 0.15), layer);
   soil.color = mix(soil.color, rock, spot.shares.z * smoothstep(0.9, 0.7, up.y));
   let ledge = patches(vec2f(in.place.x * 0.05 + in.place.z * 0.03, in.place.y + view.eye.y), 1.5) * 0.6 + layer * 0.4;
-  let pale = mix(vec3f(0.3, 0.21, 0.13), vec3f(0.55, 0.42, 0.27), ledge);
-  let grey = mix(vec3f(0.07, 0.08, 0.06), vec3f(0.17, 0.175, 0.15), ledge);
+  let split = (0.35 + 0.9 * cracks.high) * (0.7 + 0.5 * broad);
+  let pale = mix(vec3f(0.34, 0.2, 0.11), vec3f(0.74, 0.52, 0.31), smoothstep(0.25, 0.7, ledge)) * split;
+  let grey = mix(vec3f(0.08, 0.09, 0.065), vec3f(0.22, 0.225, 0.19), ledge) * split;
   soil.color = mix(soil.color, mix(grey, pale, spot.shares.y), (1.0 - spot.shares.z) * (1.0 - spot.shares.w) * smoothstep(0.74, 0.6, up.y + (wide - 0.5) * 0.14));
   // The pictures lie flat on the land: their x is x, and their y is z.
   let near = exp(-far / 60.0);

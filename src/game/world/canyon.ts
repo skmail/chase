@@ -16,7 +16,7 @@ const INNER = 3.6;
 const OUTER = 7;
 
 export interface WallPiece { id: ObjectId; s: number; d: number; size: number; turn: number; sink: number }
-export const WALL_KINDS: readonly ObjectId[] = ['red-wall', 'red-wall-wild', 'red-bridge', 'moss-wall'];
+export const WALL_KINDS: readonly ObjectId[] = ['red-wall', 'red-wall-wild', 'red-bridge', 'moss-wall', 'gold-wall'];
 
 /** Metres from the middle of the way to the foot of the wall. `side` is -1 or 1. The line is calm, so that the pieces can follow it. */
 const footAt = (s: number, side: number): number => 15.5 + noise(s / 43, side, SEED + 1) * 4;
