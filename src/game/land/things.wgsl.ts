@@ -47,6 +47,17 @@ fn isSeen(matrix: mat4x4f, middle: vec3f, radius: f32) -> bool {
   return true;
 }
 
+/** Can the shadow of a thing fall into the picture? It runs away from the sun until it is far below all land. The edge of a shadow is up to 1.3 metres wide. */
+fn isShadeSeen(middle: vec3f, radius: f32) -> bool {
+  let ends = middle - look.sunDirection * max(middle.y + radius - look.floor + 40.0, 0.0) / max(look.sunDirection.y, 0.02);
+  let rows = transpose(view.projection);
+  for (var i = 0u; i < 4u; i++) {
+    let plane = rows[3] + rows[i / 2u] * select(1.0, -1.0, (i & 1u) == 1u);
+    if (max(dot(plane.xyz, middle), dot(plane.xyz, ends)) + plane.w < -(radius + 1.5) * length(plane.xyz)) { return false; }
+  }
+  return true;
+}
+
 /** The two levels of a thing in a view, and how far the second one has come: x is 9 when it is not there. */
 fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
   let far = length(place);
@@ -59,7 +70,7 @@ fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
   } else {
     // Grass, small plants and fallen leaves throw no shadow: the map of light has the shade at their feet. Small stones throw none into the wide picture.
     if (kind.box.y < 0.12 || (kind.box.y < 1.6 && (kind.box.w > 0.0 || view_ == 3u))) { return vec3f(9.0); }
-    if (!isSeen(view.sun[view_ - 1u], middle, radius)) { return vec3f(9.0); }
+    if (!isSeen(view.sun[view_ - 1u], middle, radius) || !isShadeSeen(middle, radius)) { return vec3f(9.0); }
   }
   let near = far / mix(size, 1.0, 0.5);
   let last = kind.near.z - 1.0;
