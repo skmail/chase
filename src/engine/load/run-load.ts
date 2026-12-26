@@ -10,8 +10,8 @@ export interface LoadStage {
   weight: number;
   /** Stages that must end first. They must stand earlier in the list. Stages without it start together. */
   after?: string[];
-  /** Main-thread work is a generator that yields between small steps. Waiting for jobs, files or pipelines is an async function, and a long one reports the part that is done, 0 to 1. */
-  run: (report: (part: number) => void) => Generator<void, void> | Promise<void>;
+  /** Main-thread work is a generator that yields between small steps. Waiting for jobs, files or pipelines is an async function, and a long one reports the part that is done, 0 to 1, and what it does now. */
+  run: (report: (part: number, text: string) => void) => Generator<void, void> | Promise<void>;
 }
 
 export interface LoadHooks {
@@ -37,7 +37,7 @@ export async function runLoad(stages: LoadStage[], hooks: LoadHooks): Promise<vo
     await Promise.all(before);
     const from = performance.now();
     hooks.begin?.(stage.name);
-    const work = stage.run((part) => { parts.set(stage.name, part * stage.weight); report(); });
+    const work = stage.run((part, text) => { parts.set(stage.name, part * stage.weight); left.set(stage.name, text); report(); });
     await (work instanceof Promise ? work : runSliced(work));
     hooks.record?.(stage.name, from, performance.now());
     left.delete(stage.name);

@@ -15,6 +15,7 @@ import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type Sc
 import { START } from './game/chase/entrance-times.ts';
 import type { BakedObject } from './game/objects/baked-file.ts';
 import type { ObjectId } from './game/objects/catalogue.ts';
+import { NAMES } from './game/objects/names.ts';
 import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
 import type { Jobs } from './jobs/registry.ts';
@@ -59,7 +60,7 @@ const loop = new FrameLoop((seconds) => {
 }, profiler, START);
 
 /** The first visit builds every object here, which takes minutes. The next ones find them on the device. */
-async function makeObjects(report: (part: number) => void): Promise<void> {
+async function makeObjects(report: (part: number, text: string) => void): Promise<void> {
   // Each object that is built has five workers of its own and needs much memory, and a phone closes a page that takes too much.
   const builders = pictures === 'phone' ? 1 : Math.min(Math.max(Math.floor((navigator.hardwareConcurrency || 2) / 3), 1), 4);
   const made: [ObjectId, BakedObject][] = [];
@@ -67,8 +68,8 @@ async function makeObjects(report: (part: number) => void): Promise<void> {
   const count = ids.length;
   const build = async (): Promise<void> => {
     for (let id = ids.shift(); id; id = ids.shift()) {
+      report(made.length / count, `Making ${NAMES[id]} · ${made.length + 1} of ${count}`);
       made.push([id, await pool.run('make object', { id, pictures })]);
-      report(made.length / count);
     }
   };
   await Promise.all(Array.from({ length: builders }, build));
@@ -132,16 +133,16 @@ function startDevTools(watch: GpuWatch): void {
 
 /** Everything that the game loads is a stage here. Nothing heavy runs outside this list, and nothing heavy runs after it. */
 const stages: LoadStage[] = [
-  { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
+  { name: 'workers', text: 'Waking up the workshop', weight: 1, run: () => pool.ready },
   // First the card: a device that cannot show the game says so before it builds for minutes.
-  { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
-  { name: 'objects', text: 'Loading', weight: 30, after: ['renderer'], run: makeObjects },
-  { name: 'sound files', text: 'Loading', weight: 1, run: readSound },
-  { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
-  { name: 'sound', text: 'Loading', weight: 1, after: ['scene', 'sound files'], run: buildSound },
+  { name: 'renderer', text: 'Preparing the light', weight: 2, run: startRenderer },
+  { name: 'objects', text: 'Making the animals', weight: 30, after: ['renderer'], run: makeObjects },
+  { name: 'sound files', text: 'Listening to the wind', weight: 1, run: readSound },
+  { name: 'scene', text: 'Setting the stage', weight: 1, after: ['objects', 'renderer'], run: buildScene },
+  { name: 'sound', text: 'Tuning the drums', weight: 1, after: ['scene', 'sound files'], run: buildSound },
   // The loading screen goes only after the GPU finished a real frame.
-  { name: 'land', text: 'Loading', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
-  { name: 'first frame', text: 'Loading', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
+  { name: 'land', text: 'Laying out the land', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
+  { name: 'first frame', text: 'The lion is ready', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
 ];
 
 try {

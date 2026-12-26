@@ -21,7 +21,7 @@ for (const visit of ['first', 'second']) {
     const state = await page.evaluate(() => { const l = document.querySelector('#loading'); return l ? { part: l.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), failed: l.dataset.failed, text: l.querySelector('p').textContent } : null; });
     if (!state || state.failed) { if (state) console.log('FAILED', state.text); break; }
     const minute = Math.floor((performance.now() - start) / 20000);
-    if (`${minute}` !== last) { last = `${minute}`; console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${state.part} %`); }
+    if (`${minute}` !== last) { last = `${minute}`; console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${state.part} % ${state.text}`); await page.screenshot({ path: 'scratch/shots/visit-loading.png' }); }
     await page.waitForTimeout(500);
   }
   console.log(`${visit} visit: ${((performance.now() - start) / 1000).toFixed(1)} s, ${(bytes / 2 ** 20).toFixed(1)} MB downloaded`);

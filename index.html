@@ -8,18 +8,23 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #16181b; }
       canvas { display: block; width: 100%; height: 100%; }
-      /* The loading screen is plain HTML and CSS here, so it paints before any script. Neutral on purpose: give it the look of the game. */
-      #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; background: #16181b; color: #d9dcdf; font: 14px/1.5 system-ui, sans-serif; }
-      #loading p { margin: 0; max-width: 60ch; }
-      #loading [role="progressbar"] { width: min(280px, 70vw); height: 4px; background: #33373c; overflow: hidden; }
-      #loading [role="progressbar"]::before { content: ''; display: block; height: 100%; background: currentColor; transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform 200ms ease-out; }
+      /* The loading screen is plain HTML and CSS here, so it paints before any script. The colours are those of the first morning in the forest. */
+      #loading { position: fixed; inset: 0; display: grid; place-content: center; grid-template-columns: min(420px, 82vw); gap: 10px; background: linear-gradient(#131a14, #0d110d); color: #e9dfc8; font: 14px/1.5 system-ui, sans-serif; }
+      #loading p { margin: 0; }
+      #loading .row { display: flex; justify-content: space-between; color: #a59d87; font-variant-numeric: tabular-nums; }
+      #loading #note { margin-top: 14px; color: #a59d87; }
+      #loading[data-failed] .row, #loading[data-failed] #note { display: none; }
+      #loading [role="progressbar"] { height: 4px; border-radius: 2px; background: #2c352b; overflow: hidden; }
+      #loading [role="progressbar"]::before { content: ''; display: block; height: 100%; background: #e0a24e; transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform 200ms ease-out; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="loading">
-      <div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
       <p>Loading</p>
+      <div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div class="row"><span id="percent">0 %</span><span id="time"></span></div>
+      <p id="note" hidden>On the first visit your device builds every animal, tree and stone itself. Keep this page open. All of it stays here, so the next visit starts in seconds.</p>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
