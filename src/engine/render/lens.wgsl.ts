@@ -509,7 +509,11 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
   let grain = grainAt(in.position.xy);
   // Light that spreads in the glass: a veil, not a glow.
-  let light = mix(onFilm(uv, in.screen, grain), textureSampleLevel(veiled, softly, uv, 0.0).rgb, 0.07) * look.exposure;
+  let veil = textureSampleLevel(veiled, softly, uv, 0.0).rgb;
+  let clear = onFilm(uv, in.screen, grain);
+  // Depth: what is darker than its surroundings gets a little darker, and what is brighter a little brighter. So forms come out and the whole picture stays as bright.
+  let stands = (dot(clear, vec3f(0.2126, 0.7152, 0.0722)) + 0.02) / (dot(veil, vec3f(0.2126, 0.7152, 0.0722)) + 0.02);
+  let light = mix(clear * clamp(pow(stands, 0.2), 0.72, 1.18), veil, 0.05) * look.exposure;
   let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
   var film = graded(saturate(neutral(light * corner)));
   // The eye of a hunter: only the middle stays clear and warm, and the edge gets dark, soft and without colour.

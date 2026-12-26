@@ -80,7 +80,7 @@ fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   let sheen = glossy(normal, world_, openOf(normal), 0.5, sun) * 2.2;
   // The sunny ground throws its light at the side that is turned away from the sun, and fur scatters it softly over the edge: the back of an animal is never black.
   let away = smoothstep(0.55, -0.45, facing_(normal)) * (1.0 - 0.8 * look.night.x);
-  let thrown = (look.bounce * 1.45 + look.sunLight * 0.03) * away * mix(1.0, 0.75, saturate(normal.y));
+  let thrown = (look.bounce * 1.75 + look.sunLight * 0.04) * away * mix(1.0, 0.75, saturate(normal.y));
   return thrown + sun * facing * look.sunLight + skylight(normal, openOf(normal)) + sheen + sun * thin * 2.4 * look.sunLight + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
 }
 
