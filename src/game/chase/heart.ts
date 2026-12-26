@@ -1,4 +1,4 @@
-import { POUNCE } from './entrance-times.ts';
+import { BEGIN, CHARGE, POUNCE } from './entrance-times.ts';
 import { smooth } from '../world/noise.ts';
 
 /** A twig breaks below the paw of the lion, and the gazelle looks up. */
@@ -23,3 +23,5 @@ export function tunnelAt(seconds: number): number {
 }
 /** The leap tears the picture along: its edges fly past, 0 to 1. */
 export const rushAt = (seconds: number): number => smooth(POUNCE - 0.05, POUNCE + 0.18, seconds) * smooth(POUNCE + 0.9, POUNCE + 0.35, seconds);
+/** From the creeping lion to the full run, 0 to 1. While it creeps each leaf can be looked at, and in the run it is only a streak. */
+export const hasteAt = (seconds: number): number => smooth(CHARGE, BEGIN + 1.5, seconds);

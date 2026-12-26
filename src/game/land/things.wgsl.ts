@@ -58,8 +58,12 @@ fn isShadeSeen(middle: vec3f, radius: f32) -> bool {
   return true;
 }
 
+/** In the full run a thing flies by in a streak: its second level comes at half the distance, and the coarse ones, that show a thicker form, only a little earlier. */
+fn hurried() -> vec2f { return 1.0 + look.night.w * vec2f(1.0, 0.2); }
+
 /** The two levels of a thing in a view, and how far the second one has come: x is 9 when it is not there. */
-fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
+fn levelsOf(view_: u32, kind: Kind, place: vec3f, thing: Thing) -> vec3f {
+  let size = thing.place.w;
   let far = length(place);
   let high = kind.box.y * size;
   let radius = max(kind.box.x * size, high * 0.5) * 1.05;
@@ -72,11 +76,12 @@ fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
     if (kind.box.y < 0.12 || (kind.box.y < 1.6 && (kind.box.w > 0.0 || view_ == 3u))) { return vec3f(9.0); }
     if (!isSeen(view.sun[view_ - 1u], middle, radius) || !isShadeSeen(middle, radius)) { return vec3f(9.0); }
   }
-  let near = far / mix(size, 1.0, 0.5);
+  // Each thing changes at a distance of its own, so no ring of changes runs over the land. The change is long: the chase is fast.
+  let near = far / mix(size, 1.0, 0.5) / (0.9 + 0.2 * fract(thing.turn.w * 7.31)) * hurried();
   let last = kind.near.z - 1.0;
-  let one = min(smoothstep(kind.near.x * 0.88, kind.near.x, near), last);
-  let two = min(smoothstep(kind.near.y * 0.88, kind.near.y, near), max(last - 1.0, 0.0));
-  let three = min(smoothstep(kind.near.y * 2.0, kind.near.y * 2.3, near), max(last - 2.0, 0.0));
+  let one = min(smoothstep(kind.near.x * 0.76, kind.near.x * 1.08, near.x), last);
+  let two = min(smoothstep(kind.near.y * 0.76, kind.near.y * 1.08, near.y), max(last - 1.0, 0.0));
+  let three = min(smoothstep(kind.near.y * 1.8, kind.near.y * 2.45, near.y), max(last - 2.0, 0.0));
   if (view_ > 0u) {
     // A shadow shows less than the thing itself: of small plants only their mass, and in the second picture only their coarsest form.
     let coarser = select(select(0.0, 1.0, view_ == 3u), f32(view_), kind.box.y < 1.5);
@@ -97,14 +102,14 @@ fn find(id: vec3u) -> Found {
   let kind = u32(thing.turn.w);
   if (kinds[kind].box.z == 0.0) { return Found(0u, 0u, vec3f(9.0), 0.0); }
   let place = placeOf(thing, slot);
-  return Found(number, kind, levelsOf(id.z, kinds[kind], place, thing.place.w), length(place));
+  return Found(number, kind, levelsOf(id.z, kinds[kind], place, thing), length(place));
 }
 /** The number of a list part: kind and level, then the ring, or the shadow after all rings. */
 fn bucketOf(view_: u32, found: Found, level: f32) -> u32 {
   // The rings of a level begin where the level begins, and each is a seventh wider than the one before it.
   let kind = kinds[found.kind].near;
-  let begins = array<f32, 4>(kind.x * 0.33, kind.x * 0.88, kind.y * 0.88, kind.y * 2.0)[u32(level)];
-  let ring = u32(clamp(log2(max(found.far / begins, 1.0)) * 5.0, 0.0, ${RINGS - 1}.0));
+  let begins = array<f32, 4>(kind.x * 0.33, kind.x * 0.76, kind.y * 0.76, kind.y * 1.8)[u32(level)];
+  let ring = u32(clamp(log2(max(found.far * hurried().x / begins, 1.0)) * 5.0, 0.0, ${RINGS - 1}.0));
   return (found.kind * ${LEVELS}u + u32(level)) * ${COUNTED}u + select(ring, ${RINGS - 1}u + view_, view_ > 0u);
 }
 
@@ -242,9 +247,15 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
 
 @vertex fn solidCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Shown {
   var out = stand(index, lists[number], false);
-  // A solid thing changes its level at once, in the middle of the change of its leaves.
-  if (out.fade < -0.5 || out.fade > 0.5) { out.clip = vec4f(0.0, 0.0, -1.0, 1.0); }
+  // What changes its level is painted apart: a fragment that can be left out costs the card its early look at the depth.
+  if (out.fade != 0.0) { out.clip = vec4f(0.0, 0.0, -1.0, 1.0); }
   return out;
+}
+@vertex fn meltingCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Shown {
+  // Most things do not change now: for them nothing else is worked out.
+  let share = (lists[number] >> 17u) & 127u;
+  if (share == 0u || share == 127u) { var none: Shown; none.clip = vec4f(0.0, 0.0, -1.0, 1.0); return none; }
+  return stand(index, lists[number], false);
 }
 /** A corner of a leaf carries what changes slowly over it: the light of the sky, and the air before it with the part of the light that comes through. */
 struct Leafy {
@@ -271,13 +282,26 @@ fn pointOf(in: Shown) -> Point { return Point(in.clip, in.world, in.normal, in.u
 /** A thing that glows is brightest in its own strong colours. */
 fn lampOf(color: vec3f, glow: f32) -> vec3f { return color * color * glow * 9.0 * max(1.0 - dot(look.sunLight, vec3f(0.12)), 0.0); }
 
-@fragment fn solid(in: Shown) -> @location(0) vec4f {
+fn solidLight(in: Shown) -> vec4f {
   let seen = pictureAt(in.uv);
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   let tint = tintAt(pointOf(in), textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
   let color = graded(seen.color.rgb * tint, part.surface) * (0.86 + 0.28 * in.own);
   return vec4f(hazed(color * (daylight(normal, in.world, in.open) + in.glow.rgb) + lampOf(color, in.glow.w), in.world), 1.0);
 }
+
+/** The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves. */
+fn grainAt(clip: vec4f) -> f32 { return fract(52.9829189 * fract(dot(floor(clip.xy), vec2f(0.06711056, 0.00583715)))); }
+
+struct Melting { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 }
+/** A solid thing between two levels: each of the four samples of a point belongs to one of them. */
+@fragment fn melting(in: Shown) -> Melting {
+  let grains = fract(vec4f(grainAt(in.clip)) + vec4f(0.0, 0.5, 0.25, 0.75));
+  let isHere = select((grains >= vec4f(-in.fade)), (grains < vec4f(1.0 - in.fade)), (in.fade > 0.0));
+  return Melting(solidLight(in), dot(select(vec4u(0u), vec4u(1u, 2u, 4u, 8u), isHere), vec4u(1u)));
+}
+
+@fragment fn solid(in: Shown) -> @location(0) vec4f { return solidLight(in); }
 
 /** How much of a pixel a leaf covers. A card that is seen from its side would be a streak. */
 fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
@@ -313,9 +337,8 @@ fn bladeAt(in: Leafy) -> Blade {
 @fragment fn leaf(in: Leafy) -> @location(0) vec4f {
   // Most of a card is empty. So its cover comes first, and only where a leaf is all pictures of it are read.
   let cover = coverOf(0.2 + 0.8 * textureSample(coverMap, smoothly, in.uv).r, in.uv, in.world);
-  // The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves.
-  let grain = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))));
-  let isGone = select((grain < -in.traits.x), (grain < in.traits.x), (in.traits.x > 0.0));
+  let grain = grainAt(in.clip);
+  let isGone = select((grain < -in.traits.x), (grain >= 1.0 - in.traits.x), (in.traits.x > 0.0));
   // What comes right before the camera goes away softly: it would hide the whole picture.
   let isNear = grain > smoothstep(0.45, 1.3, length(in.world));
   if (cover < 0.04 || isGone || isNear) { discard; }

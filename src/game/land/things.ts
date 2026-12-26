@@ -13,7 +13,9 @@ import { SLOTS } from './world.wgsl.ts';
 type Style = 'solid' | 'patterned' | 'leaf' | 'far leaf';
 const STYLES: readonly Style[] = ['solid', 'patterned', 'leaf', 'far leaf'];
 interface Choose { count: GPUComputePipeline; order: GPUComputePipeline; place: GPUComputePipeline; group: GPUBindGroupLayout }
-export interface ThingPipelines { draw: Record<Style, GPURenderPipeline>; cast: Record<Style, GPURenderPipeline>; choose: Choose; lists: GPUBindGroupLayout }
+/** What can be between two levels as a solid thing, and is then painted apart. */
+type Melting = 'solid' | 'patterned';
+export interface ThingPipelines { draw: Record<Style, GPURenderPipeline>; melt: Record<Melting, GPURenderPipeline>; cast: Record<Style, GPURenderPipeline>; choose: Choose; lists: GPUBindGroupLayout }
 
 const { VERTEX, COMPUTE } = GPUShaderStage;
 const readOnly = (binding: number, visibility: number) => ({ binding, visibility, buffer: { type: 'read-only-storage' as const } });
@@ -47,9 +49,14 @@ export async function makeThingPipelines(device: GPUDevice, layouts: { frame: GP
       ...(!isShadow && { multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: isLeaf } }),
     });
   };
+  const makeMelting = (style: Melting) => device.createRenderPipelineAsync({
+    label: `melting ${style} things`, layout, vertex: { module, entryPoint: 'meltingCorner' },
+    fragment: { module, entryPoint: 'melting', targets: [{ format: SCENE_FORMAT }], constants: { hasPattern: Number(style === 'patterned') } },
+    primitive: { cullMode: 'back' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES },
+  });
   const all = async (isShadow: boolean) => Object.fromEntries(await Promise.all(STYLES.map(async (style) => [style, await make(style, isShadow)] as const))) as Record<Style, GPURenderPipeline>;
-  const [draw, cast, choose] = await Promise.all([all(false), all(true), makeChoose(device, frame, world)]);
-  return { draw, cast, choose, lists };
+  const [draw, cast, choose, solid, patterned] = await Promise.all([all(false), all(true), makeChoose(device, frame, world), makeMelting('solid'), makeMelting('patterned')]);
+  return { draw, cast, choose, lists, melt: { solid, patterned } };
 }
 
 /** One part of one level of one object, with its place in the list of orders. */
@@ -125,14 +132,19 @@ export class Things implements Drawing {
   }
 
   cast(pass: GPURenderPassEncoder, cascade: number): void { this.show(pass, this.pipelines.cast, cascade + 1); }
-  draw(pass: GPURenderPassEncoder): void { this.show(pass, this.pipelines.draw, 0); }
+  draw(pass: GPURenderPassEncoder): void {
+    this.show(pass, this.pipelines.draw, 0);
+    this.show(pass, this.pipelines.melt, 0);
+  }
 
-  private show(pass: GPURenderPassEncoder, pipelines: Record<Style, GPURenderPipeline>, view: number): void {
+  private show(pass: GPURenderPassEncoder, pipelines: Partial<Record<Style, GPURenderPipeline>>, view: number): void {
     pass.setBindGroup(2, this.listGroup);
     pass.setBindGroup(3, this.land.group);
     let last: Style | null = null;
     for (const { part, style, number } of this.ordered) {
-      if (style !== last) pass.setPipeline(pipelines[style]);
+      const pipeline = pipelines[style];
+      if (!pipeline) continue;
+      if (style !== last) pass.setPipeline(pipeline);
       last = style;
       pass.setBindGroup(1, part.group);
       const order = (view * this.ordered.length + number) * 20;

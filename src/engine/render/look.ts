@@ -47,6 +47,8 @@ const NIGHT = 32;
 /** How much the edge of the picture closes around its middle, and how much it flies past, 0 to 1. */
 export const TUNNEL = 33;
 export const RUSH = 34;
+/** How fast the camera goes, 0 to 1: what flies by needs less detail. */
+export const HASTE = 35;
 /** Metres of clear air, and the mist at the ground. */
 export const HAZE = 7;
 export const MIST = 11;
