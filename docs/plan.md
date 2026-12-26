@@ -33,7 +33,7 @@ A picture is good enough when all of these are true:
 
 After each part, compare pictures from several sides with this list, and correct the weakest point first.
 
-Players download no objects: their browser builds each object from the code in workers and keeps it on the device (`src/game/objects/make-object.ts`). Finished objects are never in git or in a build. `bun run bake` lays them in `.baked/` only for the tests, the tools and the dev server.
+Players download no objects: their browser builds each object from the code in workers and keeps it on the device (`src/game/objects/make-object.ts`). Finished objects are never in git or in a build. The chase starts when the first world is built. The other worlds are built during the chase, and the world before one that is not ready lasts longer: `setStays` and `openDoor` in `src/game/world/worlds.ts`, `needsOf` in `needs.ts`, rule in `tests/first-visit.test.ts`. Phones get their own picture formats, made on the device (`build/phone-pictures.ts`). `bun run bake` lays them in `.baked/` only for the tests, the tools and the dev server.
 
 ## Commands
 
@@ -89,7 +89,8 @@ One line for each system, in its final form. **Build a system only when its box 
   - [x] 5g. A face that lives: eyes that jump and hold, a head that follows, lids, ears, brow, nose, open mouth, short fur into the mane. It lies in our shaders until the library lion has its own jaw and face bones (feedback `lion-5b446ff3`): then theirs takes its place.
   - [x] 5e. A second lion: the first one gets slower and breaks off, another one comes from the side and takes over.
     Decision: `src/game/chase/relay.ts`, a pure function of the place of the hunter. Every third obstacle the male and a lioness change. The tired one pants with an
-    open mouth, goes aside and falls back past the lens; the fresh one lies beside the way, roars and breaks out. The camera follows the line of the hunt, not a body.
+    open mouth, goes aside and falls back past the lens. The fresh one has followed out of the picture: it comes from behind, past the camera, with a strong breath, never from between the animals.
+    A cub runs after the lioness in her turn, a bit behind and to the side: `cubAt` in `relay.ts`. The camera follows the line of the hunt, not a body.
   - [x] 5f. Land forms: rivers with fords, lakes, hills and valleys, a cliff edge, a waterfall.
   - [x] 5a. More than a path. No bare lane in each world: they run through grass and
     between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. First of them:
@@ -104,12 +105,14 @@ One line for each system, in its final form. **Build a system only when its box 
   - [x] 5d. The entrance, after 5b, one take without a cut: the lion creeps between the trees, the camera glides past its shoulder and shows a
     mixed group of deer that graze with the gazelle, a head comes up, the lion bursts out, all flee in all directions, it picks the gazelle, and the
     camera falls in behind them: the chase starts.
+  - [ ] 5h. Elephants and giraffes in the grassland. They stay calm and look after the chase. Both must first be built by the library.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
 - [ ] Give our better animation back to the world library, at the end of the work. Not before:
   - `send_feedback` for `lion` and `deer`: what was wrong (no fast gallop, hind feet that slide, a sole over the ground), with pictures and numbers.
   - `send_patch` with our gallop (steps, leg solver, numbers of each build) after it is approved as better, so that the library can take it over.
   - The same for each other library object whose movement or form we change here. Add it to this list when it happens.
+- [ ] After all priorities: a trailer that shows a full run without cuts. An option for it is shorter lands, a round of 115 s: `git apply scratch/shorter-lands.patch`.
 - [ ] The loading screen of the player has the look of the game. Gate: it is seen and approved.
 
 Rules: final code quality, but only what the current box needs. Do not import or bake more objects before a box needs them. The look comes first: show the strongest version of each thing. Note its cost in one line, and cut nothing for it. Do not invent content, targets or controls: ask.
@@ -117,7 +120,7 @@ Rules: final code quality, but only what the current box needs. Do not import or
 ## Decisions of the agent in boxes 2 to 5
 
 - Box 2: the story hangs on the obstacles, one about each 138 m (11 s). The lion strikes 27 m before each one, and the gazelle cuts and leaps over it.
-- Box 2: the camera went around the chase. It stays only behind, like somebody who hunts them with a car, smooth and with easing: see `chase-car.ts`.
+- Box 2: the camera went around the chase. It stays only behind, like somebody who hunts them with a car, smooth and with easing: see `chase-car.ts`. It aims at the middle between lion and gazelle, so that both are always seen: `scratch/framing.ts` measures it.
 - Box 3: the light that straw and red rock throw back is strong (`bounce` in `look.ts`): shade is warm and shows its forms, and no clump is a dark dot.
 - Box 4: alpha 1 in the scene picture means land or sky, and less means water. Hair and leaves use `COVERED`, which never writes it. Else the lens mirrors in them.
 - Box 5: herds run beside the chase and are not only scared away. The camera sees them for about 12 s.
