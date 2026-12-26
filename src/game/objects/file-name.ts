@@ -2,7 +2,7 @@ import objects from '../../world-objects/objects.json' with { type: 'json' };
 import type { ObjectOrder } from './catalogue.ts';
 
 /** Count it up when the form of a finished object changes, or the way in which src/game/objects/build makes it. */
-const FORMAT = 8;
+const FORMAT = 9;
 const versions = new Map(objects.map(({ name, version }) => [name, version]));
 
 /** The name under which a finished object is kept. It holds the order, the version of the generator and the form, so an old one is never found. */
