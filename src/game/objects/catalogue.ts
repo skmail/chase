@@ -26,6 +26,7 @@ const REED = { levels: [5200, 1700, { triangles: 420, settings: { density: 0.3, 
 /** Most of all grass stands far away and is smaller than 40 points: for that the last form has only its mass. */
 const PLANT = { levels: [2600, 900, 260, 84], density: 1024, resolution: 512 } as const;
 const ROCK = { levels: [6000, 1500, 400], density: 512, resolution: 1024 } as const;
+const DEBRIS = { levels: [5000, 1400, 350], density: 1024, resolution: 512 } as const;
 const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
 const HERD = { levels: [14000, 5000, 1600], density: 1024, resolution: 1024 } as const;
 const SMALL = { levels: [9000, 3000, 1000], density: 2048, resolution: 512 } as const;
@@ -48,6 +49,9 @@ export const CATALOGUE = [
   { id: 'forest-cover', object: 'any-bush', preset: 'groundCover', levels: [4200, 1500, 420], density: 1024, resolution: 512 },
   // Only what lies on this ground is drawn: its fallen leaves and twigs.
   { id: 'litter', object: 'ground', preset: 'forestFloor', settings: { width: 2.4, depth: 2.4, relief: 0, level: 1, leaves: 1, twigs: 1, stones: 0.4, plants: 0 }, levels: [7000, 2200], density: 512, resolution: 512 },
+  { id: 'fallen-branch', object: 'forest-debris', preset: 'mossy old branch', ...DEBRIS },
+  { id: 'brushwood', object: 'forest-debris', preset: 'brushwood heap', ...DEBRIS },
+  { id: 'leaf-drift', object: 'forest-debris', preset: 'leaf drift', ...DEBRIS },
   { id: 'moss-log', object: 'fallen-log', preset: 'mossyRotten', settings: { length: 5.6, width: 0.62, branches: 5, branchLength: 0.35 }, ...ROCK },
   { id: 'moss-rock', object: 'boulder', preset: 'rounded', settings: { moss: 0.65 }, ...ROCK },
   { id: 'stump', object: 'tree-stump', preset: 'largeOldRoots', ...ROCK },

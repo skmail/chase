@@ -72,3 +72,14 @@ export function carAside(s: number): number {
   const [, golden] = sharesAt(s, shares);
   return Math.sin(glide(seconds, 'angle') * mix(1, TIGHT, golden) * Math.PI * 2) * (glide(seconds, 'far') + RELAY.far);
 }
+
+/** The car is so many metres behind the lion when the gap is normal, and it follows the cuts of the animals so far to the side. */
+const BEHIND = 5;
+const SWERVE = 4;
+
+/** The strip beside the way that the car needs at a place, also when it goes back for a relay: no crown and no high plant stands in it. */
+export function carLane(s: number): { from: number; to: number } {
+  const out = carAside(s + BEHIND);
+  const near = out * (1 - RELAY.far / (glide((s + BEHIND) / SPEED, 'far') + RELAY.far));
+  return { from: Math.min(near, out) - SWERVE, to: Math.max(near, out) + SWERVE };
+}

@@ -124,6 +124,11 @@ Rules: final code quality, but only what the current box needs. Do not import or
 - Box 5: the library lion has no jaw and no face bones yet. When it has them, they replace `face.wgsl.ts` and `mouth.wgsl.ts`.
 - Box 2: the movements of the library have no caller any more. The skeleton of the library stays.
 
+**After box 5: moon, mane, free lane.**
+New: a full moon with stars and its path of light over the lake in the twilight; a mane that ends in fine wisps; branches, brushwood and drifts of leaves in the wood; `carLane` keeps crowns, reeds and stones out of the way of the camera, and `tests/camera-way.test.ts` checks it for two rounds.
+Weak: the marsh still waits for the heron of the library; the crown of the mane is thin from the front.
+Cost: about 30 to 37 ms at the lake (2560 x 1440, busy machine).
+
 ## Handoff after box 5
 
 - Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.

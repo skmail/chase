@@ -6,6 +6,7 @@ import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
 import { clamp, Dice, noise, smooth, mix } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP, sideOf } from './obstacles.ts';
+import { carLane } from '../chase/drive.ts';
 import { clearedAt } from '../chase/relay.ts';
 import { LANE, RUN, stampedesIn } from '../life/stampede.ts';
 import { COVER, sneakAt } from '../chase/story.ts';
@@ -159,8 +160,15 @@ function mayStand(order: Planting, number: number, { s, d }: { s: number; d: num
   return over > 0.06 || order.world === 'marsh';
 }
 
+/** The crown of a plant would hang into the lane of the car. */
+function meetsCar(s: number, d: number, crown: number): boolean {
+  const { from, to } = carLane(s);
+  return d > from - crown && d < to + crown;
+}
+
 /** Rock is bare, and tall plants do not stand in front of what is worth a look. */
-function isKeptFree({ world, step, lies }: Planting, s: number, d: number): boolean {
+function isKeptFree({ world, step, lies, crown, size }: Planting, s: number, d: number): boolean {
+  if (crown && meetsCar(s, d, crown * size[1])) return true;
   if (world === 'canyon' && isInWall(s, d)) return true;
   if (world === 'marsh' && step > 2 && step < 5 && isLagoon(s, d)) return true;
   return isBare(s, d) || (step > 5 && !lies && isView(s, d));

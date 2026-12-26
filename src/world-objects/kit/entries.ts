@@ -41,6 +41,10 @@ export const LIBRARY: Entry[] = [
     load: async () => ({ ...((await import("../objects/boulder/generator.ts")) as { default: AnyGenerator }).default, name: "boulder", meta: {"title":"Boulder","description":"A weathered granite boulder with fracture planes, cracks, lichen rosettes, a damp mossy foot and earth, broken stones and grass around it.","tags":["granite","stone","lichen","moss","forest","mountain","cliff"],"where":["mountain","field","forest","river","desert"],"era":["any"],"role":["scenery","cover"],"on":["ground"],"size":{"width":2.48,"height":1.99,"depth":2.53}} }),
   },
   {
+    name: "chain", family: "tools/ropes-and-chains",
+    load: async () => ({ ...((await import("../objects/chain/generator.ts")) as { default: AnyGenerator }).default, name: "chain", meta: {"title":"Chain or rope","description":"A line of welded iron links or three-strand rope that hangs, lies in a heap or a coil, or goes around a mooring post, with hook, shackle or ring.","tags":["rope","links","hook","anchor","coil","dungeon","harbour"],"where":["harbour","dungeon","industrial"],"era":["any"],"role":["scenery"],"on":["ceiling","ground"],"size":{"width":1.91,"height":0.695,"depth":0.071}} }),
+  },
+  {
     name: "cliff", family: "nature/rocks",
     load: async () => ({ ...((await import("../objects/cliff/generator.ts")) as { default: AnyGenerator }).default, name: "cliff", meta: {"title":"Cliff","description":"Rock walls, corners, ends, bridges and falls that join into endless lines: same rock, height and seam number at a seam. The next piece goes on by the length and turns by the bend.","tags":["canyon","sandstone","basalt","cave","coast","arch","waterfall","terrain"],"where":["mountain","sea","desert"],"era":["any"],"role":["scenery","climb","wall"],"on":["ground"],"size":{"width":12,"height":4.93,"depth":4.26}} }),
   },
@@ -69,6 +73,10 @@ export const LIBRARY: Entry[] = [
     load: async () => ({ ...((await import("../objects/fern/generator.ts")) as { default: AnyGenerator }).default, name: "fern", meta: {"title":"Fern","description":"Feathered fronds that uncurl from one crown: lady fern, sword fern, bracken on tall stalks, tree fern, a dry one and young curled shoots.","tags":["frond","bracken","forest","undergrowth","jungle","fiddlehead"],"where":["forest","jungle","swamp"],"era":["any"],"role":["plant"],"on":["ground"],"size":{"width":1.2,"height":0.538,"depth":1.3}} }),
   },
   {
+    name: "forest-debris", family: "nature/ground",
+    load: async () => ({ ...((await import("../objects/forest-debris/generator.ts")) as { default: AnyGenerator }).default, name: "forest-debris", meta: {"title":"Forest debris","description":"Loose things on the floor of a wood: fallen branches, sticks, twigs, drifts of dry leaves, cones, acorns, needles and pieces of bark, dry or mossy.","tags":["branch","twigs","fallen-leaves","pine-cone","acorn","bark","litter","moss"],"where":["forest","garden","camp","mountain","swamp"],"era":["any"],"role":["scenery"],"on":["ground"],"size":{"width":1.48,"height":0.17,"depth":0.65}} }),
+  },
+  {
     name: "fox", family: "animals/wild",
     load: async () => ({ ...((await import("../objects/fox/generator.ts")) as { default: AnyGenerator }).default, name: "fox", meta: {"title":"Fox","description":"A fox with a measured pointed head, very large ears, black stockings and a thick brush with a white tip.","tags":["predator","forest","canine","fennec","arctic"],"where":["forest","field","mountain"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.893,"height":0.511,"depth":0.162}} }),
   },
@@ -87,6 +95,10 @@ export const LIBRARY: Entry[] = [
   {
     name: "ivy", family: "nature/plants",
     load: async () => ({ ...((await import("../objects/ivy/generator.ts")) as { default: AnyGenerator }).default, name: "ivy", meta: {"title":"Ivy and other climbers","description":"A climbing plant for any wall: ivy, vine, rose, wisteria or beans, with woody stems, layered leaves and hanging shoots.","tags":["climber","vine","wisteria","rose","creeper","wall","leaves"],"where":["garden","village","castle","forest"],"era":["any"],"role":["plant"],"on":["wall"],"size":{"width":2.81,"height":3.04,"depth":0.591}} }),
+  },
+  {
+    name: "key-ring", family: "treasure/keys-and-locks",
+    load: async () => ({ ...((await import("../objects/key-ring/generator.ts")) as { default: AnyGenerator }).default, name: "key-ring", meta: {"title":"Keys and key ring","description":"Old iron keys with a toothed bit, ornate and modern keys, a key card, a science fiction key, and a ring with up to seven of them.","tags":["pickup","iron","brass","card","door","dungeon"],"where":["home","dungeon"],"era":["any"],"role":["pickup","puzzle"],"on":["hand"],"size":{"width":0.135,"height":0.017,"depth":0.055}} }),
   },
   {
     name: "lion", family: "animals/wild",

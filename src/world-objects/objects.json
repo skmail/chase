@@ -150,6 +150,44 @@
     }
   },
   {
+    "name": "chain",
+    "version": "2.0.0",
+    "family": "tools/ropes-and-chains",
+    "meta": {
+      "title": "Chain or rope",
+      "description": "A line of welded iron links or three-strand rope that hangs, lies in a heap or a coil, or goes around a mooring post, with hook, shackle or ring.",
+      "tags": [
+        "rope",
+        "links",
+        "hook",
+        "anchor",
+        "coil",
+        "dungeon",
+        "harbour"
+      ],
+      "where": [
+        "harbour",
+        "dungeon",
+        "industrial"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "scenery"
+      ],
+      "on": [
+        "ceiling",
+        "ground"
+      ],
+      "size": {
+        "width": 1.91,
+        "height": 0.695,
+        "depth": 0.071
+      }
+    }
+  },
+  {
     "name": "cliff",
     "version": "1.1.1",
     "family": "nature/rocks",
@@ -409,6 +447,45 @@
     }
   },
   {
+    "name": "forest-debris",
+    "family": "nature/ground",
+    "meta": {
+      "title": "Forest debris",
+      "description": "Loose things on the floor of a wood: fallen branches, sticks, twigs, drifts of dry leaves, cones, acorns, needles and pieces of bark, dry or mossy.",
+      "tags": [
+        "branch",
+        "twigs",
+        "fallen-leaves",
+        "pine-cone",
+        "acorn",
+        "bark",
+        "litter",
+        "moss"
+      ],
+      "where": [
+        "forest",
+        "garden",
+        "camp",
+        "mountain",
+        "swamp"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "scenery"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 1.48,
+        "height": 0.17,
+        "depth": 0.65
+      }
+    }
+  },
+  {
     "name": "fox",
     "version": "1.0.2",
     "family": "animals/wild",
@@ -587,6 +664,42 @@
         "width": 2.81,
         "height": 3.04,
         "depth": 0.591
+      }
+    }
+  },
+  {
+    "name": "key-ring",
+    "version": "1.0.0",
+    "family": "treasure/keys-and-locks",
+    "meta": {
+      "title": "Keys and key ring",
+      "description": "Old iron keys with a toothed bit, ornate and modern keys, a key card, a science fiction key, and a ring with up to seven of them.",
+      "tags": [
+        "pickup",
+        "iron",
+        "brass",
+        "card",
+        "door",
+        "dungeon"
+      ],
+      "where": [
+        "home",
+        "dungeon"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "pickup",
+        "puzzle"
+      ],
+      "on": [
+        "hand"
+      ],
+      "size": {
+        "width": 0.135,
+        "height": 0.017,
+        "depth": 0.055
       }
     }
   },

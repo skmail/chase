@@ -1,5 +1,5 @@
 import * as MATHS from "../../../maths/index.ts";
-import type { SurfaceSpec } from "../../../kit/surface.ts";
+import type { SurfaceSpec } from "../../../kit/describe.ts";
 import type { Rng } from "../../../kit/rng.ts";
 import { Sprays } from "../../../kit/spray.ts";
 import { twigTexture, twigVars, type TwigVars } from "../../../kit/twig.ts";
