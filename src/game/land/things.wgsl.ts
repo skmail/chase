@@ -243,6 +243,14 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
   return cover * smoothstep(0.04, 0.2, facing);
 }
 
+/** Real leaves are dark, and more olive than green. Each plant has a tone of its own, and a few of them are dry. Straw and glowing caps stay as they are. */
+fn natural(color: vec3f, own: f32) -> vec3f {
+  let green = saturate((color.g - max(color.r * 0.96, color.b * 1.02)) / (color.g + 0.001) * 7.0);
+  let bright = dot(color, vec3f(0.2126, 0.7152, 0.0722));
+  let olive = mix(vec3f(bright), color, 0.8) * mix(vec3f(0.88, 0.8, 0.5), vec3f(1.12, 0.84, 0.46), smoothstep(0.55, 1.0, own)) * (0.5 + 0.5 * fract(own * 7.3));
+  return mix(color * (0.82 + 0.36 * own), olive, green);
+}
+
 @fragment fn leaf(in: Shown, @builtin(front_facing) isFront: bool) -> @location(0) vec4f {
   // Most of a card is empty. So its cover comes first, and only where a leaf is all pictures of it are read.
   let cover = coverOf(0.2 + 0.8 * textureSample(coverMap, smoothly, in.uv).r, in.uv, in.world);
@@ -255,13 +263,13 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
   let seen = pictureAt(in.uv);
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   let tint = tintAt(pointOf(in), vec3f(0.5));
-  let color = graded(seen.color.rgb * tint, part.surface) * (0.82 + 0.36 * in.own);
+  let color = natural(graded(seen.color.rgb * tint, part.surface), in.own);
   let sun = sunOnLeaf(in.world, normal);
   let toSun = dot(normal, look.sunDirection);
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
-  let warm = color * vec3f(1.02, 1.22, 0.5) + vec3f(0.01, 0.014, 0.002);
+  let warm = color * vec3f(1.1, 1.2, 0.45) + vec3f(0.006, 0.008, 0.001);
   let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + skylight(normal, in.open) + in.glow.rgb) + lampOf(color, in.glow.w) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.open);
   return vec4f(hazed(light, in.world), cover);
 }

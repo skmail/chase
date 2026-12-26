@@ -1,6 +1,6 @@
 import type { Camera, Vec3 } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { AIRED_WGSL, BEAMS_WGSL, OUTPUT_WGSL, SMALLER_WGSL } from './lens.wgsl.ts';
+import { AIRED_WGSL, BEAMS_WGSL, CREASES_WGSL, OUTPUT_WGSL, SMALLER_WGSL } from './lens.wgsl.ts';
 
 const HALOS = 4;
 const MOVERS = 3;
@@ -10,7 +10,7 @@ const OPEN = 1 / 150;
 /** A longer time between two pictures is a cut: nothing is drawn out over it. */
 const CUT = 0.3;
 
-export interface LensPipelines { beams: GPURenderPipeline; aired: GPURenderPipeline; smaller: GPURenderPipeline; output: GPURenderPipeline }
+export interface LensPipelines { beams: GPURenderPipeline; creases: GPURenderPipeline; aired: GPURenderPipeline; smaller: GPURenderPipeline; output: GPURenderPipeline }
 export interface Pictures { scene: GPUTexture; depth: GPUTexture }
 
 export async function makeLensPipelines({ device, format }: Gpu, frame: GPUBindGroupLayout): Promise<LensPipelines> {
@@ -25,13 +25,14 @@ export async function makeLensPipelines({ device, format }: Gpu, frame: GPUBindG
       vertex: { module, entryPoint: 'cover' }, fragment: { module, entryPoint: label, targets: [{ format: into }] },
     });
   };
-  const [beams, aired, smaller, output] = await Promise.all([
+  const [beams, creases, aired, smaller, output] = await Promise.all([
     make('beams', BEAMS_WGSL, { entries: [uniform, depth], into: SCENE_FORMAT }),
-    make('aired', AIRED_WGSL, { entries: [uniform, depth, picture(2), picture(3), sampler(4)], into: SCENE_FORMAT }),
+    make('creases', CREASES_WGSL, { entries: [uniform, depth], into: SCENE_FORMAT }),
+    make('aired', AIRED_WGSL, { entries: [uniform, depth, picture(2), picture(3), sampler(4), picture(5)], into: SCENE_FORMAT }),
     make('smaller', SMALLER_WGSL, { entries: [picture(0), sampler(1)], into: SCENE_FORMAT }),
     make('output', OUTPUT_WGSL, { entries: [uniform, picture(1), picture(2), sampler(3)], into: format }),
   ]);
-  return { beams, aired, smaller, output };
+  return { beams, creases, aired, smaller, output };
 }
 
 interface Pass { pass: GPURenderPassDescriptor; pipeline: GPURenderPipeline; group: GPUBindGroup }
@@ -82,8 +83,8 @@ export class Lens {
       const size = [Math.max(Math.ceil(scene.width / part), 1), Math.max(Math.ceil(scene.height / part), 1)];
       return device.createTexture({ label, size, format: SCENE_FORMAT, usage, mipLevelCount: Math.min(mipLevelCount, 1 + Math.floor(Math.log2(Math.max(...size)))) });
     };
-    const [beams, aired, halo] = [make('beams', 2), make('aired', 1), make('halo', 4, HALOS)];
-    this.textures = [beams, aired, halo];
+    const [beams, creases, aired, halo] = [make('beams', 2), make('creases', 2), make('aired', 1), make('halo', 4, HALOS)];
+    this.textures = [beams, creases, aired, halo];
     const uniform: GPUBindGroupEntry = { binding: 0, resource: { buffer: this.buffer } };
     const pass = (pipeline: GPURenderPipeline, view: GPUTextureView, entries: GPUBindGroupEntry[]): Pass => ({
       pipeline, group: device.createBindGroup({ label: pipeline.label, layout: pipeline.getBindGroupLayout(1), entries }),
@@ -92,7 +93,8 @@ export class Lens {
     const depths = { binding: 1, resource: depth.createView() };
     this.passes = [
       pass(pipelines.beams, beams.createView(), [uniform, depths]),
-      pass(pipelines.aired, aired.createView(), [uniform, depths, { binding: 2, resource: scene.createView() }, { binding: 3, resource: beams.createView() }, { binding: 4, resource: sampler }]),
+      pass(pipelines.creases, creases.createView(), [uniform, depths]),
+      pass(pipelines.aired, aired.createView(), [uniform, depths, { binding: 2, resource: scene.createView() }, { binding: 3, resource: beams.createView() }, { binding: 4, resource: sampler }, { binding: 5, resource: creases.createView() }]),
     ];
     for (let level = 0; level < halo.mipLevelCount; level++) {
       const larger = level === 0 ? aired.createView() : halo.createView({ baseMipLevel: level - 1, mipLevelCount: 1 });

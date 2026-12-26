@@ -90,7 +90,7 @@ fn furHash(cell: vec3f) -> vec2f {
   if (alpha < 0.12) { discard; }
   let seen = pictureAt(in.uv);
   let point = Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot);
-  let coat = painted(coatAt(point, seen), in.rest, 0.0);
+  let coat = painted(coatAt(point, seen) * combed(in.rest), in.rest, 0.0);
   // It is dark between the roots, and the ends catch the light. At the cheeks the hairs take the gold of the mane.
   let gold = mix(vec3f(1.0), vec3f(1.04, 0.97, 0.86) * (0.7 + 0.6 * bunch), smoothstep(0.012, 0.032, in.long));
   let light = lit(point, coat, seen.slope) * mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y) * gold;

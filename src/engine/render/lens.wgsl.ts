@@ -67,7 +67,51 @@ const FARTHEST = 95.0;
   // Drops and dust send most light straight on: a beam is strong against the sun.
   let facing = saturate(dot(towards, look.sunDirection) * 0.5 + 0.5);
   let strength = 0.35 + 1.5 * pow(facing, 4.0);
-  return vec4f(look.sunLight * sum * strength * 0.34, ahead);
+  return vec4f(look.sunLight * sum * strength * 0.24, ahead);
+}
+`;
+
+/** Small shadows where things come close to each other: under a belly, between leaves, in the locks of a mane. Red: the light that is left. Alpha: metres straight ahead. Half the size. */
+export const CREASES_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var<uniform> lens: Lens;
+@group(1) @binding(1) var depths: texture_depth_multisampled_2d;
+
+fn placeAt(uv: vec2f) -> vec3f {
+  let size = vec2f(textureDimensions(depths));
+  let at = clamp(floor(uv * size), vec2f(0.0), size - 1.0);
+  return rayOf(screenOf((at + 0.5) / size)) * aheadOf(textureLoad(depths, vec2u(at), 0));
+}
+/** The shorter one of two steps: it stays on the same surface. */
+fn shorter(a: vec3f, b: vec3f) -> vec3f { return select(b, a, dot(a, a) < dot(b, b)); }
+
+const TAPS = 14.0;
+/** Metres that a surface looks around itself, and the largest part of the height of the picture that this takes. */
+const REACH = 0.7;
+const WIDEST = 0.16;
+
+@fragment fn creases(in: Cover) -> @location(0) vec4f {
+  let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
+  let step = 2.0 / vec2f(textureDimensions(depths));
+  let here = placeAt(uv);
+  let ahead = dot(here, view.forward.xyz) / dot(view.forward.xyz, view.forward.xyz);
+  if (ahead > 140.0) { return vec4f(1.0, 1.0, 1.0, ahead); }
+  let across = shorter(placeAt(uv + vec2f(step.x, 0.0)) - here, here - placeAt(uv - vec2f(step.x, 0.0)));
+  let down = shorter(placeAt(uv + vec2f(0.0, step.y)) - here, here - placeAt(uv - vec2f(0.0, step.y)));
+  var normal = normalize(cross(down, across));
+  if (dot(normal, here) > 0.0) { normal = -normal; }
+  let tall = min(REACH / (ahead * length(view.up.xyz) * 2.0), WIDEST);
+  let reach = tall * ahead * length(view.up.xyz) * 2.0;
+  let wide = tall * length(view.up.xyz) / length(view.right.xyz);
+  let grain = grainAt(in.position.xy);
+  var hidden = 0.0;
+  for (var k = 0.0; k < TAPS; k += 1.0) {
+    let turn = (k + grain) * 2.3999632 + grain * 6.2831853;
+    let far = (k + 0.5 + grain * 0.5) / TAPS;
+    let to = placeAt(uv + vec2f(cos(turn) * wide, sin(turn) * tall) * far * far) - here;
+    let near = dot(to, to);
+    hidden += max(dot(to, normal) - 0.006 - 0.0015 * ahead, 0.0) / (sqrt(near) * 0.6 + near + 0.004) * saturate(1.3 - near / (reach * reach));
+  }
+  return vec4f(vec3f(pow(saturate(1.0 - hidden * 1.7 / TAPS), 1.35)), ahead);
 }
 `;
 
@@ -78,6 +122,7 @@ export const AIRED_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
 @group(1) @binding(2) var scene: texture_2d<f32>;
 @group(1) @binding(3) var beamed: texture_2d<f32>;
 @group(1) @binding(4) var softly: sampler;
+@group(1) @binding(5) var creased: texture_2d<f32>;
 
 fn aheadAt(uv: vec2f) -> f32 {
   let size = vec2f(textureDimensions(depths));
@@ -94,6 +139,17 @@ fn beamsAt(uv: vec2f, ahead: f32) -> vec3f {
     sum += vec4f(found.rgb, 1.0) * same;
   } }
   return sum.rgb / sum.a;
+}
+
+/** The mean of 16 points: that is one round of the grain, so none of it is left. */
+fn openAt(uv: vec2f, ahead: f32) -> f32 {
+  let size = vec2f(textureDimensions(creased));
+  var sum = vec2f(0.0);
+  for (var y = -1.5; y <= 1.5; y += 1.0) { for (var x = -1.5; x <= 1.5; x += 1.0) {
+    let found = textureLoad(creased, vec2u(clamp(uv * size + vec2f(x, y), vec2f(0.0), size - 1.0)), 0);
+    sum += vec2f(found.r, 1.0) * (0.001 + saturate(1.0 - abs(found.a - ahead) / (0.03 * ahead + 0.05)));
+  } }
+  return sum.x / sum.y;
 }
 
 const LOOKS = 36.0;
@@ -137,7 +193,10 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
   let found = textureLoad(scene, vec2u(in.position.xy), 0);
   let ahead = aheadOf(textureLoad(depths, vec2u(in.position.xy), 0));
   let ray = rayOf(in.screen);
-  var light = found.rgb;
+  // Far away the haze lies over it. Light that comes back from the surfaces in a crease has their colour.
+  let left = mix(1.0, openAt(uv, ahead), clearTo(ray * min(ahead, 1000.0)));
+  let own = found.rgb / (max(found.r, max(found.g, found.b)) + 0.0001);
+  var light = found.rgb * pow(vec3f(left), 1.25 - 0.45 * own);
   // Where water lies, the scene leaves less than 1 in alpha, and the ray meets the plane of the water before the ground.
   let surface = lens.water / min(ray.y, -0.0001);
   let covered = 1.0 - found.a;
@@ -205,9 +264,9 @@ fn softOf(ahead: f32) -> f32 {
   return before * 0.006 + behind * behind * 0.0021;
 }
 
-// Khronos PBR Neutral: colours below the shoulder stay as they were authored, and only highlights are compressed.
+// Khronos PBR Neutral with an earlier shoulder: bright places keep their colour and come late to white.
 fn neutral(light: vec3f) -> vec3f {
-  let start = 0.8 - 0.04;
+  let start = 0.62 - 0.04;
   let low = min(light.r, min(light.g, light.b));
   let offset = select(0.04, low - 6.25 * low * low, low < 0.08);
   let color = light - offset;
@@ -215,7 +274,7 @@ fn neutral(light: vec3f) -> vec3f {
   if (peak < start) { return color; }
   let room = 1.0 - start;
   let newPeak = 1.0 - room * room / (peak + room - start);
-  let pale = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
+  let pale = 1.0 - 1.0 / (0.05 * (peak - newPeak) + 1.0);
   return mix(color * newPeak / peak, vec3f(newPeak), pale);
 }
 
@@ -227,10 +286,10 @@ fn encode(color: vec3f) -> vec3f {
 fn graded(color: vec3f) -> vec3f {
   // The film holds detail in the shade.
   let raised = color + 0.05 * color * (1.0 - color) / (color + 0.12);
-  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.12);
+  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.5);
   let bright = dot(curved, vec3f(0.2126, 0.7152, 0.0722));
   let tint = mix(vec3f(0.965, 1.0, 1.05), vec3f(1.025, 1.0, 0.965), smoothstep(0.1, 0.7, bright));
-  return mix(vec3f(bright), curved, 0.93) * tint;
+  return mix(vec3f(bright), curved, 0.87) * tint;
 }
 
 const TAPS = 14.0;
@@ -267,7 +326,7 @@ fn haloAt(uv: vec2f) -> vec3f {
   let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
   let grain = grainAt(in.position.xy);
   // Light that spreads in the glass: a veil, not a glow.
-  let light = mix(onFilm(uv, in.screen, grain), haloAt(uv), 0.055) * look.exposure;
+  let light = mix(onFilm(uv, in.screen, grain), haloAt(uv), 0.03) * look.exposure;
   let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
   let color = encode(saturate(graded(saturate(neutral(light * corner)))));
   // It hides the steps of 8 bits.

@@ -53,7 +53,7 @@ fn wispOf(lock: Lock) -> Wisp {
   let own = fract(sin(number * 12.9898 + lock.own * 78.233) * 43758.5453);
   return Wisp(fract(bent) * 2.0 - 1.0, lock.down / mix(0.66, 1.0, own), own);
 }
-const WISPS = 4.0;
+const WISPS = 7.0;
 
 /** How much hair a card loses at its two long sides, between its wisps and towards their ends: the low hairs go first, so no card shows a straight edge and each wisp ends in a point of its own. */
 fn frayed(lock: Lock) -> f32 {
@@ -86,7 +86,11 @@ fn strandColor(seen: vec3f, lock: Lock) -> vec3f {
   // Each wisp has a tone of its own, and it is round: darker at its sides.
   let wisp = wispOf(lock);
   let tone = mix(0.78, 1.22, wisp.own) * mix(1.08, 0.72, wisp.across * wisp.across * smoothstep(0.1, 0.5, lock.down));
-  return seen * tone * mix(0.45, 1.2, deep) * mix(0.6, 1.15, smoothstep(0.1, 0.85, lock.down));
+  // Single hairs: each has its own brightness from the root to the end. From far away they melt into one tone.
+  let hair = lock.across * 34.0 + sin(lock.down * 9.0 + lock.own) * 0.8;
+  let own = fract(sin(floor(hair) * 91.7 + lock.own * 37.3) * 43758.5453);
+  let fine = mix(0.62 + 0.76 * own, 1.0, smoothstep(0.35, 1.1, fwidth(hair)));
+  return seen * tone * fine * mix(0.45, 1.2, deep) * mix(0.6, 1.15, smoothstep(0.1, 0.85, lock.down));
 }
 
 /** Light along a strand, as wide as \`narrow\` lets it be. shift: how far it lies to the end of the hair. */
