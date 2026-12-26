@@ -41,7 +41,9 @@ fn pointOf(in: Corner) -> Point { return Point(in.clip, in.world, in.normal, in.
 /** The colour of the short hair before any light: between the points of the hairs it is darker. */
 fn coatAt(in: Point, seen: Picture) -> vec3f {
   let tint = tintAt(in, textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
-  return seen.color.rgb * tint * mix(0.5, 1.15, smoothstep(0.35, 0.85, brightness(seen.color.rgb)));
+  // The picture has strong light and dark spots. From near they look like dirt, so only a part of them stays.
+  let bright = max(brightness(seen.color.rgb), 0.06);
+  return seen.color.rgb * tint * pow(0.62 / bright, 0.7) * mix(0.84, 1.05, smoothstep(0.35, 0.85, bright));
 }
 fn mottled(p: vec3f) -> f32 {
   let i = floor(p);
@@ -64,7 +66,7 @@ fn combed(rest: vec3f) -> f32 {
   let tone = mottled(rest * vec3f(3.0, 5.0, 5.0));
   // The short hair of a face is even and clean.
   let wild = mix(1.0, 0.35, smoothstep(-0.42, -0.28, rest.x));
-  return (0.68 + 0.64 * hairs) * mix(1.0, 0.72 + 0.56 * tufts, wild) * mix(1.0, 0.84 + 0.32 * tone, wild);
+  return (0.68 + 0.64 * hairs) * mix(1.0, 0.86 + 0.28 * tufts, wild) * mix(1.0, 0.9 + 0.2 * tone, wild);
 }
 
 /** Behind the ears and around the neck lies thick dark wool. The long locks grow out of it, and between them nobody sees skin. */
