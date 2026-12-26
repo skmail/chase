@@ -3,13 +3,14 @@ import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
 import { READER } from '../../world-objects/pack/reader.ts';
 import { COMMON } from '../../world-objects/shader.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
-import { BODIES, BODY, worldWgsl } from './world.wgsl.ts';
+import { CHUNK } from '../world/land.ts';
+import { BODIES, BODY, SLOTS, worldWgsl } from './world.wgsl.ts';
 
 /** Pictures in which things are drawn: the camera and three shadows. */
 export const VIEWS = 4;
 /** Things that all lists of one view can hold. A thing between two levels of detail is in two lists. */
 export const LISTED = 160_000;
-export const LEVELS = 3;
+export const LEVELS = 4;
 
 const KIND = /* wgsl */ `
 /** One kind of object. box: its radius around the upright axis, its height, the metres from which it is gone, and how far wind bends its top. near: metres of its levels, their number, and 1 when it glows by itself. */
@@ -60,15 +61,21 @@ fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
   let last = kind.near.z - 1.0;
   let one = min(smoothstep(kind.near.x * 0.88, kind.near.x, near), last);
   let two = min(smoothstep(kind.near.y * 0.88, kind.near.y, near), max(last - 1.0, 0.0));
-  if (view_ > 0u) { return vec3f(min(round(one) + round(two) + select(0.0, 1.0, view_ == 3u), last), 0.0, 0.0); }
-  let level = one + two;
+  let three = min(smoothstep(kind.near.y * 2.0, kind.near.y * 2.3, near), max(last - 2.0, 0.0));
+  if (view_ > 0u) {
+    // A shadow shows less than the thing itself: of small plants only their mass, and in the second picture only their coarsest form.
+    let coarser = select(select(0.0, 1.0, view_ == 3u), f32(view_), kind.box.y < 1.5);
+    return vec3f(min(round(one) + round(two) + round(three) + coarser, last), 0.0, 0.0);
+  }
+  let level = one + two + three;
   let base = min(floor(level), last);
   return vec3f(base, min(base + 1.0, last), level - base);
 }
 
 struct Found { thing: u32, kind: u32, levels: vec3f }
 fn find(id: vec3u) -> Found {
-  let slot = id.y;
+  // The land near the camera comes first, so that near plants hide the far ones before those are painted.
+  let slot = (id.y + u32(world.eye.x / ${CHUNK}.0) + ${SLOTS - 1}u) % ${SLOTS}u;
   if (f32(id.x) >= world.slots[slot].z || world.slots[slot].w == 0.0) { return Found(0u, 0u, vec3f(9.0)); }
   let number = slot * ${MOST_THINGS}u + id.x;
   let thing = things[number];
@@ -237,18 +244,19 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
 }
 
 @fragment fn leaf(in: Shown, @builtin(front_facing) isFront: bool) -> @location(0) vec4f {
-  let seen = pictureAt(in.uv);
-  let cover = coverOf(seen.color.a, in.uv, in.world);
-  let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
-  let tint = tintAt(pointOf(in), vec3f(0.5));
+  // Most of a card is empty. So its cover comes first, and only where a leaf is all pictures of it are read.
+  let cover = coverOf(0.2 + 0.8 * textureSample(coverMap, smoothly, in.uv).r, in.uv, in.world);
   // The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves.
   let grain = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))));
   let isGone = select((grain < -in.fade), (grain < in.fade), (in.fade > 0.0));
   // What comes right before the camera goes away softly: it would hide the whole picture.
   let isNear = grain > smoothstep(0.45, 1.3, length(in.world));
   if (cover < 0.04 || isGone || isNear) { discard; }
+  let seen = pictureAt(in.uv);
+  let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
+  let tint = tintAt(pointOf(in), vec3f(0.5));
   let color = graded(seen.color.rgb * tint, part.surface) * (0.82 + 0.36 * in.own);
-  let sun = sunAt(in.world, normal);
+  let sun = sunOnLeaf(in.world, normal);
   let toSun = dot(normal, look.sunDirection);
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);

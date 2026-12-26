@@ -70,7 +70,7 @@ export const BANDS: Record<WorldName, readonly Band[]> = {
   ],
   canyon: [{ ...HARES, chance: 0.4, who: [['hare', 3, 5]], beside: [6.5, 8] }, { ...CROWS, chance: 0.6, beside: [7, 9] }],
   marsh: [
-    { name: 'ducks', chance: 0.7, who: [['duck', 5, 9]], beside: [7, 10], shy: 24, size: [1.1, 1.3], on: 'water' },
+    { name: 'ducks', chance: 0.7, who: [['duck', 14, 24]], beside: [6.5, 12], shy: 20, size: [1.25, 1.5], on: 'water' },
     { name: 'frogs', chance: 0.3, who: [['frog', 3, 5]], beside: [6, 8], shy: 14, size: [1, 1.3], on: 'ground' },
   ],
   twilight: [{ ...MIXED, chance: 0.4 }, { ...HINDS, chance: 0.25 }, { ...FOX, chance: 0.25 }],

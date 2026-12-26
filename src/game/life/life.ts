@@ -72,6 +72,8 @@ export class Life implements Drawing {
   private readonly kinds: Loaded[];
   private readonly buffer: GPUBuffer;
   private readonly state = new State();
+  /** Of the animal that is written now: its place relative to the camera, and its size. */
+  private readonly place = new Float32Array(4);
   private readonly view = new Float32Array(VIEW_FLOATS);
   /** All that is seen, before it is sorted into its lists. */
   private readonly found = new Float32Array(MOST * BEAST_FLOATS);
@@ -116,10 +118,11 @@ export class Life implements Drawing {
   }
 
   private put(member: Member, seconds: number, { position }: Camera): void {
-    const { state } = this;
+    const { state, place } = this;
     const kind = this.kinds[member.species];
     stateOf(member, kind.moves, seconds, state);
-    const [x, z] = [state.x - position[0], -state.s - position[2]];
+    const x = state.x - position[0];
+    const z = -state.s - position[2];
     const far = Math.hypot(x, z);
     const size = member.size * smooth(AHEAD, AHEAD - 40, far);
     if (size <= 0) return;
@@ -132,8 +135,12 @@ export class Life implements Drawing {
     if (!isSeen && !hasShadow) return;
     const level = far < NEAR[0] * high ? 0 : far < NEAR[1] * high ? 1 : 2;
     if (member.kind.climb === 0 && member.on === 'ground') this.lean(member);
-    if (isSeen) this.write(member.species * LIFE_LEVELS + level, [x, y, z, size], kind);
-    if (hasShadow) this.write(LISTS + member.species * LIFE_LEVELS + Math.max(level, 1), [x, y, z, size], kind);
+    place[0] = x;
+    place[1] = y;
+    place[2] = z;
+    place[3] = size;
+    if (isSeen) this.write(member.species * LIFE_LEVELS + level, kind);
+    if (hasShadow) this.write(LISTS + member.species * LIFE_LEVELS + Math.max(level, 1), kind);
   }
 
   /** Four feet stand on a slope, so the body goes along with it. */
@@ -150,9 +157,9 @@ export class Life implements Drawing {
     return w > -radius && Math.abs(across) < w + radius * 3;
   }
 
-  private write(list: number, place: readonly [number, number, number, number], { moves, bones }: Loaded): void {
+  private write(list: number, { moves, bones }: Loaded): void {
     if (this.count === MOST) return;
-    const { found, state } = this;
+    const { found, state, place } = this;
     const o = this.count * BEAST_FLOATS;
     found.set(place, o);
     found[o + 4] = Math.cos(state.angle);

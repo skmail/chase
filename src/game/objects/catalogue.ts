@@ -23,7 +23,8 @@ const FAR_TREE = { triangles: 900, settings: { boughs: 7, forks: 1, leaf: 0.3 } 
 const TREE = { levels: [9000, 3200, FAR_TREE], density: 512, resolution: 1024 } as const;
 const FERN = { levels: [2600, 900, { triangles: 260, settings: { fronds: 7, pairs: 8, feathered: 0 } }], density: 1024, resolution: 512 } as const;
 const REED = { levels: [5200, 1700, { triangles: 420, settings: { density: 0.3, leafWide: 2 } }], density: 1024, resolution: 512 } as const;
-const PLANT = { levels: [2600, 900, 260], density: 1024, resolution: 512 } as const;
+/** Most of all grass stands far away and is smaller than 40 points: for that the last form has only its mass. */
+const PLANT = { levels: [2600, 900, 260, 84], density: 1024, resolution: 512 } as const;
 const ROCK = { levels: [6000, 1500, 400], density: 512, resolution: 1024 } as const;
 const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
 const HERD = { levels: [14000, 5000, 1600], density: 1024, resolution: 1024 } as const;

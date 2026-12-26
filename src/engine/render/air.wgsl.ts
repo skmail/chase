@@ -21,6 +21,22 @@ fn shadowIn(cascade: u32, spot: vec3f) -> f32 {
   return sum / 9.0;
 }
 
+/** The sun on a leaf: its own form and the wind hide small steps, so four looks are as soft as nine. Beyond the first two pictures the wide one is enough. */
+fn sunOnLeaf(place: vec3f, normal: vec3f) -> f32 {
+  for (var c = 0u; c < 3u; c++) {
+    let spot = (view.sun[c] * vec4f(place + normal * array(0.012, 0.045, 0.18)[c], 1.0)).xyz;
+    if (max(abs(spot.x), abs(spot.y)) > 0.95 || spot.z > 1.0 || spot.z < 0.0) { continue; }
+    let uv = vec2f(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5);
+    var sum = 0.0;
+    for (var k = 0; k < 4; k++) {
+      let off = vec2f(f32(k & 1), f32(k >> 1u)) * 2.0 - 1.0;
+      sum += textureSampleCompareLevel(shadowMaps, shadowed, uv + off * 0.9 / 2048.0, c, spot.z);
+    }
+    return sum * 0.25;
+  }
+  return 1.0;
+}
+
 /** How much of the sun reaches a place, 0 to 1. place: metres relative to the camera. */
 fn sunAt(place: vec3f, normal: vec3f) -> f32 {
   var before = 0.0;

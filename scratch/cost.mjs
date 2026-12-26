@@ -1,15 +1,14 @@
 // Mean time of a frame at some seconds, with the card finished after each. SKIP=water,falling leaves out the pipelines with these labels: node scratch/cost.mjs 23 45.5 ...
 import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=metal'] });
-const page = await browser.newPage({ viewport: { width: 2560, height: 1440 } });
+const page = await browser.newPage({ viewport: { width: Number(process.env.WIDE ?? 2560), height: Number(process.env.WIDE ?? 2560) * 9 / 16 } });
 await page.addInitScript(() => { const ask = GPUAdapter.prototype.requestDevice; GPUAdapter.prototype.requestDevice = async function (...a) { return (window.card = await ask.apply(this, a)); }; });
 await page.addInitScript((skip) => {
   const proto = GPURenderPassEncoder.prototype;
-  const { setPipeline, draw, drawIndexed } = proto;
+  const { setPipeline } = proto;
   let off = false;
   proto.setPipeline = function (one) { off = skip.includes(one.label); return setPipeline.call(this, one); };
-  proto.draw = function (...a) { if (!off) draw.apply(this, a); };
-  proto.drawIndexed = function (...a) { if (!off) drawIndexed.apply(this, a); };
+  for (const name of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) { const real = proto[name]; proto[name] = function (...a) { if (!off) real.apply(this, a); }; }
 }, (process.env.SKIP ?? '').split(','));
 await page.goto('http://localhost:5181/');
 await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 30_000 });

@@ -103,19 +103,32 @@ fn foamAt(place: vec3f, beside: f32) -> f32 {
   return vec4f(hazed(light, in.place), cover);
 }
 
+/** Metres at which the relief of the ground is too fine to be seen. */
+const SLOPES_END = 170.0;
 struct Soil { color: vec3f, high: f32, slope: vec2f, open: f32 }
 
+/** How the place in the pictures changes from one point of the screen to the next. It is known before any branch, so each kind is read only where it lies. */
+struct Footing { uv: vec2f, x: vec2f, y: vec2f, /** Pictures of the slopes are read only near enough to be seen. */ isNear: bool }
+
 /** One kind of ground, from two sizes of the same picture that never repeat together. */
-fn soilAt(kind: i32, uv: vec2f, wide: f32) -> Soil {
-  let turned = vec2f(uv.x * 0.8 - uv.y * 0.6, uv.x * 0.6 + uv.y * 0.8) * 0.375;
-  let a = textureSample(groundColors, evenly, uv, kind);
-  let b = textureSample(groundColors, evenly, turned, kind);
-  let slopeA = textureSample(groundSlopes, evenly, uv, kind);
-  let slopeB = textureSample(groundSlopes, evenly, turned, kind);
+fn soilAt(kind: i32, at: Footing, wide: f32) -> Soil {
+  let turn = mat2x2f(0.3, 0.225, -0.225, 0.3);
+  let turned = turn * at.uv;
+  let turnedX = turn * at.x;
+  let turnedY = turn * at.y;
+  let a = textureSampleGrad(groundColors, evenly, at.uv, kind, at.x, at.y);
+  let b = textureSampleGrad(groundColors, evenly, turned, kind, turnedX, turnedY);
   let t = smoothstep(0.35, 0.65, wide + (b.a - a.a) * 0.35);
-  let bent = slopeB.xy * 2.0 - 1.0;
-  let back = vec2f(bent.x * 0.8 + bent.y * 0.6, bent.y * 0.8 - bent.x * 0.6);
-  return Soil(mix(a.rgb, b.rgb, t), mix(a.a, b.a, t), mix(slopeA.xy * 2.0 - 1.0, back, t), mix(slopeA.z, slopeB.z, t));
+  var out = Soil(mix(a.rgb, b.rgb, t), mix(a.a, b.a, t), vec2f(0.0), 1.0);
+  if (at.isNear) {
+    let slopeA = textureSampleGrad(groundSlopes, evenly, at.uv, kind, at.x, at.y);
+    let slopeB = textureSampleGrad(groundSlopes, evenly, turned, kind, turnedX, turnedY);
+    let bent = slopeB.xy * 2.0 - 1.0;
+    let back = vec2f(bent.x * 0.8 + bent.y * 0.6, bent.y * 0.8 - bent.x * 0.6);
+    out.slope = mix(slopeA.xy * 2.0 - 1.0, back, t);
+    out.open = mix(slopeA.z, slopeB.z, t);
+  }
+  return out;
 }
 
 /** The higher of two kinds wins at each point, so moss lies between stones and does not fade over them. */
@@ -138,53 +151,55 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   // Where animals run often the ground is worn, but it is no path: it comes and goes.
   let worn = smoothstep(3.4, 0.4, abs(spot.beside) + (wide - 0.5) * 4.5) * smoothstep(0.75, 0.35, broad);
   var soil = Soil(vec3f(0.0), 0.0, vec2f(0.0), 0.0);
-  // The derivatives of the pictures must be known in all points, so each kind is read before any branch.
-  let leaves = soilAt(0, uv, wide);
-  let moss = soilAt(1, uv, small);
-  let dry = soilAt(2, uv, wide);
-  let earth = soilAt(3, uv, wide);
-  let clay = soilAt(4, uv, wide);
-  let mud = soilAt(5, uv, wide);
-  let needles = soilAt(6, uv, small);
-  let gravel = soilAt(7, uv, wide);
+  let at = Footing(uv, dpdx(uv), dpdy(uv), far < SLOPES_END);
   // On steep rock the picture stands upright.
-  let cracks = soilAt(4, vec2f(in.place.x + view.eye.x + in.place.z + view.eye.z, (in.place.y + view.eye.y) * 1.6) / 5.0, wide);
-  var dark = leaves;
-  dark.color *= vec3f(0.62, 0.55, 0.46);
+  let steep = vec2f(in.place.x + view.eye.x + in.place.z + view.eye.z, (in.place.y + view.eye.y) * 1.6) / 5.0;
+  let wall = Footing(steep, dpdx(steep), dpdy(steep), false);
+  var dark: Soil;
+  if (spot.shares.x + spot.twilight > 0.0) {
+    dark = soilAt(0, at, wide);
+    dark.color *= vec3f(0.62, 0.55, 0.46);
+  }
   if (spot.shares.x > 0.0) { // Needles and old leaves in the wood, trodden earth with small stones where the animals run, and moss only in islands.
+    let needles = soilAt(6, at, small);
     let floor_ = over(dark, needles, saturate(broad * 1.5 - 0.45));
-    var stones = gravel;
+    var stones = soilAt(7, at, wide);
     stones.color *= vec3f(0.36, 0.3, 0.24);
-    let trodden = over(over(earthy(earth), stones, saturate((small - 0.4) * 1.5) * 0.75), needles, saturate((wide - 0.45) * 1.7) * 0.7);
-    var deep = moss;
+    let trodden = over(over(earthy(soilAt(3, at, wide)), stones, saturate((small - 0.4) * 1.5) * 0.75), needles, saturate((wide - 0.45) * 1.7) * 0.7);
+    var deep = soilAt(1, at, small);
     deep.color *= vec3f(0.5, 0.56, 0.42);
     soil = mixed(soil, over(over(floor_, trodden, worn * 0.8), deep, saturate(broad * 0.8 + wide * 0.75 - worn * 0.7 - 0.52)), spot.shares.x);
   }
-  if (spot.shares.y > 0.0) { soil = mixed(soil, over(dry, earth, worn * 0.55 + (broad - 0.5) * 0.4), spot.shares.y); }
-  if (spot.shares.z > 0.0) { soil = mixed(soil, clay, spot.shares.z); }
-  if (spot.shares.w > 0.0) { soil = mixed(soil, over(mud, moss, saturate(broad * 0.9 - spot.wet * 0.8)), spot.shares.w); }
-  if (spot.twilight > 0.0) { soil = mixed(soil, over(dark, moss, broad * 0.7 + 0.15), spot.twilight); }
+  if (spot.shares.y > 0.0) { soil = mixed(soil, over(soilAt(2, at, wide), soilAt(3, at, wide), worn * 0.55 + (broad - 0.5) * 0.4), spot.shares.y); }
+  if (spot.shares.z > 0.0) { soil = mixed(soil, soilAt(4, at, wide), spot.shares.z); }
+  if (spot.shares.w > 0.0) { soil = mixed(soil, over(soilAt(5, at, wide), soilAt(1, at, small), saturate(broad * 0.9 - spot.wet * 0.8)), spot.shares.w); }
+  if (spot.twilight > 0.0) { soil = mixed(soil, over(dark, soilAt(1, at, small), broad * 0.7 + 0.15), spot.twilight); }
 
   let up = normalize(in.normal);
   // Far away the single blades are too small to see: the land itself has the colour of its grass, in tufts and in broad waves.
   let straw = vec3f(0.6, 0.39, 0.15) * (0.42 + 0.55 * patches(in.place.xz, 1.5) + 0.35 * broad);
   soil.color = mix(soil.color, straw, spot.shares.y * mix(0.72, 1.0, smoothstep(8.0, 48.0, far)));
   // Stones and wet gravel lie at the edge of all water that is not in the marsh.
-  var shore = gravel;
-  shore.color *= mix(vec3f(0.5, 0.45, 0.38), vec3f(0.85, 0.5, 0.36), spot.shares.z) * mix(1.0, 0.5, spot.twilight);
   let bank = smoothstep(-0.55, -0.02, spot.water - spot.height + (wide - 0.5) * 0.45) * (1.0 - spot.shares.w);
-  soil = over(soil, shore, bank * step(0.001, bank));
+  if (bank > 0.0) {
+    var shore = soilAt(7, at, wide);
+    shore.color *= mix(vec3f(0.5, 0.45, 0.38), vec3f(0.85, 0.5, 0.36), spot.shares.z) * mix(1.0, 0.5, spot.twilight);
+    soil = over(soil, shore, bank);
+  }
   // Steep land is bare rock in layers.
   let layer = patches(vec2f(in.place.x * 0.06, in.place.y + view.eye.y) , 0.75);
   let rock = mix(vec3f(0.36, 0.15, 0.085), vec3f(0.56, 0.27, 0.15), layer);
   soil.color = mix(soil.color, rock, spot.shares.z * smoothstep(0.9, 0.7, up.y));
-  let ledge = patches(vec2f(in.place.x * 0.05 + in.place.z * 0.03, in.place.y + view.eye.y), 1.5) * 0.6 + layer * 0.4;
-  let split = (0.35 + 0.9 * cracks.high) * (0.7 + 0.5 * broad);
-  let pale = mix(vec3f(0.34, 0.2, 0.11), vec3f(0.74, 0.52, 0.31), smoothstep(0.25, 0.7, ledge)) * split;
-  let grey = mix(vec3f(0.08, 0.09, 0.065), vec3f(0.22, 0.225, 0.19), ledge) * split;
-  soil.color = mix(soil.color, mix(grey, pale, spot.shares.y), (1.0 - spot.shares.z) * (1.0 - spot.shares.w) * smoothstep(0.74, 0.6, up.y + (wide - 0.5) * 0.14));
+  let bare = (1.0 - spot.shares.z) * (1.0 - spot.shares.w) * smoothstep(0.74, 0.6, up.y + (wide - 0.5) * 0.14);
+  if (bare > 0.0) {
+    let ledge = patches(vec2f(in.place.x * 0.05 + in.place.z * 0.03, in.place.y + view.eye.y), 1.5) * 0.6 + layer * 0.4;
+    let split = (0.35 + 0.9 * soilAt(4, wall, wide).high) * (0.7 + 0.5 * broad);
+    let pale = mix(vec3f(0.34, 0.2, 0.11), vec3f(0.74, 0.52, 0.31), smoothstep(0.25, 0.7, ledge)) * split;
+    let grey = mix(vec3f(0.08, 0.09, 0.065), vec3f(0.22, 0.225, 0.19), ledge) * split;
+    soil.color = mix(soil.color, mix(grey, pale, spot.shares.y), bare);
+  }
   // The pictures lie flat on the land: their x is x, and their y is z.
-  let near = exp(-far / 60.0);
+  let near = exp(-far / 60.0) * smoothstep(SLOPES_END, SLOPES_END * 0.6, far);
   let normal = normalize(up + vec3f(-soil.slope.x, 0.0, -soil.slope.y) * -1.5 * near);
   let open = openAt(in.place, spot.beside, up) * mix(1.0, soil.open, near);
   let color = soil.color * (0.8 + 0.4 * broad) * mix(1.0, 0.6, spot.wet);
