@@ -75,7 +75,11 @@ export class Ground implements Drawing {
     pass.setBindGroup(1, this.land.group);
     pass.setVertexBuffer(0, this.corners);
     pass.setIndexBuffer(this.list, 'uint16');
-    for (let slot = 0; slot < SLOTS; slot++) if (this.land.ring.counts[slot] > 0) {
+    // From near to far: a hill hides the land behind it before that is painted. The first piece lies behind the camera.
+    const first = Math.floor(this.land.numbers[0] / CHUNK) + SLOTS - 1;
+    for (let k = 0; k < SLOTS; k++) {
+      const slot = (first + k) % SLOTS;
+      if (!(this.land.ring.counts[slot] > 0)) continue;
       const far = this.land.farTo(slot);
       let part = this.parts[0];
       for (const one of this.parts) if (far >= one.from) part = one;
