@@ -37,8 +37,8 @@ const MARSH: Look = {
 /** Deep blue evening: the last light comes from behind the old trees, and what glows on the ground is brighter than the sky. */
 const TWILIGHT: Look = {
   sunYaw: 0.74, sunPitch: 0.135,
-  zenith: [0.035, 0.07, 0.18], horizon: [0.09, 0.17, 0.33], sunHaze: [0.2, 0.26, 0.42], sun: [1.15, 1, 0.78], depth: [0.03, 0.05, 0.1],
-  sunLight: [1.25, 1.6, 2.4], bounce: [0.09, 0.14, 0.22],
+  zenith: [0.1, 0.17, 0.36], horizon: [0.13, 0.23, 0.42], sunHaze: [0.2, 0.26, 0.42], sun: [1.15, 1, 0.78], depth: [0.03, 0.05, 0.1],
+  sunLight: [1.7, 2.15, 3.1], bounce: [0.26, 0.36, 0.5],
   haze: 190, mist: 0.75, mistHigh: 2, roof: 0.9, leafLight: 0.8, wind: 0.2, exposure: 1.35, night: 1,
 };
 

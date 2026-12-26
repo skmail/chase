@@ -212,3 +212,25 @@ index 9b88592..8d5d218 100644
      const [a, again, b] = [makeChunk({ chunk: number, stays: staysNow() }), makeChunk({ chunk: number, stays: staysNow() }), makeChunk({ chunk: number + 1, stays: staysNow() })];
      assert.deepEqual(a, again);
      for (let u = 0; u < wide; u++) assert.equal(a.land[(48 * wide + u) * 4], b.land[u * 4]);
+--- a/src/game/look.ts
++++ b/src/game/look.ts
+@@ -1,6 +1,6 @@
+ import type { Look } from '../engine/render/look.ts';
+ import { smooth } from './world/noise.ts';
+-import { plainPlace, ROUND, sharesAt, WORLD_LENGTH } from './world/worlds.ts';
++import { plainPlace, ROUND_LENGTH, sharesAt, startOf } from './world/worlds.ts';
+ 
+ /** Early morning in a green wood: the sun comes low through the crowns, warm on cool green shade, and mist lies on the ground. */
+ const FOREST: Look = {
+@@ -55,9 +55,8 @@
+ 
+ /** How much of each of LOOKS lights a place. */
+ export function lightAt(s: number): number[] {
+-  const place = plainPlace(s) / WORLD_LENGTH;
+-  const round = place - Math.floor(place / ROUND.length) * ROUND.length;
+-  const into = (round - ROUND.indexOf('canyon')) * WORLD_LENGTH;
++  const place = plainPlace(s);
++  const into = place - Math.floor(place / ROUND_LENGTH) * ROUND_LENGTH - startOf('canyon');
+   const gate = smooth(CLIMBS.from, CLIMBS.to, into) * smooth(CLIMBS.gone, CLIMBS.down, into);
+   return [...sharesAt(s).map((share) => share * (1 - gate)), gate];
+ }

@@ -7,7 +7,7 @@ process.on('uncaughtException', async (error) => { console.error(error.message);
 const page = await browser.newPage();
 page.on('pageerror', (error) => console.error(error.message));
 await page.route('**/quiet.html', (route) => route.fulfill({ contentType: 'text/html', body: '<title>sound</title>' }));
-await page.goto('http://localhost:5181/quiet.html');
+await page.goto(`http://localhost:${process.env.PORT ?? 5181}/quiet.html`);
 const base64 = await page.evaluate(async ({ from, long, list, manifest, solo }) => {
   // SOLO=river,leaves: all other sounds are silent.
   const only = (files) => (solo ? Object.fromEntries(Object.entries(files).map(([name, buffer]) => [name, solo.split(',').some((one) => name.startsWith(one)) ? buffer : new AudioBuffer({ length: buffer.length, sampleRate: buffer.sampleRate })])) : files);
