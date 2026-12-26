@@ -4,7 +4,7 @@ import type { Look } from '../engine/render/look.ts';
 const FOREST: Look = {
   sunYaw: 0.24, sunPitch: 0.62,
   zenith: [0.3, 0.46, 0.58], horizon: [0.36, 0.46, 0.42], sunHaze: [0.74, 0.62, 0.38], sun: [1.3, 1.15, 0.85], depth: [0.2, 0.24, 0.18],
-  sunLight: [6.4, 5.4, 4], bounce: [0.2, 0.2, 0.1],
+  sunLight: [6.4, 5.4, 4], bounce: [0.36, 0.4, 0.23],
   haze: 290, mist: 0.7, mistHigh: 3, roof: 1.15, leafLight: 0.9, wind: 0.3, exposure: 0.92, night: 0,
 };
 

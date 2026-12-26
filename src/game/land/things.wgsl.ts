@@ -350,7 +350,7 @@ fn coverOf(alpha: f32, uv: vec2f, place: vec3f) -> f32 {
 fn natural(color: vec3f, own: f32) -> vec3f {
   let green = saturate((color.g - max(color.r * 0.96, color.b * 1.02)) / (color.g + 0.001) * 7.0);
   let bright = dot(color, vec3f(0.2126, 0.7152, 0.0722));
-  let olive = mix(vec3f(bright), color, 0.8) * mix(vec3f(0.88, 0.8, 0.5), vec3f(1.12, 0.84, 0.46), smoothstep(0.55, 1.0, own)) * (0.5 + 0.5 * fract(own * 7.3));
+  let olive = mix(vec3f(bright), color, 0.8) * mix(vec3f(0.74, 0.86, 0.46), vec3f(1.02, 0.9, 0.44), smoothstep(0.55, 1.0, own)) * (0.5 + 0.5 * fract(own * 7.3));
   return mix(color * (0.82 + 0.36 * own), olive, green);
 }
 
@@ -383,7 +383,7 @@ fn bladeAt(in: Leafy) -> Blade {
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
-  let warm = color * vec3f(1.1, 1.2, 0.45) + vec3f(0.006, 0.008, 0.001);
+  let warm = color * vec3f(0.92, 1.22, 0.4) + vec3f(0.006, 0.008, 0.001);
   let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + in.sky) + lampOf(color, in.traits.z) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.traits.w)
     // The skin of a leaf is wax. A card has two sides, and the one that we see has the gloss.
     + waxed(normal, in, sun);
