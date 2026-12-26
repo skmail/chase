@@ -1,4 +1,4 @@
-import type { AudioOut, SoundPlace } from '../../engine/audio/audio-out.ts';
+import type { AudioOut, SoundPlace, Source } from '../../engine/audio/audio-out.ts';
 import type { EchoInput } from '../../engine/audio/echo.ts';
 import type { Camera } from '../../engine/camera/camera.ts';
 import { GAZELLE, LION, LIONESS } from '../chase/build.ts';
@@ -7,15 +7,17 @@ import { CHARGE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
 import type { Runner } from '../chase/runner.ts';
 import { breaksOutAt, LANE, PACE as HERD_PACE, RUN, runAfter, stampedesIn } from '../life/stampede.ts';
-import { hash } from '../world/noise.ts';
+import { hash, smooth } from '../world/noise.ts';
+import { fallOf, riverNear } from '../world/forms.ts';
 import { waterAt, wayX } from '../world/land.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
-import { BEDS, TAKES, type BedName, type TakeName } from './takes.ts';
+import { BEDS, TAKES, WATERS, type BedName, type TakeName, type WaterName } from './takes.ts';
 
-export type SoundFiles = Record<TakeName | BedName, AudioBuffer>;
-const NAMES: readonly (TakeName | BedName)[] = [...(Object.keys(TAKES) as TakeName[]), ...BEDS];
+type Name = TakeName | BedName | WaterName;
+export type SoundFiles = Record<Name, AudioBuffer>;
+const NAMES: readonly Name[] = [...(Object.keys(TAKES) as TakeName[]), ...BEDS, ...WATERS];
 
 export async function readSounds(context: BaseAudioContext): Promise<SoundFiles> {
   const read = await Promise.all(NAMES.map(async (name) => {
@@ -48,6 +50,8 @@ const ECHO_LEVELS: readonly Shares[] = [[0.34, 0.05, 0.1, 0.16, 0.5], [0, 0, 0.5
 /** How often a foot comes down on leaves and twigs, and on gravel. */
 const TWIGS: Shares = [0.4, 0.06, 0, 0.08, 0.35];
 const GRAVEL: Shares = [0, 0, 1, 0, 0];
+/** Running water: its level, the metres up to which it is loudest, and the metres of the way at which it is not heard any more. */
+const WATER = { fall: { gain: 2.4, near: 20, far: 170 }, river: { gain: 1.3, near: 6, far: 70 } };
 const SLOW = 0.4;
 const FAST = 0.05;
 
@@ -92,6 +96,9 @@ export class ChaseSound {
   private planned = 0;
   /** Seconds of a picture, as a calm mean. */
   private picture = 1 / 60;
+  private readonly fall: Source;
+  private readonly river: Source;
+  private readonly bed = { d: 0, s: 0, y: 0 };
   private gap = 0;
   /** The lion that is behind the gazelle now, and how tired it is. */
   private hunter: Tread;
@@ -108,6 +115,8 @@ export class ChaseSound {
     this.out = out;
     this.files = files;
     this.beds = BEDS.map((name) => [name, out.addBed(files[name])] as const);
+    this.fall = out.addSource(files.waterfall, WATER.fall.near);
+    this.river = out.addSource(files.river, WATER.river.near);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
     this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, RUNS_FROM.lion), take: 'paws', gain: 0.34, mouth: { x: 0, y: 0, s: 0 } };
     this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS), take: 'paws', gain: 0.3, mouth: { x: 0, y: 0, s: 0 } };
@@ -126,6 +135,7 @@ export class ChaseSound {
     this.out.hear(camera);
     this.pace = 0.12 + 0.88 * chase.hunter.pace;
     this.setBeds(chase.hunter.run);
+    this.setWaters(chase.s);
     this.hunter = chase.hunter.run === chase.lion ? this.lion : this.lioness;
     this.weary = chase.hunter.weary;
     for (const tread of [this.lion, this.lioness, this.gazelle]) this.setMouth(tread);
@@ -159,6 +169,24 @@ export class ChaseSound {
       else level.setTargetAtTime(this.level(BED_LEVELS[name]) * (name === 'leaves' ? gust : 1), now, SLOW);
     }
     for (const [k, level] of this.echoes.entries()) level.setTargetAtTime(this.level(ECHO_LEVELS[k]), now, SLOW);
+  }
+
+  private setWaters(s: number): void {
+    const now = this.out.context.currentTime;
+    const { fall, river, bed } = this;
+    const at = fallOf(s);
+    fall.place.x = wayX(at.s) + at.d;
+    fall.place.y = at.foot + 1;
+    fall.place.s = at.s;
+    // Another fall takes the source only where none is heard.
+    fall.level.setTargetAtTime(WATER.fall.gain * smooth(WATER.fall.far, WATER.fall.far * 0.5, Math.abs(at.s - s)), now, SLOW);
+    const isNear = riverNear(s, bed);
+    if (isNear) {
+      river.place.x = wayX(bed.s) + bed.d;
+      river.place.y = bed.y;
+      river.place.s = bed.s;
+    }
+    river.level.setTargetAtTime(isNear ? WATER.river.gain * smooth(WATER.river.far, WATER.river.far * 0.4, Math.abs(bed.s - s)) : 0, now, SLOW);
   }
 
   private setMouth({ runner, mouth }: Tread): void {

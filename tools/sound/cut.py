@@ -28,11 +28,14 @@ CUTS = {
     'frog': ('frogs', [2.50, 3.42], 0.85, 90, 4000),
     'cricket': ('crickets', [0.13, 0.58, 1.01, 1.53, 1.98, 2.46, 2.94, 3.42], 0.3, 2000, 5800),
 }
+# A bed is around the listener. The last two are water, which has a place in the world.
 BEDS = {
     'forest': ('world-forest', 250, 9000), 'grassland': ('world-grassland', 120, 9000), 'canyon': ('world-canyon', 60, 8000),
     'marsh': ('world-marsh', 100, 9000), 'twilight': ('world-twilight', 100, 9000),
     'leaves': ('leaves', 80, 4500), 'air': ('air', 45, 1200), 'rustle': ('rustle', 250, 4200),
+    'waterfall': ('waterfall', 45, 4200), 'river': ('river', 120, 4500),
 }
+WATERS = ('waterfall', 'river')
 
 def read(name, sides=1):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ROOT / f'scratch/sound/takes/{name}.mp3', '-ac', str(sides), '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
@@ -83,7 +86,10 @@ export const TAKES = {{
 }} as const;
 export type TakeName = keyof typeof TAKES;
 
-export const BEDS = [{', '.join(f"'{name}'" for name in BEDS)}] as const;
+export const BEDS = [{', '.join(f"'{name}'" for name in BEDS if name not in WATERS)}] as const;
 export type BedName = (typeof BEDS)[number];
+/** Loops with a place in the world. */
+export const WATERS = [{', '.join(f"'{name}'" for name in WATERS)}] as const;
+export type WaterName = (typeof WATERS)[number];
 """)
 if failed: sys.exit('FAILED: ' + '; '.join(failed))

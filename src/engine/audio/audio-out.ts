@@ -25,6 +25,8 @@ const GLIDE = 0.03;
 
 interface Voice { panner: PannerNode; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number }
 
+export interface Source { readonly panner: PannerNode; readonly place: SoundPlace; readonly level: AudioParam }
+
 /** The ears are the camera. All sounds go through one mix that cannot get too loud. */
 export class AudioOut {
   readonly context: BaseAudioContext;
@@ -32,6 +34,7 @@ export class AudioOut {
   private readonly master: GainNode;
   private readonly sent: GainNode;
   private readonly voices: Voice[];
+  private readonly sources: Source[] = [];
   private readonly ears: [x: number, y: number, z: number] = [0, 0, 0];
 
   constructor(context: BaseAudioContext, level: number) {
@@ -79,6 +82,19 @@ export class AudioOut {
     return gain.gain;
   }
 
+  /** A loop with a place in the world, like water. It is as loud as the recording up to `near` metres. Change its `place` and its `level`. */
+  addSource(buffer: AudioBuffer, near: number): Source {
+    const { context } = this;
+    const panner = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: near, rolloffFactor: 1.4 });
+    const gain = new GainNode(context, { gain: 0 });
+    const node = new AudioBufferSourceNode(context, { buffer, loop: true });
+    node.connect(gain).connect(panner).connect(this.master);
+    node.start();
+    const source: Source = { panner, place: { x: 0, y: 0, s: 0 }, level: gain.gain };
+    this.sources.push(source);
+    return source;
+  }
+
   /** Seconds that the loudspeaker needs: long with a wireless one. */
   private late(): number { return (this.context as Partial<AudioContext>).outputLatency ?? 0; }
 
@@ -110,10 +126,11 @@ export class AudioOut {
     listener.forwardY.setTargetAtTime(Math.sin(pitch), now, GLIDE);
     listener.forwardZ.setTargetAtTime(-Math.cos(yaw) * flat, now, GLIDE);
     for (const voice of this.voices) if (voice.until > now) this.put(voice, GLIDE);
+    for (const source of this.sources) this.put(source, GLIDE);
   }
 
   /** Relative to the camera, so an endless world stays exact. */
-  private put({ panner, place }: Voice, glide: number): void {
+  private put({ panner, place }: Pick<Voice, 'panner' | 'place'>, glide: number): void {
     const now = this.context.currentTime;
     const { positionX, positionY, positionZ } = panner;
     const [x, y, z] = [place.x - this.ears[0], place.y - this.ears[1], -place.s - this.ears[2]];

@@ -89,8 +89,9 @@ One line for each system, in its final form. **Build a system only when its box 
     zebra, horse, duck, frog and snake. What fits no world is requested from the library, never modelled here.
     Done 2026-12-26: `src/game/life/stampede.ts`, herds that break out ahead of the chase and run beside it for 12 s (zebras in the grass and the canyon, deer in the
     twilight). Each round of the worlds finds its own free lane, and nothing large is planted in it.
-  - [ ] 5c. A full 3D sound system: takes from ElevenLabs in `scratch/sound/takes`, checked with
+  - [x] 5c. A full 3D sound system: takes from ElevenLabs in `scratch/sound/takes`, checked with
     `scratch/sound/measure.py`. Each step sounds when its paw lands, birds sit in trees, beds blend with the shares of the worlds.
+    The waterfall and the rivers are sources with a place, herds thunder past, and a fresh lion roars when it breaks out.
   - [x] 5d. The entrance, after 5b, one take without a cut: the lion creeps between the trees, the camera glides past its shoulder and shows a
     mixed group of deer that graze with the gazelle, a head comes up, the lion bursts out, all flee in all directions, it picks the gazelle, and the
     camera falls in behind them: the chase starts.

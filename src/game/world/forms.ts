@@ -237,6 +237,21 @@ export function flowAt(s: number, out: [number, number]): [number, number] {
   return out;
 }
 
+/** The nearest running water, as a place to hear it: metres beside the way go to `out`, then metres along it, and its height. False where there is none. */
+export function riverNear(s: number, out: { d: number; s: number; y: number }): boolean {
+  let near = Infinity;
+  for (const { s: middle, side, kind, level } of formsOf(s).rivers) {
+    const away = Math.abs(s - middle);
+    if (away >= near || away > SWING.end + 30) continue;
+    near = away;
+    out.y = level;
+    // One that crosses is heard at its ford, and the other one goes along with the listener.
+    out.s = kind === 'across' ? middle : clamp(s + 6, middle - SWING.end + 20, middle + SWING.end - 20);
+    out.d = kind === 'across' ? 0 : swingOf(out.s - middle) * side;
+  }
+  return near < Infinity;
+}
+
 /** The water that a camera looks at: the height of the nearest one ahead, as a plane for its mirror. */
 export function mirrorAt(s: number): number {
   const { rivers, lakes, scarp, lagoon } = formsOf(s);
