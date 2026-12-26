@@ -60,7 +60,7 @@ export const LION: Build = {
   narrow: { front: 0.075, hind: 0.085 }, ahead: { front: 0.03, hind: -0.06 },
   lift: { front: 0.334, hind: 0.254 }, lead: { front: 0.023, hind: 0.101 }, curl: { front: 1.25, hind: 1 },
   toe: { ahead: 0.13, down: 0.09 }, rollOff: 0.75,
-  low: 0.17, bob: 0.035, rock: 0.19, coil: 0.44, stretch: 0,
+  low: 0.17, bob: 0.035, rock: 0.1, coil: 0.44, stretch: 0,
   blade: { slide: 0.07, rise: 0.035 },
   neck: { low: -0.42, head: 0.1 }, tail: { lift: 0.35, wave: 0.16, curve: -0.02 },
   lean: 0.85, mostLean: 0.55, skid: 0.16,
@@ -70,7 +70,7 @@ export const LION: Build = {
 /** Smaller and lighter than the male, and faster on her feet. */
 export const LIONESS: Build = {
   ...LION, lead: { front: 0.128, hind: 0.006 }, nose: 1.11, rump: 0.67, stride: 4.35,
-  narrow: { front: 0.066, hind: 0.075 }, stance: { front: 0.345, hind: 0.411 }, snatch: 0.05, ahead: { front: 0.099, hind: -0.074 }, lift: { front: 0.34, hind: 0.149 }, toe: { ahead: 0.115, down: 0.079 }, low: 0.16, bob: 0.035, coil: 0.634,
+  narrow: { front: 0.066, hind: 0.075 }, stance: { front: 0.345, hind: 0.411 }, snatch: 0.05, ahead: { front: 0.099, hind: -0.074 }, lift: { front: 0.34, hind: 0.149 }, toe: { ahead: 0.115, down: 0.079 }, low: 0.16, bob: 0.035, rock: 0.16, coil: 0.634,
   legs: { front: { bulge: 1, follow: 0.55, fold: 1.6 }, hind: { bulge: -1, follow: 0.75, fold: 1.76 } },
 };
 
