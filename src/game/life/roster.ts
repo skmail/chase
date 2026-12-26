@@ -19,6 +19,12 @@ const KEPT = 24;
 export class Roster {
   private readonly blocks = new Map<number, Block[]>();
   private readonly planned = new Map<number, Member[]>();
+  /** The first piece of land in which a species lives. */
+  private readonly since = new Map<number, number>();
+  /** After the last piece of land that is there. */
+  end = -Infinity;
+
+  comes(species: number, chunk: number): void { this.since.set(species, chunk); }
 
   /** Reads what stands in a new piece of land. */
   learn({ chunk, things, count }: Chunk): void {
@@ -29,6 +35,7 @@ export class Roster {
       if (reach) found.push({ x: things[o], s: chunk * CHUNK - things[o + 2], reach: reach * things[o + 3] });
     }
     this.blocks.set(chunk, found);
+    this.end = Math.max(this.end, chunk + 1);
     for (const old of this.blocks.keys()) if (Math.abs(old - chunk) > KEPT) { this.blocks.delete(old); this.planned.delete(old); }
   }
 
@@ -51,7 +58,8 @@ export class Roster {
       }
     }
     for (const one of stampedesIn(chunk * CHUNK, (chunk + 1) * CHUNK)) if (Math.floor(one.s / CHUNK) === chunk) members.push(...runnersOf(one));
-    this.planned.set(chunk, members);
-    return members;
+    const here = members.filter(({ species }) => chunk >= (this.since.get(species) ?? -Infinity));
+    this.planned.set(chunk, here);
+    return here;
   }
 }

@@ -33,7 +33,7 @@ A picture is good enough when all of these are true:
 
 After each part, compare pictures from several sides with this list, and correct the weakest point first.
 
-Players download no objects: their browser builds each object from the code in workers and keeps it on the device (`src/game/objects/make-object.ts`). Finished objects are never in git or in a build. The chase starts when the first world is built. The other worlds are built during the chase, and the world before one that is not ready lasts longer: `setStays` and `openDoor` in `src/game/world/worlds.ts`, `needsOf` in `needs.ts`, rule in `tests/first-visit.test.ts`. Phones get their own picture formats, made on the device (`build/phone-pictures.ts`). `bun run bake` lays them in `.baked/` only for the tests, the tools and the dev server.
+Players download no objects: their browser builds each object from the code in workers and keeps it on the device (`src/game/objects/object-source.ts`, the workers in `build/workshop.ts`). Finished objects are never in git or in a build. The chase starts when all shapes of the first world are there. Only what is near or would visibly change has its sharp pictures by then (`FIRST_SHARP`); the others get theirs softly during the chase, and then come the animals beside the way. The other worlds are built after that, and the world before one that is not ready lasts longer: `setStays` and `openDoor` in `src/game/world/worlds.ts`, `needsOf` in `needs.ts`, rule in `tests/first-visit.test.ts`. Phones get their own picture formats, made on the device (`build/phone-pictures.ts`). `bun run bake` lays them in `.baked/` only for the tests, the tools and the dev server.
 
 ## Commands
 

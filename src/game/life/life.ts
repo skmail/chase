@@ -91,10 +91,11 @@ export class Life implements Drawing {
     this.world = options.world;
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     this.buffer = device.createBuffer({ label: 'life', size: this.sorted.byteLength, usage });
+    for (const species of SPECIES.keys()) this.roster.comes(species, Infinity);
     this.add(options.loaded);
   }
 
-  /** New species, also during play: none of them is in the land yet. */
+  /** New species, also during play: then they live only in the land that comes after, so none of them stands there at once. */
   add(loaded: readonly LoadedThing[]): void {
     const { device, pipelines } = this;
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
@@ -106,7 +107,9 @@ export class Life implements Drawing {
       device.queue.writeBuffer(matrices, 0, HEAD);
       device.queue.writeBuffer(matrices, HEAD.byteLength, bytes.subarray(start, start + length));
       const group = device.createBindGroup({ label: `life ${head.id}`, layout: pipelines.bones, entries: [matrices, this.buffer].map((buffer, binding) => ({ binding, resource: { buffer } })) });
-      this.kinds[LIFE_OBJECTS.indexOf(head.id as ObjectId)] = { parts: levels, group, moves: rig.moves, bones: rig.boneCount, high: Math.max(head.max[1], 0.55) };
+      const species = LIFE_OBJECTS.indexOf(head.id as ObjectId);
+      this.roster.comes(species, this.roster.end);
+      this.kinds[species] = { parts: levels, group, moves: rig.moves, bones: rig.boneCount, high: Math.max(head.max[1], 0.55) };
     }
   }
 

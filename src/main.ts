@@ -11,10 +11,11 @@ import { runLoad, type LoadStage } from './engine/load/run-load.ts';
 import { FrameLoop } from './engine/loop/frame-loop.ts';
 import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
-import { ChaseScene, FIRST_OBJECTS, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
+import { ChaseScene, FIRST_OBJECTS, FIRST_SHARP, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
+import type { BakedObject } from './game/objects/baked-file.ts';
 import { START } from './game/chase/entrance-times.ts';
-import type { ObjectId } from './game/objects/catalogue.ts';
 import { NAMES } from './game/objects/names.ts';
+import { ObjectSource } from './game/objects/object-source.ts';
 import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
 import { needsOf } from './game/world/needs.ts';
@@ -46,6 +47,9 @@ let device: GPUDevice;
 let pictures: Pictures;
 let renderer: Renderer;
 let files: SceneFiles;
+let objects: ObjectSource;
+/** The objects that came with small pictures. */
+let later: Map<string, Promise<BakedObject>>;
 let pipelines: ScenePipelines;
 let scene: ChaseScene;
 let sound: ChaseSound;
@@ -60,34 +64,28 @@ const loop = new FrameLoop((seconds) => {
   if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
 }, profiler, START);
 
-/** Each object that is built has five workers of its own and needs much memory, and a phone closes a page that takes too much. */
-const mostBuilders = (): number => (pictures === 'phone' ? 1 : Math.min(Math.max(Math.floor((navigator.hardwareConcurrency || 2) / 3), 1), 4));
-
-async function build(wanted: readonly ObjectId[], builders: number, report?: (part: number, text: string) => void): Promise<SceneFiles> {
-  const made: SceneFiles = new Map();
-  const ids = [...wanted];
-  const next = async (): Promise<void> => {
-    for (let id = ids.shift(); id; id = ids.shift()) {
-      report?.(made.size / wanted.length, `Making ${NAMES[id]} · ${made.size + 1} of ${wanted.length}`);
-      made.set(id, await pool.run('make object', { id, pictures }));
-    }
-  };
-  await Promise.all(Array.from({ length: builders }, next));
-  return made;
-}
-
-/** The first visit builds the first world here, which takes a while, and the others during the chase. The next visits find all of them on the device. */
+/** On the first visit the chase begins when all shapes of the first world are there. Its pictures become sharp during the chase, and then come the animals beside the way and the other worlds. */
 async function makeObjects(report: (part: number, text: string) => void): Promise<void> {
   const all = [...new Set(SCENE_OBJECTS)];
-  const missing = await pool.run('find missing objects', { ids: all, pictures });
-  files = await build(missing.length > 0 ? FIRST_OBJECTS : all, mostBuilders(), report);
+  objects = await ObjectSource.open(pool, pictures, all);
+  const wanted = objects.isFirstVisit ? FIRST_OBJECTS : all;
+  report(0, 'Making the forest');
+  ({ objects: files, later } = await objects.begin(wanted, FIRST_SHARP, (id, made) => { report(made / wanted.length, `${NAMES[id]} · ${made} of ${wanted.length}`); }));
 }
 
-/** During the chase, with half of the builders: the pictures go first. A world that cannot be built never opens, and the chase stays in the one before it. */
+/** In the order in which they are seen. An object that fails keeps its small pictures for this visit. */
+async function sharpen(): Promise<void> {
+  await Promise.all([...later].map(async ([id, whole]) => {
+    try { scene.sharpen(await whole); } catch (error) { console.error(`[objects] ${id} stays without its sharp pictures.`, error); }
+  }));
+}
+
+/** A world that cannot be built never opens, and the chase stays in the one before it. */
 async function makeOtherWorlds(): Promise<void> {
+  await sharpen();
   for (const [number, world] of ROUND.entries()) {
     const ids = needsOf(world).filter((id) => !files.has(id));
-    if (ids.length > 0) scene.open(number, await build(ids, Math.max(Math.floor(mostBuilders() / 2), 1)));
+    if (ids.length > 0) scene.open(number, await objects.whole(ids));
   }
   await pool.run('forget old objects', pictures);
 }
@@ -165,7 +163,7 @@ try {
   screen.hide();
   profiler.reset();
   loop.start();
-  makeOtherWorlds().catch((error: unknown) => { console.error('[objects] the next world cannot be built, so the chase stays where it is.', error); });
+  makeOtherWorlds().catch((error: unknown) => { console.error('[objects] the next world cannot be built, so the chase stays where it is.', error); }).finally(() => { objects.close(); });
 } catch (error) {
   console.error(error);
   screen.fail(`The game could not load. ${error instanceof Error ? error.message : String(error)}`);

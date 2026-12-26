@@ -1,13 +1,30 @@
 // What a player gets: the production build in a browser with an empty device, then a second visit. Seconds until the first picture, what was downloaded, and errors.
 //   bun run build && node scratch/first-visit.mjs
+// PHONE=1: the screen of a phone, and a card that reads only the pictures of phones, so that the game builds as on a phone. The computer keeps its own speed: CDP cannot
+// slow workers down, so the seconds compare two versions of the game and are never the seconds of a phone. OUT=folder: another build than dist, to compare in turns.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { execSync } from 'node:child_process';
 import { preview } from 'vite';
-const server = await preview({ preview: { port: 5197, strictPort: true }, logLevel: 'error' });
+/** Of all processes of this browser: seconds of the processor, and megabytes in memory now. */
+function usage(device) {
+  const rows = execSync('ps -axo pid=,ppid=,rss=,time=,command=', { maxBuffer: 2 ** 26 }).toString().split('\n').map((row) => row.trim().split(/\s+/));
+  const root = rows.find((row) => row.join(' ').includes(device) && !row.join(' ').includes('--type='))?.[0];
+  const own = rows.filter((row) => row[0] === root || row[1] === root);
+  const seconds = (text) => text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+  const page = own.filter((row) => row.join(' ').includes('--type=renderer'));
+  return { cpu: own.reduce((sum, row) => sum + seconds(row[3]), 0), page: Math.max(0, ...page.map((row) => row[2] / 1024)) };
+}
+const server = await preview({ build: { outDir: process.env.OUT ?? 'dist' }, preview: { port: 5197, strictPort: true }, logLevel: 'error' });
 const device = fs.mkdtempSync(path.join(os.tmpdir(), 'visit-'));
-const browser = await chromium.launchPersistentContext(device, { channel: 'chromium', headless: true, viewport: { width: 1280, height: 720 }, args: ['--enable-gpu', '--use-angle=metal', '--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launchPersistentContext(device, { channel: 'chromium', headless: true, ...(process.env.PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } }), args: ['--enable-gpu', '--use-angle=metal', '--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required'] });
+if (process.env.PHONE) await browser.addInitScript(() => {
+  const real = Object.getOwnPropertyDescriptor(GPUAdapter.prototype, 'features').get;
+  Object.defineProperty(GPUAdapter.prototype, 'features', { get() { return new Set([...real.call(this)].filter((name) => !name.startsWith('texture-compression-bc'))); } });
+});
+console.log(`load average ${os.loadavg().map((n) => n.toFixed(1)).join(' ')}, ${process.env.PHONE ? 'phone' : 'desktop'} form, build in ${process.env.OUT ?? 'dist'}`);
 for (const visit of ['first', 'second']) {
   const page = await browser.newPage();
   let bytes = 0;
@@ -17,14 +34,16 @@ for (const visit of ['first', 'second']) {
   const start = performance.now();
   await page.goto('http://localhost:5197/');
   let last = '';
+  const before = usage(device);
+  let most = 0;
+  const peak = setInterval(() => { most = Math.max(most, usage(device).page); }, 1000);
   for (;;) {
     const state = await page.evaluate(() => { const l = document.querySelector('#loading'); return l ? { part: l.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), failed: l.dataset.failed, text: l.querySelector('p').textContent } : null; });
     if (!state || state.failed) { if (state) console.log('FAILED', state.text); break; }
-    const minute = Math.floor((performance.now() - start) / 20000);
-    if (`${minute}` !== last) { last = `${minute}`; console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${state.part} % ${state.text}`); await page.screenshot({ path: 'scratch/shots/visit-loading.png' }); }
-    await page.waitForTimeout(500);
+    if (state.text !== last) { last = state.text; console.log(`${((performance.now() - start) / 1000).toFixed(1)} s: ${state.part} % ${state.text}`); }
+    await page.waitForTimeout(100);
   }
-  console.log(`${visit} visit: ${((performance.now() - start) / 1000).toFixed(1)} s, ${(bytes / 2 ** 20).toFixed(1)} MB downloaded`);
+  console.log(`${visit} visit: ${((performance.now() - start) / 1000).toFixed(1)} s, ${(bytes / 2 ** 20).toFixed(1)} MB downloaded, ${(usage(device).cpu - before.cpu).toFixed(0)} s of the processor, page at most ${most.toFixed(0)} MB`);
   await page.waitForTimeout(3000);
   // FOLLOW=240: the chase goes on while the other worlds are built. Pictures in a second, the longest one, and how many objects the device has.
   if (visit === 'first') for (let t = 0; t < Number(process.env.FOLLOW ?? 0); t += 20) {
@@ -39,9 +58,11 @@ for (const visit of ['first', 'second']) {
       };
       requestAnimationFrame(next);
     })));
-    await page.screenshot({ path: `scratch/shots/follow-${t}.png` });
+    await page.screenshot({ timeout: 120000, path: `scratch/shots/follow-${t}.png` });
   }
-  await page.screenshot({ path: `scratch/shots/visit-${visit}.png` });
+  if (process.env.FOLLOW && visit === 'first') console.log(`page at most ${most.toFixed(0)} MB with the chase`);
+  clearInterval(peak);
+  await page.screenshot({ timeout: 120000, path: `scratch/shots/visit-${visit}.png` });
   await page.close();
 }
 await browser.close();

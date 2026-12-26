@@ -126,6 +126,12 @@ export class Things implements Drawing {
     this.grown = { parts, orders, group: this.group('choose things', this.pipelines.choose.group, [this.kindBuffer, this.land.things, parts, this.counts, this.starts, this.lists, orders]) };
   }
 
+  /** Leaves have other corners when they are cut to their sharp pictures. */
+  recount(): void {
+    for (const { part, number } of this.ordered) this.parts[number * 4] = part.count;
+    this.device.queue.writeBuffer(this.grown!.parts, 0, new Uint32Array(this.parts));
+  }
+
   private make(label: string, size: number, usage: number): GPUBuffer { return this.device.createBuffer({ label, size, usage }); }
   private group(label: string, layout: GPUBindGroupLayout, buffers: GPUBuffer[]): GPUBindGroup {
     return this.device.createBindGroup({ label, layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });

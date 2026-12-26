@@ -37,8 +37,10 @@ import { openDoor, ROUND, setStays, WAITS } from './world/worlds.ts';
 /** What stands in the worlds of the chase. */
 const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
 export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
-/** What the chase cannot begin without: the first world is always there. */
-export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>(['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...needsOf(ROUND[0])])];
+/** What the chase cannot begin without: the first world, before animals live beside the way. */
+export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>(['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...needsOf(ROUND[0]).filter((id) => !LIFE_OBJECTS.includes(id))])];
+/** Those that are seen from near at the start, the ground, which is drawn into its pictures only once, and the plants whose change from small to sharp pictures can be seen (scratch/sharpen.mjs). */
+export const FIRST_SHARP: ReadonlySet<ObjectId> = new Set<ObjectId>(['lion', 'gazelle', ...GROUND_KINDS, 'forest-grass', 'fern', 'bracken']);
 /** Metres after the land that is there already at which a new world may begin: rivers, herds and slopes look so far ahead. */
 const LOOKS_AHEAD = 260;
 /** Milliseconds of a picture that the objects of a new world may take on their way to the card. */
@@ -119,6 +121,9 @@ export class ChaseScene {
     return file;
   }
 
+  /** The card has it now, so only its head stays in the memory of the page. */
+  private forget(id: ObjectId): void { this.given.files.set(id, { head: this.file(id).head, bytes: new Uint8Array() }); }
+
   /** Load work on the main thread, in small steps. */
   *load(): Generator<void, void> {
     const { loader, given: { device, renderer, pipelines, files } } = this;
@@ -136,6 +141,7 @@ export class ChaseScene {
     this.animals.dress();
     this.things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
     const beasts = yield* this.bring(LIFE_OBJECTS.filter((id) => files.has(id)), LIFE_LEVELS);
+    for (const id of files.keys()) this.forget(id);
     this.life = new Life(device, pipelines.life, { world: this.land.group, loaded: beasts });
     for (const chunk of this.early.splice(0)) this.life.learn(chunk);
     this.flecks = new Flecks(device, pipelines.flecks, this.land.group);
@@ -163,7 +169,14 @@ export class ChaseScene {
     const beasts = yield* this.bring(ids.filter((id) => LIFE_OBJECTS.includes(id)), LIFE_LEVELS);
     this.things!.add(things);
     this.life!.add(beasts);
-    openDoor(world - 1, this.ring.end + LOOKS_AHEAD);
+    for (const id of ids) this.forget(id);
+    if (world > 0) openDoor(world - 1, this.ring.end + LOOKS_AHEAD);
+  }
+  /** During play: the same object with its sharp pictures. */
+  sharpen(object: BakedObject): void { this.coming.push(this.sharpening(object)); }
+  private *sharpening(object: BakedObject): Generator<void, void> {
+    yield* this.loader.renew(object);
+    this.things!.recount();
   }
   private bringWorlds(): void {
     const until = performance.now() + BRINGS;
@@ -181,6 +194,7 @@ export class ChaseScene {
   at(seconds: number, camera: Camera, look: Float32Array): void {
     const { chase, ring, land } = this;
     if (this.coming.length > 0) this.bringWorlds();
+    this.loader.sharpen();
     chase.at(seconds);
     ring.follow(chase.s);
     land!.bring();

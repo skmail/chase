@@ -1,7 +1,8 @@
 import { packBaked, unpackBaked, type BakedObject } from './baked-file.ts';
 import type { Pictures } from '../../engine/gpu/open-gpu.ts';
-import { buildObject } from './build/build-object.ts';
+import { putTogether } from './build/put-together.ts';
 import { forPhones } from './build/phone-pictures.ts';
+import type { Pieces } from './build/pieces.ts';
 import { CATALOGUE, type ObjectId } from './catalogue.ts';
 import { fileNameOf } from './file-name.ts';
 
@@ -26,19 +27,21 @@ async function fromTools(name: string): Promise<BakedObject | null> {
   return answer.ok && answer.headers.get('content-type') === 'application/octet-stream' ? unpackBaked(new Uint8Array(await answer.arrayBuffer())) : null;
 }
 
-/** Gives an object of the catalogue: from this device when it is there, else built now. Nothing is downloaded. */
-export async function makeObject({ id, pictures }: { id: ObjectId; pictures: Pictures }): Promise<BakedObject> {
-  const order = CATALOGUE.find((one) => one.id === id)!;
-  const name = await fileNameOf(order);
-  const forCard = (made: BakedObject): BakedObject => (pictures === 'phone' ? forPhones(made) : made);
+/** Gives an object that is on this device already, or null. Nothing is downloaded. */
+export async function readObject({ id, pictures }: { id: ObjectId; pictures: Pictures }): Promise<BakedObject | null> {
+  const name = await fileNameOf(CATALOGUE.find((one) => one.id === id)!);
   const given = import.meta.env.DEV ? await fromTools(name) : null;
-  if (given) return forCard(given);
-  const kept = await openKept();
-  const address = addressOf(name, pictures);
-  const found = await kept?.match(address);
-  if (found) return unpackBaked(new Uint8Array(await found.arrayBuffer()));
-  const made = forCard(await buildObject(order));
-  if (kept) await keep(kept, address, made);
+  if (given) return pictures === 'phone' ? forPhones(given) : given;
+  const found = await (await openKept())?.match(addressOf(name, pictures));
+  return found ? unpackBaked(new Uint8Array(await found.arrayBuffer())) : null;
+}
+
+/** Puts together what the workshop made. Only an object with its sharp pictures is kept. */
+export async function finishObject({ pieces, pictures }: { pieces: Pieces; pictures: Pictures }): Promise<BakedObject> {
+  const whole = putTogether(pieces);
+  const made = pictures === 'phone' ? forPhones(whole) : whole;
+  const kept = pieces.isFinal ? await openKept() : null;
+  if (kept) await keep(kept, addressOf(await fileNameOf(CATALOGUE.find((one) => one.id === pieces.id)!), pictures), made);
   return made;
 }
 
