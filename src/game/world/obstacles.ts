@@ -3,7 +3,7 @@ import { sharesAt } from './worlds.ts';
 import type { ObjectId } from '../objects/catalogue.ts';
 
 /** Something that lies across the way. The gazelle leaps over it, and the lion bounds after it. */
-export interface Obstacle { index: number; s: number; d: number; id: ObjectId; scale: number; turn: number; height: number }
+export type Obstacle = Readonly<{ index: number; s: number; d: number; id: ObjectId; scale: number; turn: number; height: number }>;
 
 /** Metres between two of them. Each one closes one round of the chase: near, lunge, cut, leap, and away. */
 export const OBSTACLE_STEP = 138;
@@ -22,12 +22,18 @@ export const OBSTACLE_KINDS = [...new Set(KINDS.map(({ id }) => id))];
 /** The side to which the gazelle cuts before an obstacle: 1 is to the right. */
 export const sideOf = (index: number): 1 | -1 => (hash(index, 4, 5) > 0.5 ? 1 : -1);
 
+const found = new Map<number, Obstacle>();
+/** The story, the land and the sound ask for it many times in each picture. */
 export function obstacleOf(index: number): Obstacle {
+  const known = found.get(index);
+  if (known) return known;
   const s = index * OBSTACLE_STEP + 62 + (hash(index, 1, 5) - 0.5) * 30;
   const shares = sharesAt(s);
   const kind = KINDS[shares.indexOf(Math.max(...shares))];
   const d = (hash(index, 2, 5) - 0.5) * 1.6;
-  return { index, s, d, id: kind.id, scale: kind.scale, height: kind.height, turn: kind.turn + (hash(index, 3, 5) - 0.5) * 0.5 };
+  const made: Obstacle = { index, s, d, id: kind.id, scale: kind.scale, height: kind.height, turn: kind.turn + (hash(index, 3, 5) - 0.5) * 0.5 };
+  found.set(index, made);
+  return made;
 }
 /** The number of the first obstacle at or after `s`. */
 export function nextObstacle(s: number): number {

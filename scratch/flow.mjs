@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 const wide = Number(process.env.WIDE ?? 2560);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=metal'] });
-const page = await browser.newPage({ viewport: { width: wide, height: (wide * 9) / 16 } });
+const page = await browser.newPage({ viewport: { width: wide, height: Math.round((wide * 9) / 16) } });
 await page.addInitScript(() => {
   const ask = GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice = async function (given) { window.card = await ask.call(this, given); return window.card; };
