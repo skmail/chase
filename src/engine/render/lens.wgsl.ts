@@ -55,21 +55,20 @@ fn litAt(place: vec3f) -> f32 {
 
 /** Mist lies in banks that drift with the wind: 0 in a gap between two of them, about 1 in the mean. */
 fn bankAt(place: vec3f) -> f32 {
-  let at = vec3f(place.x + view.eye.x, (place.y - look.floor) * 1.7, place.z + view.eye.z) - vec3f(view.eye.w * 0.55, 0.0, view.eye.w * 0.3);
-  let large = lump(at * 0.075);
-  let small = lump(at * 0.23 + vec3f(0.0, view.eye.w * 0.05, 0.0));
+  let at = vec3f(place.x + view.eye.x, (place.y - look.floor) * 1.7, place.z + view.eye.z) - vec3f(view.eye.w * 0.55, 0.0, view.eye.w * 0.3) * look.dust.y;
+  let large = lump(at * 0.075 / look.dust.y);
+  let small = lump(at * 0.23 / look.dust.y + vec3f(0.0, view.eye.w * 0.05, 0.0));
   return smoothstep(0.3, 0.8, large * 0.68 + small * 0.32) * 2.1;
 }
 
 const STEPS = 16.0;
 /** Air that is mostly in shade is as bright as the even haze says. */
 const EVEN = 0.6;
-const FARTHEST = 95.0;
 
 fn beamsAt(ahead: f32, screen: vec2f, start: f32) -> vec3f {
   let ray = rayOf(screen);
   let long = length(ray);
-  let far = min(ahead * long, FARTHEST);
+  let far = min(ahead * long, look.dust.x);
   let towards = ray / long;
   var sum = 0.0;
   var banks = 0.0;
@@ -81,7 +80,7 @@ fn beamsAt(ahead: f32, screen: vec2f, start: f32) -> vec3f {
     let place = towards * at;
     let low = look.mist * exp(-max(place.y - look.floor, 0.0) / look.mistHigh);
     let bank = bankAt(place);
-    let part = exp(-at / 60.0) * (at - before) / look.haze;
+    let part = exp(-at / (look.dust.x * 0.63)) * (at - before) / look.haze;
     let lit = litAt(place);
     sum += (lit - EVEN) * (1.0 + low * bank) * part;
     banks += (bank - 1.0) * (0.25 + low) * (0.55 + 0.9 * lit) * part;
@@ -92,7 +91,7 @@ fn beamsAt(ahead: f32, screen: vec2f, start: f32) -> vec3f {
   let strength = 0.35 + 1.5 * pow(facing, 4.0);
   // A bank has the light of the air behind it, and where the mist is open the land shows through.
   let air = airAt(vec3f(towards.x, max(towards.y, 0.0), towards.z));
-  return look.sunLight * sum * strength * 0.42 + air * clamp(banks * 1.5, -0.2, 0.5);
+  return look.sunLight * sum * strength * 0.42 + air * clamp(banks * 1.5 * look.dust.z, -0.2, 0.5);
 }
 
 /** A place of the scene. Each point here has the distance of the first of four points of the scene. */
@@ -434,7 +433,7 @@ fn moveOf(screen: vec2f, ahead: f32) -> vec2f {
 fn softOf(ahead: f32) -> f32 {
   let before = saturate(1.0 - ahead / lens.near);
   let behind = saturate(1.0 - lens.far / ahead);
-  return before * 0.006 + behind * behind * 0.0021;
+  return before * 0.006 + behind * behind * 0.0021 + look.dust.w * smoothstep(45.0, 210.0, ahead) * 0.0019;
 }
 
 // Khronos PBR Neutral with an earlier shoulder: bright places keep their colour and come late to white.

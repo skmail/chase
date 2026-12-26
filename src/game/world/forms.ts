@@ -104,7 +104,7 @@ function cutRiver(river: River, s: number, d: number, land: number): number {
 }
 
 /** The bluff that a river comes down from. */
-const BLUFF = { rise: 12.5, edge: 17.5, long: 58, middle: 24, pool: 8.2, poolAt: 18.5, steep: 2.6 };
+const BLUFF = { rise: 12.5, edge: 17.5, long: 58, middle: 24, pool: 8.2, poolAt: 18.5, steep: 1.9 };
 const poolS = (river: River): number => river.s + windOf(BLUFF.poolAt);
 /** Metres into the bluff: less than 0 is in front of its wall. */
 function intoBluff(river: River, s: number, u: number): number {
@@ -117,8 +117,8 @@ function raiseBluff(river: River, s: number, d: number, land: number): number {
   const u = d * river.side;
   if (u < 10 || Math.abs(s - river.s) > 130) return land;
   const into = intoBluff(river, s, u);
-  const top = river.level + BLUFF.rise + 1 + layers(s / 21, d / 21, SEED + 2, 2) * 1.4 + Math.max(into, 0) * 0.09;
-  const raised = mix(land, Math.max(top, land), clamp((into - 0.8) / BLUFF.steep));
+  const top = river.level + BLUFF.rise + layers(s / 21, d / 21, SEED + 2, 2) * 1.4 + Math.max(into, 0) * 0.09;
+  const raised = mix(land, Math.max(top, land), clamp((into - 2.7) / BLUFF.steep));
   // The pool below the fall.
   const r = Math.hypot(s - poolS(river), u - BLUFF.poolAt) / (BLUFF.pool - 1.2);
   return into < 0.8 && r < 1.2 ? mix(river.level + bed(r) * 1.1, raised, smooth(0.95, 1.2, r)) : raised;
@@ -281,7 +281,7 @@ export function isBare(s: number, d: number): boolean {
   const [river] = forms.rivers;
   const u = d * river.side;
   const into = u > 9 && Math.abs(s - river.s) < 130 ? intoBluff(river, s, u) : -Infinity;
-  if (into > -2 && into < BLUFF.steep + 2.5) return true;
+  if (into > -2 && into < BLUFF.steep + 3.2) return true;
   const over = dropAt(forms, s, d);
   return over > -2.6 && over < 34;
 }
@@ -318,15 +318,15 @@ export function facesBetween(from: number, to: number): FacePiece[] {
   const { side, level } = river;
   const pool = poolS(river);
   const put = (s: number, u: number, ahead: number, across: number) => { if (s >= from && s < to) pieces.push({ id: 'moss-wall', s, d: u * side, ahead, side: across * side, level }); };
-  for (let k = -8; k <= 9; k++) {
-    const s = pool + k * FACE_STEP;
-    let u = 12;
+  // From the pool to both sides, each step as long along the wall as the one before: where the wall turns aside, the pieces would leave gaps.
+  for (const way of [-1, 1]) for (let s = pool + way * 2 * FACE_STEP, u = 12; u < 95;) {
+    u = 12;
     while (u < 95 && intoBluff(river, s, u) < 0) u += 0.25;
-    if (Math.abs(s - pool) < BLUFF.pool + 1 || u >= 95) continue;
     const slope = (s - river.s - BLUFF.middle) / BLUFF.long;
     const bend = (2 * slope * (slope < 0 ? 24 : 34)) / BLUFF.long;
     const long = Math.hypot(1, bend);
-    put(s, u + 2.2, bend / long, -1 / long);
+    if (u < 95) put(s, u + 2.2, bend / long, -1 / long);
+    s += (way * FACE_STEP) / long;
   }
   for (const turn of [-1.15, -0.4, 0.35, 1.1]) put(pool + Math.sin(turn) * (BLUFF.pool + 2.2), BLUFF.poolAt + Math.cos(turn) * (BLUFF.pool + 2.2), -Math.sin(turn), -Math.cos(turn));
   pieces.push(...edgeFaces(from, to));

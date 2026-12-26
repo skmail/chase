@@ -17,7 +17,7 @@ import { LandView, worldLayout } from './land/land-view.ts';
 import { makeThingPipelines, Things, type LoadedThing, type ThingPipelines } from './land/things.ts';
 import { LEVELS } from './land/things.wgsl.ts';
 import { Life, LIFE_LEVELS, LIFE_OBJECTS, makeLifePipelines, type LifePipelines } from './life/life.ts';
-import { lightAt, LOOKS } from './look.ts';
+import { lightAt, LOOKS, sunAt } from './look.ts';
 import { LIGHT_OF, OVERTURE, overtureCamera } from './overture.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
@@ -260,7 +260,7 @@ export class ChaseScene {
     this.falls!.at(camera);
     this.focus(camera, isOverture);
     land!.see(camera, chase, chase.seconds, this.life!.roster);
-    writeLook(look, LOOKS, lightAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
+    writeLook(look, LOOKS, lightAt(chase.s), { sun: sunAt(chase.s), floor: heightAt(wayX(chase.s), chase.s) - camera.position[1] });
     const light = isOverture ? LIGHT_OF : chase.seconds;
     look[EXPOSURE] *= irisAt(light);
     look[MIST] *= mistAt(light);

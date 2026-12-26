@@ -58,13 +58,13 @@ export function plainPlace(s: number): number {
 /** Where a place of the plain rounds lies on the way. */
 export const realPlace = (plain: number): number => DOORS.reduce((s, door, k) => (plain > door ? s + stays[k] : s), plain);
 
-/** The worlds at `s` metres of the way. */
-export function sharesAt(s: number, out: Shares = [0, 0, 0, 0, 0]): Shares {
+/** The worlds at `s` metres of the way. `change`: metres in which one goes over into the next. */
+export function sharesAt(s: number, out: Shares = [0, 0, 0, 0, 0], change = CHANGE_LENGTH): Shares {
   out.fill(0);
   const place = plainPlace(s) / WORLD_LENGTH;
   const index = Math.floor(place);
   const into = (place - index) * WORLD_LENGTH;
-  const half = CHANGE_LENGTH / 2;
+  const half = change / 2;
   const count = ROUND.length;
   const at = (step: number) => WORLDS.indexOf(ROUND[(((index + step) % count) + count) % count]);
   const next = smooth(WORLD_LENGTH - half, WORLD_LENGTH + half, into);

@@ -318,8 +318,10 @@ fn solidLight(in: Shown) -> vec4f {
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   let tint = tintAt(pointOf(in), textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
   let color = graded(seen.color.rgb * tint, part.surface) * (0.86 + 0.28 * in.own);
-  // Dark wood and stone are denser and smoother than pale ones.
-  let rough = mix(0.5, 0.85, smoothstep(0.02, 0.3, brightness(color)));
+  // Dark wood and stone are a little denser than pale ones, but nothing here is polished. Where the form turns inside one point, the point shows all of these
+  // sides at once and is rougher: else single points of a rock would glint and go out again as it flies past.
+  let turns = min(dot(dpdx(normal), dpdx(normal)) + dot(dpdy(normal), dpdy(normal)), 0.36);
+  let rough = min(sqrt(pow(mix(0.72, 0.88, smoothstep(0.02, 0.3, brightness(color))), 2.0) + turns), 1.0);
   return vec4f(hazed(surfaced(color, in.world, normal, in.open, rough) + color * in.glow.rgb + lampOf(color, in.glow.w), in.world), 1.0);
 }
 

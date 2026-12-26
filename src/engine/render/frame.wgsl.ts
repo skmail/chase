@@ -27,6 +27,8 @@ struct Look {
   // The print of the film, see graded in lens.wgsl.ts.
   shade: vec3f, contrast: f32,
   shine: vec3f, richness: f32,
+  // The dust in the air. x: metres in which it is seen. y: the size of its banks. z: how strong they are. w: how soft the lens draws what is far away.
+  dust: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> look: Look;

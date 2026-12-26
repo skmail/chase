@@ -236,7 +236,20 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
     soil = mixed(soil, wood, spot.shares.x);
   }
   if (spot.shares.y > 0.0) { soil = mixed(soil, kindOver(Kind(2, wide, plain), Kind(3, wide, plain), worn * 0.55 + (broad - 0.5) * 0.4, at), spot.shares.y); }
-  if (spot.shares.z > 0.0) { soil = mixed(soil, soilAt(4, at, wide), spot.shares.z); }
+  if (spot.shares.z > 0.0) {
+    var sand = soilAt(4, at, wide);
+    // The wind draws loose sand over the cracked clay: drifts with small ripples across its way, and coarse dark grains between them.
+    let drift = smoothstep(0.34, 0.62, broad * 0.6 + wide * 0.4 + (0.5 - sand.high) * 0.25) * (1.0 - worn * 0.7);
+    let on = vec2f(in.place.x + view.eye.x, in.place.z + view.eye.z);
+    let along = normalize(vec2f(0.86, 0.5));
+    let wave = (dot(on, along) + (wide - 0.5) * 1.1 + (small - 0.5) * 0.22) * 6.2831853 / 0.24;
+    // A ripple is long on its windward side and short behind it. Far away it is smaller than a point.
+    let seen = drift * smoothstep(22.0, 5.0, far);
+    sand.slope = mix(sand.slope, along * (cos(wave) * 0.2 + cos(wave * 2.0) * 0.07), seen);
+    let grains = mix(vec3f(0.74, 0.7, 0.68), vec3f(1.1, 1.07, 1.02), 0.5 + 0.5 * sin(wave) * smoothstep(22.0, 5.0, far));
+    sand.color = mix(sand.color * mix(vec3f(0.8, 0.77, 0.76), vec3f(1.0), smoothstep(0.3, 0.6, broad)), vec3f(0.5, 0.3, 0.19) * grains, drift * 0.75);
+    soil = mixed(soil, sand, spot.shares.z);
+  }
   if (spot.shares.w > 0.0) { soil = mixed(soil, kindOver(Kind(5, wide, plain), moss, saturate(broad * 0.9 - spot.wet * 0.8), at), spot.shares.w); }
   if (spot.twilight > 0.0) { soil = mixed(soil, kindOver(dark, moss, broad * 0.7 + 0.15, at), spot.twilight); }
 
@@ -260,7 +273,7 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
     let ledge = patches(vec2f(in.place.x * 0.05 + in.place.z * 0.03, in.place.y + view.eye.y), 1.5) * 0.6 + layer * 0.4;
     let split = (0.35 + 0.9 * soilAt(4, wall, wide).high) * (0.7 + 0.5 * broad);
     let pale = mix(vec3f(0.34, 0.2, 0.11), vec3f(0.74, 0.52, 0.31), smoothstep(0.25, 0.7, ledge)) * split;
-    let grey = mix(vec3f(0.08, 0.09, 0.065), vec3f(0.22, 0.225, 0.19), ledge) * split;
+    let grey = mix(vec3f(0.05, 0.053, 0.044), vec3f(0.125, 0.128, 0.112), ledge) * split;
     soil.color = mix(soil.color, mix(grey, pale, spot.shares.y), bare);
   }
   // The pictures lie flat on the land: their x is x, and their y is z.

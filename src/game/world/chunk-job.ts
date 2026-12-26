@@ -243,7 +243,7 @@ function plantWalls(planter: Planter, chunk: number): void {
   }
   for (const { id, s, d, ahead, side, level } of facesBetween(chunk * CHUNK, (chunk + 1) * CHUNK)) {
     const turn = Math.atan2(side, -ahead) - Math.atan(waySlope(s));
-    planter.put({ id, s, d, size: 1, turn, sink: heightBeside(s, d) - level + (id === 'moss-wall' ? 0.7 : 0), lies: false, shade: 2, own: 0.5 });
+    planter.put({ id, s, d, size: 1, turn, sink: heightBeside(s, d) - level + (id === 'moss-wall' ? 0.1 : 0), lies: false, shade: 2, own: 0.5 });
   }
 }
 

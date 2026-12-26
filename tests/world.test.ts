@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { SPEED } from '../src/game/chase/story.ts';
+import { sunAt } from '../src/game/look.ts';
 import { makeChunk, MOST_THINGS, THING_FLOATS } from '../src/game/world/chunk-job.ts';
 import { COLUMNS, distanceOf, heightBeside } from '../src/game/world/land.ts';
 import { nextObstacle, obstacleOf } from '../src/game/world/obstacles.ts';
@@ -34,5 +36,17 @@ test('the next obstacle is ahead, and none lies between', () => {
   for (let s = 0; s < 3000; s += 13) {
     const index = nextObstacle(s);
     assert.ok(obstacleOf(index).s >= s && obstacleOf(index - 1).s < s);
+  }
+});
+
+test('the sun goes slowly over the whole round: no light is switched where two worlds meet', () => {
+  const towards = (s: number) => {
+    const { yaw, pitch } = sunAt(s);
+    return [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+  };
+  for (let s = 0; s < ROUND_LENGTH * 2; s += SPEED) {
+    const [a, b] = [towards(s), towards(s + SPEED)];
+    const turns = (Math.acos(Math.min(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], 1)) * 180) / Math.PI;
+    assert.ok(turns < 2, `${turns} degrees in a second at ${s} m`);
   }
 });

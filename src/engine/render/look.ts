@@ -3,9 +3,6 @@ export type Rgb = readonly [r: number, g: number, b: number];
 
 /** The light of a place at one time of day. The game chooses it, the renderer only draws it. */
 export interface Look {
-  /** Radians. */
-  sunYaw: number;
-  sunPitch: number;
   /** Sky overhead. */
   zenith: Rgb;
   /** Haze at the horizon, away from the sun. */
@@ -25,6 +22,11 @@ export interface Look {
   /** How much thicker the air is at the ground, and at which height only a third of that is left. */
   mist: number;
   mistHigh: number;
+  /**
+   * The dust and mist that stand in the air. reach: metres in which their light and shade are seen. size: how large their banks are, 1 is some ten metres.
+   * strong: how much a bank differs from the even haze. soft: how much the lens takes from the edges of what is far away.
+   */
+  dust: { readonly reach: number; readonly size: number; readonly strong: number; readonly soft: number };
   /** The part of the sky that reaches the ground: less below a roof of leaves. */
   roof: number;
   /** How much sun goes through a leaf. */
@@ -42,8 +44,8 @@ export interface Look {
   richness: number;
 }
 
-/** Floats of the `Look` struct in WGSL: eleven vec4. */
-export const LOOK_FLOATS = 44;
+/** Floats of the `Look` struct in WGSL: twelve vec4. */
+export const LOOK_FLOATS = 48;
 const THIRDS = ['zenith', 'horizon', 'sunHaze', 'sun', 'depth', 'sunLight', 'bounce'] as const;
 const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as const;
 
@@ -52,6 +54,7 @@ export const EXPOSURE = 3;
 const NIGHT = 32;
 const SHADE = 36;
 const SHINE = 40;
+const DUST = 44;
 /** How much the edge of the picture closes around its middle, and how much it flies past, 0 to 1. */
 export const TUNNEL = 33;
 export const RUSH = 34;
@@ -61,24 +64,23 @@ export const HASTE = 35;
 export const HAZE = 7;
 export const MIST = 11;
 
-/** Writes the mean of some looks. `parts` say how much of each: their sum is 1. `floor`: height of the ground relative to the camera. */
-export function writeLook(out: Float32Array, looks: readonly Look[], parts: ArrayLike<number>, floor: number): void {
+/** Writes the mean of some looks. `parts` say how much of each: their sum is 1. `sun`: where it stands, in radians. `floor`: height of the ground relative to the camera. */
+export function writeLook(out: Float32Array, looks: readonly Look[], parts: ArrayLike<number>, { sun, floor }: { sun: { yaw: number; pitch: number }; floor: number }): void {
   out.fill(0);
   for (let i = 0; i < looks.length; i++) {
     const part = parts[i];
     if (part === 0) continue;
     const look = looks[i];
-    const flat = Math.cos(look.sunPitch);
-    // The sum of directions is not one metre long: see the end.
-    out[0] -= Math.sin(look.sunYaw) * flat * part;
-    out[1] += Math.sin(look.sunPitch) * part;
-    out[2] -= Math.cos(look.sunYaw) * flat * part;
     out[EXPOSURE] += look.exposure * part;
     out[NIGHT] += look.night * part;
     for (let c = 0; c < 3; c++) {
       out[SHADE + c] += look.shade[c] * part;
       out[SHINE + c] += look.shine[c] * part;
     }
+    out[DUST] += look.dust.reach * part;
+    out[DUST + 1] += look.dust.size * part;
+    out[DUST + 2] += look.dust.strong * part;
+    out[DUST + 3] += look.dust.soft * part;
     out[SHADE + 3] += look.contrast * part;
     out[SHINE + 3] += look.richness * part;
     for (let k = 0; k < THIRDS.length; k++) {
@@ -91,8 +93,10 @@ export function writeLook(out: Float32Array, looks: readonly Look[], parts: Arra
       else if (last) out[o + 3] += look[last] * part;
     }
   }
-  const long = Math.hypot(out[0], out[1], out[2]);
-  for (let k = 0; k < 3; k++) out[k] /= long;
+  const flat = Math.cos(sun.pitch);
+  out[0] = -Math.sin(sun.yaw) * flat;
+  out[1] = Math.sin(sun.pitch);
+  out[2] = -Math.cos(sun.yaw) * flat;
   out[7] = 1 / out[7];
   out[19] = floor;
 }
