@@ -1,12 +1,12 @@
 // A film of the running game, picture by picture, with its sound. Each piece is from..to in seconds of the watcher.
-//   node scratch/film.mjs <file.mp4> <from..to>...      PLAY="right:14-15,leap:16" leads the lion, see player.js
+//   node scratch/film.mjs <file.mp4> <from..to>...      PLAY="right:14-15,leap:16" leads the lion, see player.js. FPS=120: so many pictures a second
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const [file, ...pieces] = process.argv.slice(2);
-const FPS = 30;
+const FPS = Number(process.env.FPS ?? 30);
 const work = fs.mkdtempSync(path.join(process.env.WORK ?? '/tmp', 'film-'));
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=metal'] });
 process.on('uncaughtException', async (error) => { console.error(error.message); await browser.close(); process.exit(1); });
@@ -22,7 +22,7 @@ for (const [k, piece] of pieces.entries()) {
   const [from, to] = piece.split('..').map(Number);
   const picture = path.join(work, `${k}.mp4`);
   const film = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-pix_fmt', 'yuv420p', picture], { stdio: ['pipe', 'inherit', 'inherit'] });
-  await page.evaluate(async (at) => { await chase.landAt(at); chase.loop.show(at - 1 / 30); }, from);
+  await page.evaluate(async ({ at, fps }) => { await chase.landAt(at); chase.loop.show(at - 1 / fps); }, { at: from, fps: FPS });
   const count = Math.round((to - from) * FPS);
   for (let i = 0; i < count; i += 6) {
     const pictures = await page.evaluate(async ({ start, many, fps }) => {
