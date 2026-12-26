@@ -279,7 +279,11 @@ export function stateOf(member: Member, moves: Moves, seconds: number, out: Stat
     const calm = moves[member.calm];
     out.before = member.calm;
     out.beforeTurns = own1 / calm.seconds;
-    if (member.calm === kind.walk) {
+    // Long before it looks up it still grazes, and does not wait in the middle of a step.
+    if (member.calm === kind.walk && -looking * calm.speed * size > STROLL) {
+      out.before = kind.calm[0];
+      out.beforeTurns = own1 / moves[kind.calm[0]].seconds;
+    } else if (member.calm === kind.walk) {
       const left = Math.min(Math.max(-looking, 0) * calm.speed * size, STROLL);
       out.x -= Math.cos(member.facing) * left;
       out.s -= Math.sin(member.facing) * left;

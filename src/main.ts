@@ -14,11 +14,13 @@ import { Renderer } from './engine/render/renderer.ts';
 import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import type { BakedObject } from './game/objects/baked-file.ts';
 import { START } from './game/chase/entrance-times.ts';
+import { OVERTURE } from './game/overture.ts';
+import type { ObjectId } from './game/objects/catalogue.ts';
 import { NAMES } from './game/objects/names.ts';
 import { ObjectSource } from './game/objects/object-source.ts';
 import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
-import { FIRST_OBJECTS, FIRST_SHARP, needsOf } from './game/world/needs.ts';
+import { FILM_NEEDS, FIRST_OBJECTS, needsOf } from './game/world/needs.ts';
 import { ROUND, staysNow } from './game/world/worlds.ts';
 import type { Jobs } from './jobs/registry.ts';
 
@@ -47,9 +49,13 @@ let device: GPUDevice;
 let pictures: Pictures;
 let renderer: Renderer;
 let files: SceneFiles;
-let objects: ObjectSource;
+let objects: ObjectSource | undefined;
+/** The part of a first load after which all shapes are there. The rest is the painting. */
+const SHAPES = 0.55;
 /** The objects that came with small pictures. */
-let later: Map<string, Promise<BakedObject>>;
+let later: Map<ObjectId, Promise<BakedObject>> = new Map();
+/** Each of them on its way to its sharp pictures. */
+let sharpening: Map<ObjectId, Promise<void>>;
 let pipelines: ScenePipelines;
 let scene: ChaseScene;
 let sound: ChaseSound;
@@ -69,23 +75,37 @@ async function makeObjects(report: (part: number, text: string) => void): Promis
   const all = [...new Set(SCENE_OBJECTS)];
   objects = await ObjectSource.open(pool, pictures, all);
   const wanted = objects.isFirstVisit ? FIRST_OBJECTS : all;
-  report(0, 'Making the forest');
-  ({ objects: files, later } = await objects.begin(wanted, FIRST_SHARP, (id, made) => { report(made / wanted.length, `${NAMES[id]} · ${made} of ${wanted.length}`); }));
+  report(0, 'The forest');
+  ({ objects: files, later } = await objects.begin(wanted, (id, made) => { report(made / wanted.length, NAMES[id]); }));
 }
 
-/** In the order in which they are seen. An object that fails keeps its small pictures for this visit. */
-async function sharpen(): Promise<void> {
-  await Promise.all([...later].map(async ([id, whole]) => {
-    try { scene.sharpen(await whole); } catch (error) { console.error(`[objects] ${id} stays without its sharp pictures.`, error); }
+/** An object that fails keeps its small pictures for this visit. */
+async function sharpen(id: string, whole: Promise<BakedObject>): Promise<void> {
+  try { scene.sharpen(await whole); } catch (error) { console.error(`[objects] ${id} stays without its sharp pictures.`, error); }
+}
+
+/** A first visit shows the glade where the film will begin until the lion is painted. The next visits begin with the film. */
+const filmWaits = (): boolean => FILM_NEEDS.some((id) => later.has(id));
+async function playOverture(): Promise<void> {
+  screen.open();
+  loop.start();
+  const needed = FILM_NEEDS.filter((id) => later.has(id));
+  let made = 0;
+  await Promise.all(needed.map(async (id) => {
+    await sharpening.get(id);
+    screen.progress(SHAPES + (1 - SHAPES) * (++made / needed.length), NAMES[id]);
   }));
+  await screen.close();
+  scene.finishSharpening();
+  loop.show(START);
 }
 
 /** A world that cannot be built never opens, and the chase stays in the one before it. */
 async function makeOtherWorlds(): Promise<void> {
-  await sharpen();
+  await Promise.all(sharpening.values());
   for (const [number, world] of ROUND.entries()) {
     const ids = needsOf(world).filter((id) => !files.has(id));
-    if (ids.length > 0) scene.open(number, await objects.whole(ids));
+    if (ids.length > 0) scene.open(number, await objects!.whole(ids));
   }
   await pool.run('forget old objects', pictures);
 }
@@ -146,24 +166,26 @@ function startDevTools(watch: GpuWatch): void {
 
 /** Everything that the game loads is a stage here. Nothing heavy runs outside this list. After it only the other worlds of a first visit are built, in workers. */
 const stages: LoadStage[] = [
-  { name: 'workers', text: 'Waking up the workshop', weight: 1, run: () => pool.ready },
+  { name: 'workers', text: 'Good morning', weight: 1, run: () => pool.ready },
   // First the card: a device that cannot show the game says so before it builds for minutes.
-  { name: 'renderer', text: 'Preparing the light', weight: 2, run: startRenderer },
-  { name: 'objects', text: 'Making the animals', weight: 30, after: ['renderer'], run: makeObjects },
-  { name: 'sound files', text: 'Listening to the wind', weight: 1, run: readSound },
-  { name: 'scene', text: 'Setting the stage', weight: 1, after: ['objects', 'renderer'], run: buildScene },
-  { name: 'sound', text: 'Tuning the drums', weight: 1, after: ['scene', 'sound files'], run: buildSound },
+  { name: 'renderer', text: 'The light', weight: 2, run: startRenderer },
+  { name: 'objects', text: 'The animals', weight: 30, after: ['renderer'], run: makeObjects },
+  { name: 'sound files', text: 'The wind', weight: 1, run: readSound },
+  { name: 'scene', text: 'The glade', weight: 1, after: ['objects', 'renderer'], run: buildScene },
+  { name: 'sound', text: 'The birds', weight: 1, after: ['scene', 'sound files'], run: buildSound },
   // The loading screen goes only after the GPU finished a real frame.
-  { name: 'land', text: 'Laying out the land', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
-  { name: 'first frame', text: 'The lion is ready', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
+  { name: 'land', text: 'The land', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
+  { name: 'first frame', text: 'The lion', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(filmWaits() ? OVERTURE : START); await device.queue.onSubmittedWorkDone(); } },
 ];
 
 try {
-  await runLoad(stages, { progress: (fraction, text) => screen.progress(fraction, text), begin: (name) => timeline.begin(name), record: timeline.recorder('stage') });
+  await runLoad(stages, { progress: (fraction, text) => screen.progress(objects?.lacks(FILM_NEEDS) ? fraction * SHAPES : fraction, text), begin: (name) => timeline.begin(name), record: timeline.recorder('stage') });
+  sharpening = new Map([...later].map(([id, whole]) => [id, sharpen(id, whole)]));
+  if (filmWaits()) await playOverture();
   screen.hide();
   profiler.reset();
   loop.start();
-  makeOtherWorlds().catch((error: unknown) => { console.error('[objects] the next world cannot be built, so the chase stays where it is.', error); }).finally(() => { objects.close(); });
+  makeOtherWorlds().catch((error: unknown) => { console.error('[objects] the next world cannot be built, so the chase stays where it is.', error); }).finally(() => { objects!.close(); });
 } catch (error) {
   console.error(error);
   screen.fail(`The game could not load. ${error instanceof Error ? error.message : String(error)}`);

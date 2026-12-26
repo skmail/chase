@@ -34,14 +34,18 @@ export function makeFlatPipeline(device: GPUDevice, frame: GPUBindGroupLayout, p
   });
 }
 
-/** Load work: all kinds of ground as layers of two pictures, so that one shader can mix them. Each smaller copy is drawn from the source again. */
-export function drawGroundPictures(device: GPUDevice, pipeline: GPURenderPipeline, frame: GPUBindGroup, kinds: readonly PackedPart[]): GroundPictures {
+/** All kinds of ground as layers of two pictures, so that one shader can mix them. */
+export function makeGroundPictures(device: GPUDevice): GroundPictures {
   const make = (label: string, format: GPUTextureFormat) => device.createTexture({
-    label, format, size: [SIZE, SIZE, kinds.length], mipLevelCount: LEVELS, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    label, format, size: [SIZE, SIZE, GROUND_KINDS.length], mipLevelCount: LEVELS, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
   });
-  const pictures = { colors: make('ground colours', COLORS), slopes: make('ground slopes', SLOPES) };
+  return { colors: make('ground colours', COLORS), slopes: make('ground slopes', SLOPES) };
+}
+
+/** Draws some kinds into their layers. Each smaller copy is drawn from the source again. */
+export function drawGroundPictures(device: GPUDevice, { pipeline, frame, pictures }: { pipeline: GPURenderPipeline; frame: GPUBindGroup; pictures: GroundPictures }, kinds: ReadonlyMap<number, PackedPart>): void {
   const encoder = device.createCommandEncoder({ label: 'ground pictures' });
-  for (const [baseArrayLayer, { group }] of kinds.entries()) for (let baseMipLevel = 0; baseMipLevel < LEVELS; baseMipLevel++) {
+  for (const [baseArrayLayer, { group }] of kinds) for (let baseMipLevel = 0; baseMipLevel < LEVELS; baseMipLevel++) {
     const view = (texture: GPUTexture): GPURenderPassColorAttachment => ({
       view: texture.createView({ dimension: '2d', baseArrayLayer, arrayLayerCount: 1, baseMipLevel, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store',
     });
@@ -53,5 +57,4 @@ export function drawGroundPictures(device: GPUDevice, pipeline: GPURenderPipelin
     pass.end();
   }
   device.queue.submit([encoder.finish()]);
-  return pictures;
 }

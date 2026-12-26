@@ -9,7 +9,7 @@ export type Objects = Map<ObjectId, BakedObject>;
 /** Each worker holds the library and an object in its memory, and a phone closes a page that takes too much. */
 const crewFor = (pictures: Pictures): Crew => {
   const cores = navigator.hardwareConcurrency || 2;
-  if (pictures === 'phone') return { hands: 2, painters: 2, packers: 2, painting: 1 };
+  if (pictures === 'phone') return { hands: 2, painters: 1, packers: 2, painting: 1 };
   return { hands: Math.min(Math.max(cores - 4, 1), 5), painters: 2, packers: 3, painting: 3 };
 };
 
@@ -33,6 +33,8 @@ export class ObjectSource {
   }
 
   get isFirstVisit(): boolean { return this.missing.size > 0; }
+  /** At least one of these must be built. */
+  lacks(ids: readonly ObjectId[]): boolean { return ids.some((id) => this.missing.has(id)); }
 
   private build(id: ObjectId, isUrgent: boolean): Making {
     this.workshop ??= new Workshop(crewFor(this.pictures));
@@ -61,10 +63,10 @@ export class ObjectSource {
     return made;
   }
 
-  /** `sharp` are whole. The others can come with small pictures, and `later` has a promise for each of these. */
-  async begin(ids: readonly ObjectId[], sharp: ReadonlySet<ObjectId>, report: (id: ObjectId, made: number) => void): Promise<{ objects: Objects; later: Map<ObjectId, Promise<BakedObject>> }> {
+  /** What is not on this device yet comes with small pictures, and `later` has a promise for each of these. */
+  async begin(ids: readonly ObjectId[], report: (id: ObjectId, made: number) => void): Promise<{ objects: Objects; later: Map<ObjectId, Promise<BakedObject>> }> {
     const later = new Map<ObjectId, Promise<BakedObject>>();
-    const small = ids.filter((id) => !sharp.has(id) && this.missing.has(id));
+    const small = ids.filter((id) => this.missing.has(id));
     const count = { made: 0 };
     const heard = (id: ObjectId) => report(id, ++count.made);
     const first = this.whole(ids.filter((id) => !small.includes(id)), heard);

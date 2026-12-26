@@ -24,7 +24,7 @@ export function needsOf(world: WorldName): ObjectId[] {
 
 /** Animals that live beside the way. */
 const LIVES: ReadonlySet<ObjectId> = new Set(SPECIES.map(({ id }) => id));
-/** What the chase cannot begin without: its runners, the herd of the entrance, and the first world. The other animals beside the way come later. What stands first becomes sharp first. */
-export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>(['lion', 'gazelle', ...HERD_AT_START, 'lioness', 'cub', ...GROUND_KINDS, ...needsOf(ROUND[0]).filter((id) => !LIVES.has(id))])];
-/** Those that are seen from near at the start, the ground, which is drawn into its pictures only once, and the plants whose change from small to sharp pictures can be seen (scratch/sharpen.mjs). */
-export const FIRST_SHARP: ReadonlySet<ObjectId> = new Set<ObjectId>(['lion', 'gazelle', ...GROUND_KINDS, 'forest-grass', 'fern', 'bracken']);
+/** The film begins when the pictures of these are sharp: what is near the camera then, and the ground of the wood. Until then one sees the overture. */
+export const FILM_NEEDS: readonly ObjectId[] = ['lion', 'gazelle', 'land-forest', 'land-moss', 'land-earth', 'land-needles', 'land-gravel', 'forest-grass', 'fern', 'bracken'];
+/** What the chase cannot begin without: its runners, the herd of the entrance, and the first world. The other animals beside the way come later. What stands first becomes sharp first, and the ground of the other worlds last. */
+export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>([...FILM_NEEDS, ...HERD_AT_START, 'lioness', 'cub', ...needsOf(ROUND[0]).filter((id) => !LIVES.has(id)), ...GROUND_KINDS])];

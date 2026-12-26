@@ -34,12 +34,18 @@ for (const visit of ['first', 'second']) {
   const start = performance.now();
   await page.goto('http://localhost:5197/');
   let last = '';
+  let opened = false;
   const before = usage(device);
   let most = 0;
   const peak = setInterval(() => { most = Math.max(most, usage(device).page); }, 1000);
   for (;;) {
-    const state = await page.evaluate(() => { const l = document.querySelector('#loading'); return l ? { part: l.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), failed: l.dataset.failed, text: l.querySelector('p').textContent } : null; });
+    const state = await page.evaluate(() => { const l = document.querySelector('#loading'); return l ? { open: l.dataset.open, part: l.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), failed: l.dataset.failed, text: l.querySelector('p').textContent } : null; });
     if (!state || state.failed) { if (state) console.log('FAILED', state.text); break; }
+    if (state.open && !opened) {
+      opened = true;
+      console.log(`${visit} visit: the forest is seen after ${((performance.now() - start) / 1000).toFixed(1)} s`);
+      for (let k = 0; k < 4; k++) { await page.waitForTimeout(2500); await page.screenshot({ timeout: 120000, path: `scratch/shots/overture-${k}.png` }).catch(() => {}); }
+    }
     if (state.text !== last) { last = state.text; console.log(`${((performance.now() - start) / 1000).toFixed(1)} s: ${state.part} % ${state.text}`); }
     await page.waitForTimeout(100);
   }

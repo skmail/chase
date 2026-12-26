@@ -4,12 +4,13 @@ import type { Renderer } from '../engine/render/renderer.ts';
 import { EXPOSURE, writeLook, HAZE, MIST, HASTE, RUSH, TUNNEL } from '../engine/render/look.ts';
 import { Chase, type HuntingLion } from './chase/chase.ts';
 import { chaseCar } from './chase/chase-car.ts';
+import { START } from './chase/entrance-times.ts';
 import { hasteAt, rushAt, tunnelAt } from './chase/heart.ts';
 import { clearAt, entranceCamera, focusAt, irisAt, looksUpAt, mistAt, standingAt } from './chase/entrance.ts';
 import { calmMood, lateAside, lateUp, setMood } from './chase/attention.ts';
 import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
-import { drawGroundPictures, GROUND_KINDS, makeFlatPipeline } from './land/ground-pictures.ts';
+import { drawGroundPictures, GROUND_KINDS, makeFlatPipeline, makeGroundPictures, type GroundPictures } from './land/ground-pictures.ts';
 import { Falls, makeFallPipelines, type FallPipelines } from './land/falls.ts';
 import { Ground, makeGroundPipelines, type GroundPipelines } from './land/ground.ts';
 import { LandView, worldLayout } from './land/land-view.ts';
@@ -17,6 +18,7 @@ import { makeThingPipelines, Things, type LoadedThing, type ThingPipelines } fro
 import { LEVELS } from './land/things.wgsl.ts';
 import { Life, LIFE_LEVELS, LIFE_OBJECTS, makeLifePipelines, type LifePipelines } from './life/life.ts';
 import { lightAt, LOOKS } from './look.ts';
+import { LIGHT_OF, OVERTURE, overtureCamera } from './overture.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
@@ -31,7 +33,7 @@ import { mirrorAt } from './world/forms.ts';
 import { PERCH_KINDS } from './world/perches.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
-import { needsOf } from './world/needs.ts';
+import { FILM_NEEDS, needsOf } from './world/needs.ts';
 import { openDoor, ROUND, setStays, WAITS } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
@@ -84,6 +86,9 @@ export class ChaseScene {
   private falls: Falls | undefined;
   private things: Things | undefined;
   private readonly loader: PackedLoader;
+  private pictures: GroundPictures | undefined;
+  /** Sharp ground, by the number of its layer. It would jump in the picture, so it waits for the dark before the film. */
+  private readonly soils = new Map<number, PackedPart>();
   /** The worlds that are finished, on their way to the card. */
   private readonly coming: Generator<void, void>[] = [];
   /** Pieces of land that came before the life was loaded. */
@@ -127,9 +132,9 @@ export class ChaseScene {
     [this.lioness.parts] = yield* loader.load(this.file('lioness'), 1);
     [this.cub.parts] = yield* loader.load(this.file('cub'), 1);
     [this.gazelle.parts] = yield* loader.load(this.file('gazelle'), 1);
-    const kinds: PackedPart[] = [];
-    for (const id of GROUND_KINDS) kinds.push((yield* loader.load(this.file(id), 1))[0][0]);
-    const pictures = drawGroundPictures(device, pipelines.flat, renderer.frameGroup, kinds);
+    const pictures = this.pictures = makeGroundPictures(device);
+    for (const [layer, id] of GROUND_KINDS.entries()) this.soils.set(layer, (yield* loader.load(this.file(id), 1))[0][0]);
+    this.layGround();
     yield;
     const loaded = yield* this.bring(STANDING.filter((id) => files.has(id)), LEVELS);
     this.land = new LandView(device, pipelines.world, { ring: this.ring, pictures, mostThings: MOST_THINGS });
@@ -171,8 +176,25 @@ export class ChaseScene {
   /** During play: the same object with its sharp pictures. */
   sharpen(object: BakedObject): void { this.coming.push(this.sharpening(object)); }
   private *sharpening(object: BakedObject): Generator<void, void> {
+    const layer = GROUND_KINDS.indexOf(object.head.id as (typeof GROUND_KINDS)[number]);
+    if (layer >= 0) {
+      this.soils.set(layer, (yield* this.loader.load(object, 1))[0][0]);
+      // The other worlds are not open yet, so nobody sees their ground.
+      if (!FILM_NEEDS.includes(GROUND_KINDS[layer])) this.layGround();
+      return;
+    }
     yield* this.loader.renew(object);
     this.things!.recount();
+  }
+  /** All sharp things that came are on the card, and the ground too. Call it in the dark. */
+  finishSharpening(): void {
+    for (const one of this.coming.splice(0)) while (!one.next().done);
+    this.layGround();
+  }
+  private layGround(): void {
+    const { soils, given: { device, renderer, pipelines } } = this;
+    drawGroundPictures(device, { pipeline: pipelines.flat, frame: renderer.frameGroup, pictures: this.pictures! }, soils);
+    soils.clear();
   }
   private bringWorlds(): void {
     const until = performance.now() + BRINGS;
@@ -195,7 +217,9 @@ export class ChaseScene {
     ring.follow(chase.s);
     land!.bring();
     this.watch(camera, chase);
-    if (this.watch === chaseCar) entranceCamera(camera, chase);
+    const isOverture = seconds < START;
+    if (isOverture) overtureCamera(camera, seconds - OVERTURE, chase.land);
+    else if (this.watch === chaseCar) entranceCamera(camera, chase);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
     this.put(2, this.lioness, chase.lioness, camera);
@@ -206,12 +230,13 @@ export class ChaseScene {
     this.life!.at(chase.seconds, camera);
     this.flecks!.at(chase, camera, this.life!.roster);
     this.falls!.at(camera);
-    this.focus(camera);
+    this.focus(camera, isOverture);
     land!.see(camera, chase, chase.seconds, this.life!.roster);
     writeLook(look, LOOKS, lightAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
-    look[EXPOSURE] *= irisAt(chase.seconds);
-    look[MIST] *= mistAt(chase.seconds);
-    look[HAZE] *= clearAt(chase.seconds);
+    const light = isOverture ? LIGHT_OF : chase.seconds;
+    look[EXPOSURE] *= irisAt(light);
+    look[MIST] *= mistAt(light);
+    look[HAZE] *= clearAt(light);
     look[TUNNEL] = tunnelAt(chase.seconds);
     look[RUSH] = rushAt(chase.seconds);
     look[HASTE] = hasteAt(chase.seconds);
@@ -228,10 +253,10 @@ export class ChaseScene {
   }
 
   /** The lens holds the hunter and the gazelle sharp, also when they are far apart. */
-  private focus({ position }: Camera): void {
+  private focus({ position }: Camera, isOverture: boolean): void {
     const { chase: { hunter, lion, lioness, gazelle, cub }, given: { renderer: { lens } } } = this;
     let [near, far] = [Infinity, 0];
-    for (const { x, y, s } of [hunter.run, gazelle]) {
+    for (const { x, y, s } of isOverture ? [gazelle] : [hunter.run, gazelle]) {
       const away = Math.hypot(x - position[0], y - position[1], -s - position[2]);
       near = Math.min(near, away);
       far = Math.max(far, away);
@@ -239,7 +264,7 @@ export class ChaseScene {
     for (const [k, { x, y, s, build }] of [lion, gazelle, lioness, cub].entries()) lens.follow(k, { place: [x, y + 0.6, -s], radius: build.nose + 0.75, floor: y });
     lens.near = Math.max(near - 1.6, 0.5) * 0.8;
     // At the start only the lion is sharp, and then the focus goes over to the herd.
-    const herd = focusAt(this.chase.seconds);
+    const herd = isOverture ? 1 : focusAt(this.chase.seconds);
     lens.far = (near + 1.6) * (1 - herd) + (far + 6) * herd;
     lens.water = mirrorAt(-position[2]);
   }
