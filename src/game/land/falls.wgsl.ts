@@ -45,14 +45,7 @@ fn sheetAt(u: f32, down: f32) -> vec3f {
   return out;
 }
 
-/** Soft noise that is the same again after 64 cells down. */
-fn cells(p: vec2f) -> f32 {
-  let i = vec2i(floor(p));
-  let f = p - floor(p);
-  let u = f * f * (3.0 - 2.0 * f);
-  let y = vec2i(i.y & 63, (i.y + 1) & 63);
-  return mix(mix(hash2(vec2i(i.x, y.x)), hash2(vec2i(i.x + 1, y.x)), u.x), mix(hash2(vec2i(i.x, y.y)), hash2(vec2i(i.x + 1, y.y)), u.x), u.y);
-}
+fn cells(p: vec2f) -> f32 { return lump(vec3f(p, 5.0)); }
 
 @fragment fn falling(in: Sheet) -> @location(0) vec4f {
   let time = world.eye.w;

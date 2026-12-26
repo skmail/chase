@@ -1,6 +1,6 @@
 import type { Camera, Vec3 } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { AIRED_WGSL, BEAMS_WGSL, CREASES_WGSL, LUMPS, OUTPUT_WGSL, SMALLER_WGSL } from './lens.wgsl.ts';
+import { AIRED_WGSL, DISTANCES_WGSL, EVENED_WGSL, OUTPUT_WGSL, SHADES_WGSL, SMALLER_WGSL, VEIL_WGSL } from './lens.wgsl.ts';
 
 const HALOS = 4;
 const MOVERS = 3;
@@ -10,12 +10,16 @@ const OPEN = 1 / 150;
 /** A longer time between two pictures is a cut: nothing is drawn out over it. */
 const CUT = 0.3;
 
-export interface LensPipelines { beams: GPURenderPipeline; creases: GPURenderPipeline; aired: GPURenderPipeline; smaller: GPURenderPipeline; output: GPURenderPipeline }
+type Name = 'distances' | 'shades' | 'evened' | 'aired' | 'smaller' | 'veil' | 'output';
+export type LensPipelines = Record<Name, GPURenderPipeline>;
+/** The distances need more steps than a number of 16 bits has. */
+const DISTANCE: GPUTextureFormat = 'r32float';
 export interface Pictures { scene: GPUTexture; depth: GPUTexture }
 
 export async function makeLensPipelines({ device, format }: Gpu, frame: GPUBindGroupLayout): Promise<LensPipelines> {
   const uniform: GPUBindGroupLayoutEntry = { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} };
-  const depth: GPUBindGroupLayoutEntry = { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', multisampled: true } };
+  const depth = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', multisampled: true } });
+  const distance = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } });
   const picture = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.FRAGMENT, texture: {} });
   const sampler = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.FRAGMENT, sampler: {} });
   const make = (label: string, code: string, { entries, into }: { entries: GPUBindGroupLayoutEntry[]; into: GPUTextureFormat }) => {
@@ -25,27 +29,16 @@ export async function makeLensPipelines({ device, format }: Gpu, frame: GPUBindG
       vertex: { module, entryPoint: 'cover' }, fragment: { module, entryPoint: label, targets: [{ format: into }] },
     });
   };
-  const [beams, creases, aired, smaller, output] = await Promise.all([
-    make('beams', BEAMS_WGSL, { entries: [uniform, depth, { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }, sampler(3)], into: SCENE_FORMAT }),
-    make('creases', CREASES_WGSL, { entries: [uniform, depth], into: SCENE_FORMAT }),
-    make('aired', AIRED_WGSL, { entries: [uniform, depth, picture(2), picture(3), sampler(4), picture(5)], into: SCENE_FORMAT }),
+  const [distances, shades, evened, aired, smaller, veil, output] = await Promise.all([
+    make('distances', DISTANCES_WGSL, { entries: [depth(0)], into: DISTANCE }),
+    make('shades', SHADES_WGSL, { entries: [distance(0)], into: SCENE_FORMAT }),
+    make('evened', EVENED_WGSL, { entries: [distance(0), picture(1)], into: SCENE_FORMAT }),
+    make('aired', AIRED_WGSL, { entries: [uniform, depth(1), picture(2), picture(3), sampler(4), distance(5)], into: SCENE_FORMAT }),
     make('smaller', SMALLER_WGSL, { entries: [picture(0), sampler(1)], into: SCENE_FORMAT }),
+    make('veil', VEIL_WGSL, { entries: [picture(0), sampler(1)], into: SCENE_FORMAT }),
     make('output', OUTPUT_WGSL, { entries: [uniform, picture(1), picture(2), sampler(3)], into: format }),
   ]);
-  return { beams, creases, aired, smaller, output };
-}
-
-/** The corners of the noise of the mist: even numbers without order, and the same in each game. */
-function makeLumps(device: GPUDevice): GPUTexture {
-  const texture = device.createTexture({ label: 'mist', dimension: '3d', format: 'r8unorm', size: [LUMPS, LUMPS, LUMPS], usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-  const corners = new Uint8Array(LUMPS ** 3);
-  let number = 0x9e3779b9;
-  for (let i = 0; i < corners.length; i++) {
-    number ^= number << 13; number ^= number >>> 17; number ^= number << 5;
-    corners[i] = number >>> 24;
-  }
-  device.queue.writeTexture({ texture }, corners, { bytesPerRow: LUMPS, rowsPerImage: LUMPS }, [LUMPS, LUMPS, LUMPS]);
-  return texture;
+  return { distances, shades, evened, aired, smaller, veil, output };
 }
 
 interface Pass { pass: GPURenderPassDescriptor; pipeline: GPURenderPipeline; group: GPUBindGroup }
@@ -62,8 +55,6 @@ export class Lens {
   private readonly numbers = new Float32Array(FLOATS);
   private readonly buffer: GPUBuffer;
   private readonly sampler: GPUSampler;
-  private readonly mixing: GPUSampler;
-  private readonly lumps: GPUTextureView;
   private textures: GPUTexture[] = [];
   private passes: Pass[] = [];
   private outputGroup: GPUBindGroup | undefined;
@@ -79,8 +70,6 @@ export class Lens {
     this.pipelines = pipelines;
     this.buffer = device.createBuffer({ label: 'lens', size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampler = device.createSampler({ label: 'lens', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'nearest' });
-    this.mixing = device.createSampler({ label: 'mist', addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
-    this.lumps = makeLumps(device).createView();
   }
 
   /** Something that runs with the camera and stays sharp while the land flies by. `floor`: the ground below it. */
@@ -96,30 +85,32 @@ export class Lens {
     const { device, pipelines, sampler } = this;
     for (const old of this.textures) old.destroy();
     const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
-    const make = (label: string, part: number, mipLevelCount = 1) => {
+    const make = (label: string, part: number, { mipLevelCount = 1, format = SCENE_FORMAT }: { mipLevelCount?: number; format?: GPUTextureFormat } = {}) => {
       const size = [Math.max(Math.ceil(scene.width / part), 1), Math.max(Math.ceil(scene.height / part), 1)];
-      return device.createTexture({ label, size, format: SCENE_FORMAT, usage, mipLevelCount: Math.min(mipLevelCount, 1 + Math.floor(Math.log2(Math.max(...size)))) });
+      return device.createTexture({ label, size, format, usage, mipLevelCount: Math.min(mipLevelCount, 1 + Math.floor(Math.log2(Math.max(...size)))) });
     };
-    const [beams, creases, aired, halo] = [make('beams', 2), make('creases', 2), make('aired', 1), make('halo', 4, HALOS)];
-    this.textures = [beams, creases, aired, halo];
-    const uniform: GPUBindGroupEntry = { binding: 0, resource: { buffer: this.buffer } };
-    const pass = (pipeline: GPURenderPipeline, view: GPUTextureView, entries: GPUBindGroupEntry[]): Pass => ({
-      pipeline, group: device.createBindGroup({ label: pipeline.label, layout: pipeline.getBindGroupLayout(1), entries }),
+    const [distances, shades, evened, aired, halo, veil] = [make('distances', 2, { format: DISTANCE }), make('shades', 2), make('evened', 2), make('aired', 1), make('halo', 4, { mipLevelCount: HALOS }), make('veil', 4)];
+    this.textures = [distances, shades, evened, aired, halo, veil];
+    const uniform: GPUBindingResource = { buffer: this.buffer };
+    const pass = (pipeline: GPURenderPipeline, view: GPUTextureView, resources: GPUBindingResource[]): Pass => ({
+      pipeline, group: device.createBindGroup({ label: pipeline.label, layout: pipeline.getBindGroupLayout(1), entries: resources.map((resource, binding) => ({ binding, resource })) }),
       pass: { label: pipeline.label, colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] },
     });
-    const depths = { binding: 1, resource: depth.createView() };
+    const [depths, far] = [depth.createView(), distances.createView()];
     this.passes = [
-      pass(pipelines.beams, beams.createView(), [uniform, depths, { binding: 2, resource: this.lumps }, { binding: 3, resource: this.mixing }]),
-      pass(pipelines.creases, creases.createView(), [uniform, depths]),
-      pass(pipelines.aired, aired.createView(), [uniform, depths, { binding: 2, resource: scene.createView() }, { binding: 3, resource: beams.createView() }, { binding: 4, resource: sampler }, { binding: 5, resource: creases.createView() }]),
+      pass(pipelines.distances, far, [depths]),
+      pass(pipelines.shades, shades.createView(), [far]),
+      pass(pipelines.evened, evened.createView(), [far, shades.createView()]),
+      pass(pipelines.aired, aired.createView(), [uniform, depths, scene.createView(), evened.createView(), sampler, far]),
     ];
     for (let level = 0; level < halo.mipLevelCount; level++) {
       const larger = level === 0 ? aired.createView() : halo.createView({ baseMipLevel: level - 1, mipLevelCount: 1 });
-      this.passes.push(pass(pipelines.smaller, halo.createView({ baseMipLevel: level, mipLevelCount: 1 }), [{ binding: 0, resource: larger }, { binding: 1, resource: sampler }]));
+      this.passes.push(pass(pipelines.smaller, halo.createView({ baseMipLevel: level, mipLevelCount: 1 }), [larger, sampler]));
     }
+    this.passes.push(pass(pipelines.veil, veil.createView(), [halo.createView(), sampler]));
     this.outputGroup = device.createBindGroup({
       label: 'output', layout: pipelines.output.getBindGroupLayout(1),
-      entries: [uniform, { binding: 1, resource: aired.createView() }, { binding: 2, resource: halo.createView() }, { binding: 3, resource: sampler }],
+      entries: [uniform, aired.createView(), veil.createView(), sampler].map((resource, binding) => ({ binding, resource })),
     });
   }
 

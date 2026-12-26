@@ -2,7 +2,7 @@ import type { FrameProfiler } from '../../engine/perf/frame-profiler.ts';
 
 /** Bytes for each pixel. A format that is missing here stops the watch with its name, so that the list never lies. */
 const PIXEL_BYTES: Partial<Record<GPUTextureFormat, number>> = {
-  rgba16float: 8, rgba32float: 16, r8unorm: 1, bgra8unorm: 4, rgba8unorm: 4, 'rgba8unorm-srgb': 4, depth32float: 4,
+  rgba16float: 8, rgba32float: 16, r32float: 4, r8unorm: 1, bgra8unorm: 4, rgba8unorm: 4, 'rgba8unorm-srgb': 4, depth32float: 4,
   'bc4-r-unorm': 0.5, 'bc5-rg-unorm': 1, 'bc7-rgba-unorm': 1, 'bc7-rgba-unorm-srgb': 1,
 };
 const { TRANSIENT_ATTACHMENT = 0 } = GPUTextureUsage as { TRANSIENT_ATTACHMENT?: number };

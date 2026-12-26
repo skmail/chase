@@ -2,6 +2,7 @@ import { VIEW_FLOATS, type Camera } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
 import { CASCADES, SCENE_CLEAR, SCENE_DEPTH, SCENE_SAMPLES, SHADOW_DEPTH, type Drawing } from './drawing.ts';
 import { LOOK_FLOATS } from './look.ts';
+import { makeNoise, type Noise } from './noise.ts';
 import { Lens, makeLensPipelines, type LensPipelines } from './lens.ts';
 import { SKY_WGSL } from './sky.wgsl.ts';
 import { SHADOW_SIZE, SunView } from './sun-view.ts';
@@ -18,6 +19,7 @@ function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
       { binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} },
       { binding: 2, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
       { binding: 3, visibility, sampler: { type: 'comparison' } },
+      { binding: 4, visibility, texture: { viewDimension: '3d' } }, { binding: 5, visibility, sampler: {} },
     ],
   });
 }
@@ -47,7 +49,7 @@ class Shadows {
   private readonly buffers: GPUBuffer[] = [];
   private readonly own: Float32Array<ArrayBuffer>[] = [];
 
-  constructor(device: GPUDevice, layout: GPUBindGroupLayout, look: GPUBuffer) {
+  constructor(device: GPUDevice, layout: GPUBindGroupLayout, { look, noise }: { look: GPUBuffer; noise: Noise }) {
     const { RENDER_ATTACHMENT, TEXTURE_BINDING } = GPUTextureUsage;
     const texture = device.createTexture({ label: 'shadows', size: [SHADOW_SIZE, SHADOW_SIZE, CASCADES], format: SHADOW_DEPTH, usage: RENDER_ATTACHMENT | TEXTURE_BINDING });
     // A pass cannot read the picture that it draws, so the sun gets an empty one.
@@ -58,7 +60,7 @@ class Shadows {
       const buffer = device.createBuffer({ label: `sun view ${c}`, size: VIEW_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.buffers.push(buffer);
       this.own.push(new Float32Array(VIEW_FLOATS));
-      this.groups.push(device.createBindGroup({ label: `sun view ${c}`, layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: { buffer: look } }, { binding: 2, resource: empty }, { binding: 3, resource: this.sampler }] }));
+      this.groups.push(device.createBindGroup({ label: `sun view ${c}`, layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: { buffer: look } }, { binding: 2, resource: empty }, { binding: 3, resource: this.sampler }, { binding: 4, resource: noise.texture }, { binding: 5, resource: noise.sampler }] }));
       this.passes.push({
         label: `shadow ${c}`, colorAttachments: [],
         depthStencilAttachment: { view: texture.createView({ dimension: '2d', baseArrayLayer: c, arrayLayerCount: 1 }), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
@@ -115,11 +117,12 @@ export class Renderer {
     const usage = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
     this.viewBuffer = device.createBuffer({ label: 'view', size: VIEW_FLOATS * 4, usage });
     this.lookBuffer = device.createBuffer({ label: 'look', size: LOOK_FLOATS * 4, usage });
-    this.shadows = new Shadows(device, frameLayout, this.lookBuffer);
+    const noise = makeNoise(device);
+    this.shadows = new Shadows(device, frameLayout, { look: this.lookBuffer, noise });
     this.lens = new Lens(device, pipelines.lens);
     this.frameGroup = device.createBindGroup({
       label: 'frame', layout: frameLayout,
-      entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }, { binding: 2, resource: this.shadows.pictures }, { binding: 3, resource: this.shadows.sampler }],
+      entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }, { binding: 2, resource: this.shadows.pictures }, { binding: 3, resource: this.shadows.sampler }, { binding: 4, resource: noise.texture }, { binding: 5, resource: noise.sampler }],
     });
     this.wanted = [Math.round(canvas.clientWidth * devicePixelRatio), Math.round(canvas.clientHeight * devicePixelRatio)];
     this.followSize();

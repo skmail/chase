@@ -3,7 +3,7 @@ import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { ANIMALS_WGSL } from './animals.wgsl.ts';
 import { ACTOR_BONES, FACE_BONE } from './hair.wgsl.ts';
-import { FUR_ENDS, LAYERS } from './fur.wgsl.ts';
+import { FUR_ENDS, layersAt } from './fur.wgsl.ts';
 import { MOUTH } from './mouth.wgsl.ts';
 import type { PackedPart } from './packed-object.ts';
 
@@ -62,7 +62,14 @@ export class Actor {
 
   /** Metres from the camera. */
   far = 0;
-  write(bones: Float32Array, number: number): void { this.pose.write(bones, HEAD_FLOATS + number * ACTOR_FLOATS); }
+  /** Layers of its short fur, 0 where that is not seen any more: beyond FUR_ENDS all layers are clear. */
+  get layers(): number { return this.far > FUR_ENDS ? 0 : layersAt(this.far); }
+  write(bones: Float32Array, number: number): void {
+    const start = actorStart(number);
+    this.pose.write(bones, start);
+    // The place after the numbers of the face, see `writeFace`.
+    if (this.hasFace) bones[start + FACE_BONE * 12 + 20] = this.layers;
+  }
 }
 
 /** Draws all animals. Their bones go to the card in one upload for each frame. */
@@ -90,28 +97,33 @@ export class Animals implements Drawing {
 
   cast(pass: GPURenderPassEncoder): void {
     const { skinShadow, hairShadow } = this.pipelines;
+    this.bind(pass);
     this.show(pass, { skin: skinShadow, patterned: skinShadow, eye: skinShadow, hair: hairShadow });
   }
 
   draw(pass: GPURenderPassEncoder): void {
-    this.show(pass, this.pipelines);
+    this.bind(pass);
+    // The fur comes before the skin below it, which is then painted only where it is seen.
     for (let number = 0; number < this.actors.length; number++) {
-      const { coat } = this.actors[number];
-      // Beyond FUR_ENDS all layers are clear already.
-      if (!coat || this.actors[number].far > FUR_ENDS) continue;
+      const { coat, layers } = this.actors[number];
+      if (!coat || layers === 0) continue;
       pass.setBindGroup(1, coat.group);
       pass.setPipeline(this.pipelines.mouth);
       pass.draw(MOUTH.corners, MOUTH.pieces, 0, number * 64);
       pass.setPipeline(this.pipelines.fur);
-      if (!coat.indices) { pass.draw(coat.count, LAYERS, 0, number * 64); continue; }
+      if (!coat.indices) { pass.draw(coat.count, Math.ceil(layers), 0, number * 64); continue; }
       pass.setIndexBuffer(coat.indices.buffer, coat.indices.format);
-      pass.drawIndexed(coat.count, LAYERS, 0, 0, number * 64);
+      pass.drawIndexed(coat.count, Math.ceil(layers), 0, 0, number * 64);
     }
+    this.show(pass, this.pipelines);
+  }
+
+  private bind(pass: GPURenderPassEncoder): void {
+    pass.setBindGroup(2, this.group);
+    pass.setBindGroup(3, this.world!);
   }
 
   private show(pass: GPURenderPassEncoder, { skin, patterned, eye, hair }: Pick<AnimalPipelines, 'skin' | 'patterned' | 'eye' | 'hair'>): void {
-    pass.setBindGroup(2, this.group);
-    pass.setBindGroup(3, this.world!);
     for (let number = 0; number < this.actors.length; number++) for (const part of this.actors[number].parts) {
       pass.setPipeline(part.hair ? hair : part.patterned ? patterned : part.name === 'eye' ? eye : skin);
       pass.setBindGroup(1, part.group);

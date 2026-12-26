@@ -27,13 +27,17 @@ export async function makeGroundPipelines(device: GPUDevice, frame: GPUBindGroup
   return { ground, shadow, water };
 }
 
+/** Metres of each row of triangles, and the metres from the camera from which that is short enough: a far row would be thinner than a point of the screen, and each point under it would be painted many times. */
+const ROW_STEPS = [[1, 0], [2, 40], [4, 110], [8, 260]] as const;
+
 /** One grid of corners for all pieces of land: the height comes from the map. */
 export class Ground implements Drawing {
   private readonly pipelines: GroundPipelines;
   private readonly land: LandView;
   private readonly corners: GPUBuffer;
   private readonly list: GPUBuffer;
-  private readonly count = CHUNK * COLUMNS * 6;
+  /** Where the list of each step begins, and how long it is. */
+  private readonly parts: { from: number; first: number; count: number }[] = [];
 
   constructor(device: GPUDevice, pipelines: GroundPipelines, land: LandView) {
     this.pipelines = pipelines;
@@ -41,14 +45,19 @@ export class Ground implements Drawing {
     const wide = COLUMNS + 1;
     const corners = new Uint16Array(wide * (CHUNK + 1) * 2);
     for (let row = 0; row <= CHUNK; row++) for (let u = 0; u < wide; u++) corners.set([u, row], (row * wide + u) * 2);
-    const list = new Uint16Array(this.count);
-    let o = 0;
-    for (let row = 0; row < CHUNK; row++) for (let u = 0; u < COLUMNS; u++) {
-      const a = row * wide + u;
-      // Forward is -z: seen from above, the corners go around to the left.
-      list.set([a, a + 1, a + wide, a + 1, a + wide + 1, a + wide], o);
-      o += 6;
+    const numbers: number[] = [];
+    for (const [step, from] of ROW_STEPS) {
+      const first = numbers.length;
+      // All pieces have the same corners along their first and last row, so there is no gap between two steps.
+      for (let row = 0; row < CHUNK; row += step) for (let u = 0; u < COLUMNS; u++) {
+        const a = row * wide + u;
+        const b = a + step * wide;
+        // Forward is -z: seen from above, the corners go around to the left.
+        numbers.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+      this.parts.push({ from, first, count: numbers.length - first });
     }
+    const list = Uint16Array.from(numbers);
     this.corners = device.createBuffer({ label: 'land corners', size: corners.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     this.list = device.createBuffer({ label: 'land corners', size: list.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(this.corners, 0, corners);
@@ -66,6 +75,11 @@ export class Ground implements Drawing {
     pass.setBindGroup(1, this.land.group);
     pass.setVertexBuffer(0, this.corners);
     pass.setIndexBuffer(this.list, 'uint16');
-    for (let slot = 0; slot < SLOTS; slot++) if (this.land.ring.counts[slot] > 0) pass.drawIndexed(this.count, 1, 0, 0, slot);
+    for (let slot = 0; slot < SLOTS; slot++) if (this.land.ring.counts[slot] > 0) {
+      const far = this.land.farTo(slot);
+      let part = this.parts[0];
+      for (const one of this.parts) if (far >= one.from) part = one;
+      pass.drawIndexed(part.count, 1, part.first, 0, slot);
+    }
   }
 }

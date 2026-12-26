@@ -1,7 +1,12 @@
-import { ACTOR_BONES } from './hair.wgsl.ts';
+import { ACTOR_BONES, FACE_BONE } from './hair.wgsl.ts';
 
-/** Layers of the short fur. */
+/** Layers of the short fur, seen from near. */
 export const LAYERS = 14;
+/** Metres up to which all layers are drawn. From there on the hairs get shorter on the screen, and fewer layers lie as close together on it as before. */
+const ALL_LAYERS = 3.4;
+const LEAST = 5;
+/** Layers at a distance. It is no whole number, so that the layers move together slowly and none comes at once. */
+export const layersAt = (far: number): number => Math.min(Math.max((LAYERS * ALL_LAYERS) / far, LEAST), LAYERS);
 /** Metres from the camera at which the fur is gone, with room for the length of the body. */
 export const FUR_ENDS = 10.5;
 
@@ -43,7 +48,9 @@ fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
 
 @vertex fn furCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Hair {
   let actor = number / 64u;
-  let height = f32(number % 64u + 1u) / ${LAYERS}.0;
+  // The highest layer comes first: it hides the lower ones before those are painted.
+  let layers = boneAt(actor * ${ACTOR_BONES}u + ${FACE_BONE + 1}u)[2].x;
+  let height = (ceil(layers) - f32(number % 64u)) / layers;
   let first = packedAt(index);
   let face = faceOf(actor);
   let still = faced(first, actor, false);

@@ -115,14 +115,19 @@ fn openAt(place: vec3f, beside: f32, normal: vec3f) -> f32 {
   return open;
 }
 
+/** Even numbers from 0 to 1 without order. */
 fn hash2(p: vec2i) -> f32 {
   var h = (u32(p.x) * 0x27d4eb2du) ^ (u32(p.y) * 0x165667b1u);
   h = (h ^ (h >> 15u)) * 0x85ebca6bu;
   h = (h ^ (h >> 13u)) * 0xc2b2ae35u;
   return f32((h ^ (h >> 16u)) & 0xffffffu) / 16777215.0;
 }
-/** Smooth noise from 0 to 1 over the land, with one cell for each \`cell\` metres: ${MAP_ROWS} must be a whole number of cells. */
+/** Smooth noise from 0 to 1 over the land, with one cell for each \`cell\` metres. The land repeats after ${MAP_ROWS} metres: that must be a whole number of rounds of the noise. */
 fn patches(place: vec2f, cell: f32) -> f32 {
+  return lump(vec3f((place.x + world.eye.y) / cell, (world.eye.x - place.y) / cell, floor(cell * 7.0)));
+}
+/** The same for wide patterns that never repeat beside the way: they say where moss lies and where the ground is worn. ${MAP_ROWS} must be a whole number of cells. */
+fn regions(place: vec2f, cell: f32) -> f32 {
   let p = vec2f(place.x + world.eye.y, world.eye.x - place.y) / cell;
   let i = vec2i(floor(p));
   let f = p - floor(p);

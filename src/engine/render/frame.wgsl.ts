@@ -1,3 +1,5 @@
+import { LUMPS } from './noise.ts';
+
 /** Shared by each pass: the frame's uniforms and the triangle that covers the picture. */
 export const FRAME_WGSL = /* wgsl */ `
 struct View {
@@ -27,6 +29,15 @@ struct Look {
 @group(0) @binding(1) var<uniform> look: Look;
 @group(0) @binding(2) var shadowMaps: texture_depth_2d_array;
 @group(0) @binding(3) var shadowed: sampler_comparison;
+@group(0) @binding(4) var lumps: texture_3d<f32>;
+@group(0) @binding(5) var lumping: sampler;
+
+/** Soft noise from 0 to 1 with one cell for each unit: the card mixes the eight corners of a cell. It repeats after ${LUMPS} cells. */
+fn lump(p: vec3f) -> f32 {
+  let i = floor(p);
+  let f = p - i;
+  return textureSampleLevel(lumps, lumping, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${LUMPS}.0, 0.0).r;
+}
 
 struct Cover { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 

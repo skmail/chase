@@ -115,6 +115,12 @@ export class LandView {
     this.device.queue.writeBuffer(this.buffer, 0, numbers);
   }
 
+  /** Metres along the way from the camera to the nearest end of a piece of land. */
+  farTo(slot: number): number {
+    const begin = this.numbers[4 + slot * 4];
+    return Math.max(begin, -begin - CHUNK, 0);
+  }
+
   private putBodies(first: number, who: keyof typeof TRUNK, runner: Runner, z: number): void {
     const { numbers } = this;
     let o = 4 + SLOTS * 4 + first * 4;

@@ -45,25 +45,13 @@ fn coatAt(in: Point, seen: Picture) -> vec3f {
   let bright = max(brightness(seen.color.rgb), 0.06);
   return seen.color.rgb * tint * pow(0.62 / bright, 0.7) * mix(0.84, 1.05, smoothstep(0.35, 0.85, bright));
 }
-fn mottled(p: vec3f) -> f32 {
-  let i = floor(p);
-  let f = p - i;
-  let u = f * f * (3.0 - 2.0 * f);
-  var sum = 0.0;
-  for (var k = 0u; k < 8u; k++) {
-    let c = vec3f(f32(k & 1u), f32((k >> 1u) & 1u), f32(k >> 2u));
-    let w = mix(1.0 - u, u, c);
-    sum += furHash(i + c + 50.0).x * w.x * w.y * w.z;
-  }
-  return sum;
-}
 /** The hairs lie along the body from the head to the tail and part over each muscle: streaks, tufts, and the uneven tone of a wild coat. */
 fn combed(rest: vec3f) -> f32 {
   let along = vec3f(rest.x + 0.35 * rest.y, rest.y - 0.25 * rest.x, rest.z);
   let size = length(fwidth(rest));
-  let hairs = mix(mottled(along * vec3f(38.0, 330.0, 330.0)), 0.5, smoothstep(0.0012, 0.004, size));
-  let tufts = mix(mottled(along * vec3f(14.0, 75.0, 75.0)), 0.5, smoothstep(0.006, 0.02, size));
-  let tone = mottled(rest * vec3f(3.0, 5.0, 5.0));
+  let hairs = mix(lump(along * vec3f(38.0, 330.0, 330.0)), 0.5, smoothstep(0.0012, 0.004, size));
+  let tufts = mix(lump(along * vec3f(14.0, 75.0, 75.0)), 0.5, smoothstep(0.006, 0.02, size));
+  let tone = lump(rest * vec3f(3.0, 5.0, 5.0));
   // The short hair of a face is even and clean.
   let wild = mix(1.0, 0.35, smoothstep(-0.42, -0.28, rest.x));
   return (0.68 + 0.64 * hairs) * mix(1.0, 0.86 + 0.28 * tufts, wild) * mix(1.0, 0.9 + 0.2 * tone, wild);

@@ -1,8 +1,6 @@
 import { AIR_WGSL } from './air.wgsl.ts';
 import { FRAME_WGSL } from './frame.wgsl.ts';
 
-/** Cells of the noise of the mist along each side, before it repeats. */
-export const LUMPS = 32;
 /** Metres that stand for the sky. */
 const ENDLESS = '9000.0';
 
@@ -29,12 +27,19 @@ fn aheadOf(depth: f32) -> f32 { return min(view.projection[3].z / max(depth, 0.0
 fn grainAt(at: vec2f) -> f32 { return fract(52.9829189 * fract(dot(floor(at), vec2f(0.06711056, 0.00583715)))); }
 `;
 
-/** Light beams: how much more or less light than the even haze the air in front of each place gives, through the shadow pictures. Half the size. */
-export const BEAMS_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
-@group(1) @binding(0) var<uniform> lens: Lens;
-@group(1) @binding(1) var depths: texture_depth_multisampled_2d;
-@group(1) @binding(2) var lumps: texture_3d<f32>;
-@group(1) @binding(3) var mixing: sampler;
+/** Metres straight ahead, half the size: all that follows looks there, and not into the large picture with four depths for each point. */
+export const DISTANCES_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var depths: texture_depth_multisampled_2d;
+@fragment fn distances(in: Cover) -> @location(0) vec4f { return vec4f(aheadOf(textureLoad(depths, vec2u(in.position.xy) * 2u, 0)), 0.0, 0.0, 1.0); }
+`;
+
+/**
+ * What the air and the narrow places do with the light, half the size. Colour: light beams, how much more or less light than the even haze the air in
+ * front of each place gives, through the shadow pictures. Alpha: the light that is left where things come close to each other, under a belly, between
+ * leaves, in the locks of a mane.
+ */
+export const SHADES_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var ahead_: texture_2d<f32>;
 
 fn litAt(place: vec3f) -> f32 {
   for (var c = 0u; c < 3u; c++) {
@@ -45,12 +50,6 @@ fn litAt(place: vec3f) -> f32 {
   return 1.0;
 }
 
-/** Soft noise from 0 to 1 with one cell for each metre: the card mixes the eight corners of a cell. */
-fn lump(p: vec3f) -> f32 {
-  let i = floor(p);
-  let f = p - i;
-  return textureSampleLevel(lumps, mixing, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${LUMPS}.0, 0.0).r;
-}
 /** Mist lies in banks that drift with the wind: 0 in a gap between two of them, about 1 in the mean. */
 fn bankAt(place: vec3f) -> f32 {
   let at = vec3f(place.x + view.eye.x, (place.y - look.floor) * 1.7, place.z + view.eye.z) - vec3f(view.eye.w * 0.55, 0.0, view.eye.w * 0.3);
@@ -64,13 +63,11 @@ const STEPS = 28.0;
 const EVEN = 0.38;
 const FARTHEST = 95.0;
 
-@fragment fn beams(in: Cover) -> @location(0) vec4f {
-  let ahead = aheadOf(textureLoad(depths, vec2u(in.position.xy) * 2u, 0));
-  let ray = rayOf(in.screen);
+fn beamsAt(ahead: f32, screen: vec2f, start: f32) -> vec3f {
+  let ray = rayOf(screen);
   let long = length(ray);
   let far = min(ahead * long, FARTHEST);
   let towards = ray / long;
-  let start = grainAt(in.position.xy);
   var sum = 0.0;
   var banks = 0.0;
   var before = 0.0;
@@ -92,19 +89,14 @@ const FARTHEST = 95.0;
   let strength = 0.35 + 1.5 * pow(facing, 4.0);
   // A bank has the light of the air behind it, and where the mist is open the land shows through.
   let air = airAt(vec3f(towards.x, max(towards.y, 0.0), towards.z));
-  return vec4f(look.sunLight * sum * strength * 0.24 + air * clamp(banks * 1.5, -0.2, 0.5), ahead);
+  return look.sunLight * sum * strength * 0.24 + air * clamp(banks * 1.5, -0.2, 0.5);
 }
-`;
 
-/** Small shadows where things come close to each other: under a belly, between leaves, in the locks of a mane. Red: the light that is left. Alpha: metres straight ahead. Half the size. */
-export const CREASES_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
-@group(1) @binding(0) var<uniform> lens: Lens;
-@group(1) @binding(1) var depths: texture_depth_multisampled_2d;
-
-fn placeAt(uv: vec2f) -> vec3f {
-  let size = vec2f(textureDimensions(depths));
-  let at = clamp(floor(uv * size), vec2f(0.0), size - 1.0);
-  return rayOf(screenOf((at + 0.5) / size)) * aheadOf(textureLoad(depths, vec2u(at), 0));
+/** A place of the scene. Each point here has the distance of the first of four points of the scene. */
+fn placeAt(at: vec2f) -> vec3f {
+  let size = vec2f(textureDimensions(ahead_));
+  let found = clamp(floor(at), vec2f(0.0), size - 1.0);
+  return rayOf(screenOf((found + 0.25) / size)) * textureLoad(ahead_, vec2u(found), 0).r;
 }
 /** The shorter one of two steps: it stays on the same surface. */
 fn shorter(a: vec3f, b: vec3f) -> vec3f { return select(b, a, dot(a, a) < dot(b, b)); }
@@ -114,29 +106,53 @@ const TAPS = 14.0;
 const REACH = 0.7;
 const WIDEST = 0.16;
 
-@fragment fn creases(in: Cover) -> @location(0) vec4f {
-  let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
-  let step = 2.0 / vec2f(textureDimensions(depths));
-  let here = placeAt(uv);
-  let ahead = dot(here, view.forward.xyz) / dot(view.forward.xyz, view.forward.xyz);
-  if (ahead > 140.0) { return vec4f(1.0, 1.0, 1.0, ahead); }
-  let across = shorter(placeAt(uv + vec2f(step.x, 0.0)) - here, here - placeAt(uv - vec2f(step.x, 0.0)));
-  let down = shorter(placeAt(uv + vec2f(0.0, step.y)) - here, here - placeAt(uv - vec2f(0.0, step.y)));
+fn creasesAt(at: vec2f, ahead: f32, grain: f32) -> f32 {
+  if (ahead > 140.0) { return 1.0; }
+  let here = placeAt(at);
+  let across = shorter(placeAt(at + vec2f(1.0, 0.0)) - here, here - placeAt(at - vec2f(1.0, 0.0)));
+  let down = shorter(placeAt(at + vec2f(0.0, 1.0)) - here, here - placeAt(at - vec2f(0.0, 1.0)));
   var normal = normalize(cross(down, across));
   if (dot(normal, here) > 0.0) { normal = -normal; }
   let tall = min(REACH / (ahead * length(view.up.xyz) * 2.0), WIDEST);
   let reach = tall * ahead * length(view.up.xyz) * 2.0;
   let wide = tall * length(view.up.xyz) / length(view.right.xyz);
-  let grain = grainAt(in.position.xy);
+  let size = vec2f(textureDimensions(ahead_));
   var hidden = 0.0;
   for (var k = 0.0; k < TAPS; k += 1.0) {
     let turn = (k + grain) * 2.3999632 + grain * 6.2831853;
     let far = (k + 0.5 + grain * 0.5) / TAPS;
-    let to = placeAt(uv + vec2f(cos(turn) * wide, sin(turn) * tall) * far * far) - here;
+    let to = placeAt(at + vec2f(cos(turn) * wide, sin(turn) * tall) * size * far * far) - here;
     let near = dot(to, to);
     hidden += max(dot(to, normal) - 0.006 - 0.0015 * ahead, 0.0) / (sqrt(near) * 0.6 + near + 0.004) * saturate(1.3 - near / (reach * reach));
   }
-  return vec4f(vec3f(pow(saturate(1.0 - hidden * 1.7 / TAPS), 1.35)), ahead);
+  return pow(saturate(1.0 - hidden * 1.7 / TAPS), 1.35);
+}
+
+@fragment fn shades(in: Cover) -> @location(0) vec4f {
+  let ahead = textureLoad(ahead_, vec2u(in.position.xy), 0).r;
+  let grain = grainAt(in.position.xy);
+  return vec4f(beamsAt(ahead, in.screen, grain), creasesAt(in.position.xy, ahead, grain));
+}
+`;
+
+/** Takes the grain away: the mean of 16 points is one round of it. Only places that are as far away count, so nothing runs over the edge of a thing. */
+export const EVENED_WGSL = /* wgsl */ `${FRAME_WGSL}
+@group(1) @binding(0) var ahead_: texture_2d<f32>;
+@group(1) @binding(1) var shaded: texture_2d<f32>;
+@fragment fn evened(in: Cover) -> @location(0) vec4f {
+  let most = vec2i(textureDimensions(ahead_)) - 1;
+  let at = vec2i(in.position.xy);
+  let ahead = textureLoad(ahead_, at, 0).r;
+  var beams = vec4f(0.0);
+  var open = vec2f(0.0);
+  for (var y = -1; y <= 2; y++) { for (var x = -1; x <= 2; x++) {
+    let there = clamp(at + vec2i(x, y), vec2i(0), most);
+    let found = textureLoad(shaded, there, 0);
+    let apart = abs(textureLoad(ahead_, there, 0).r - ahead);
+    beams += vec4f(found.rgb, 1.0) * (0.001 + saturate(1.0 - apart / (0.15 * ahead + 0.1)));
+    open += vec2f(found.a, 1.0) * (0.001 + saturate(1.0 - apart / (0.03 * ahead + 0.05)));
+  } }
+  return vec4f(beams.rgb / beams.a, open.x / open.y);
 }
 `;
 
@@ -145,36 +161,33 @@ export const AIRED_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
 @group(1) @binding(0) var<uniform> lens: Lens;
 @group(1) @binding(1) var depths: texture_depth_multisampled_2d;
 @group(1) @binding(2) var scene: texture_2d<f32>;
-@group(1) @binding(3) var beamed: texture_2d<f32>;
+@group(1) @binding(3) var evened: texture_2d<f32>;
 @group(1) @binding(4) var softly: sampler;
-@group(1) @binding(5) var creased: texture_2d<f32>;
+@group(1) @binding(5) var ahead_: texture_2d<f32>;
 
 fn aheadAt(uv: vec2f) -> f32 {
   let size = vec2f(textureDimensions(depths));
   return aheadOf(textureLoad(depths, vec2u(clamp(uv * size, vec2f(0.0), size - 1.0)), 0));
 }
 
-/** The beams of the places that are as far away as this one: a beam does not run over the edge of a thing. */
-fn beamsAt(uv: vec2f, ahead: f32) -> vec3f {
-  let size = vec2f(textureDimensions(beamed));
-  var sum = vec4f(0.0);
-  for (var y = -1.5; y <= 1.5; y += 1.0) { for (var x = -1.5; x <= 1.5; x += 1.0) {
-    let found = textureLoad(beamed, vec2u(clamp(uv * size + vec2f(x, y), vec2f(0.0), size - 1.0)), 0);
-    let same = 0.001 + saturate(1.0 - abs(found.a - ahead) / (0.15 * ahead + 0.1));
-    sum += vec4f(found.rgb, 1.0) * same;
-  } }
-  return sum.rgb / sum.a;
-}
-
-/** The mean of 16 points: that is one round of the grain, so none of it is left. */
-fn openAt(uv: vec2f, ahead: f32) -> f32 {
-  let size = vec2f(textureDimensions(creased));
-  var sum = vec2f(0.0);
-  for (var y = -1.5; y <= 1.5; y += 1.0) { for (var x = -1.5; x <= 1.5; x += 1.0) {
-    let found = textureLoad(creased, vec2u(clamp(uv * size + vec2f(x, y), vec2f(0.0), size - 1.0)), 0);
-    sum += vec2f(found.r, 1.0) * (0.001 + saturate(1.0 - abs(found.a - ahead) / (0.03 * ahead + 0.05)));
-  } }
-  return sum.x / sum.y;
+/** Beams and creases of the four points around a place, only of those that are as far away as it. */
+fn shadesAt(uv: vec2f, ahead: f32) -> vec4f {
+  let size = vec2f(textureDimensions(ahead_));
+  let spot = uv * size - 0.5;
+  let low = floor(spot);
+  let part = spot - low;
+  var beams = vec4f(0.0);
+  var open = vec2f(0.0);
+  for (var k = 0; k < 4; k++) {
+    let off = vec2f(f32(k & 1), f32(k >> 1));
+    let there = vec2u(clamp(low + off, vec2f(0.0), size - 1.0));
+    let found = textureLoad(evened, there, 0);
+    let apart = abs(textureLoad(ahead_, there, 0).r - ahead);
+    let near = mix(1.0 - part.x, part.x, off.x) * mix(1.0 - part.y, part.y, off.y) + 0.02;
+    beams += vec4f(found.rgb, 1.0) * near * (0.001 + saturate(1.0 - apart / (0.15 * ahead + 0.1)));
+    open += vec2f(found.a, 1.0) * near * (0.001 + saturate(1.0 - apart / (0.03 * ahead + 0.05)));
+  }
+  return vec4f(beams.rgb / beams.a, open.x / open.y);
 }
 
 const LOOKS = 36.0;
@@ -219,7 +232,8 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
   let ahead = aheadOf(textureLoad(depths, vec2u(in.position.xy), 0));
   let ray = rayOf(in.screen);
   // Far away the haze lies over it. Light that comes back from the surfaces in a crease has their colour.
-  let left = mix(1.0, openAt(uv, ahead), clearTo(ray * min(ahead, 1000.0)));
+  let shades = shadesAt(uv, ahead);
+  let left = mix(1.0, shades.a, clearTo(ray * min(ahead, 1000.0)));
   let own = found.rgb / (max(found.r, max(found.g, found.b)) + 0.0001);
   var light = found.rgb * pow(vec3f(left), 0.95 - 0.4 * own);
   // Where water lies, the scene leaves less than 1 in alpha, and the ray meets the plane of the water before the ground.
@@ -240,7 +254,7 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
     let share = min(shine * 1.6 + 0.06, 1.0) * covered * seen.a * clearTo(place);
     light = max(light + (seen.rgb - sky * 0.8) * share, light * 0.25);
   }
-  light = max(light + beamsAt(uv, ahead), light * 0.7);
+  light = max(light + shades.rgb, light * 0.7);
   return vec4f(light, ahead);
 }
 `;
@@ -260,11 +274,26 @@ export const SMALLER_WGSL = /* wgsl */ `${FRAME_WGSL}
 }
 `;
 
+/** All sizes of the halo in one small picture. It is soft, so the last pass needs one look at it. */
+export const VEIL_WGSL = /* wgsl */ `${FRAME_WGSL}
+@group(1) @binding(0) var halo: texture_2d<f32>;
+@group(1) @binding(1) var softly: sampler;
+fn haloAt(uv: vec2f) -> vec3f {
+  var sum = vec3f(0.0);
+  for (var level = 0.0; level < 4.0; level += 1.0) {
+    let step = 0.5 * exp2(level) / vec2f(textureDimensions(halo));
+    for (var k = 0; k < 4; k++) { sum += textureSampleLevel(halo, softly, uv + vec2f(f32(k & 1) * 2.0 - 1.0, f32(k >> 1) * 2.0 - 1.0) * step, level).rgb; }
+  }
+  return sum / 16.0;
+}
+@fragment fn veil(in: Cover) -> @location(0) vec4f { return vec4f(haloAt(vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5)), 1.0); }
+`;
+
 /** Light on film: what moves is drawn out, what is not in focus is soft, then halo, exposure, tone curve, grade, sRGB and dither. */
 export const OUTPUT_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
 @group(1) @binding(0) var<uniform> lens: Lens;
 @group(1) @binding(1) var aired: texture_2d<f32>;
-@group(1) @binding(2) var halo: texture_2d<f32>;
+@group(1) @binding(2) var veiled: texture_2d<f32>;
 @group(1) @binding(3) var softly: sampler;
 
 /** How far a place moved on the screen while the film was open. */
@@ -344,20 +373,11 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   return sum.rgb / sum.a;
 }
 
-fn haloAt(uv: vec2f) -> vec3f {
-  var sum = vec3f(0.0);
-  for (var level = 0.0; level < 4.0; level += 1.0) {
-    let step = 0.5 * exp2(level) / vec2f(textureDimensions(halo));
-    for (var k = 0; k < 4; k++) { sum += textureSampleLevel(halo, softly, uv + vec2f(f32(k & 1) * 2.0 - 1.0, f32(k >> 1) * 2.0 - 1.0) * step, level).rgb; }
-  }
-  return sum / 16.0;
-}
-
 @fragment fn output(in: Cover) -> @location(0) vec4f {
   let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
   let grain = grainAt(in.position.xy);
   // Light that spreads in the glass: a veil, not a glow.
-  let light = mix(onFilm(uv, in.screen, grain), haloAt(uv), 0.03) * look.exposure;
+  let light = mix(onFilm(uv, in.screen, grain), textureSampleLevel(veiled, softly, uv, 0.0).rgb, 0.03) * look.exposure;
   let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
   var film = graded(saturate(neutral(light * corner)));
   // The eye of a hunter: only the middle stays clear and warm, and the edge gets dark, soft and without colour.

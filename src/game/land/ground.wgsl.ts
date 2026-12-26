@@ -164,8 +164,8 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let spot = landAt(in.place.xz);
   let far = length(in.place);
   let uv = vec2f(in.place.x + view.eye.x, in.place.z + view.eye.z) / 2.0;
-  let wide = patches(in.place.xz, 3.0);
-  let broad = patches(in.place.xz, 16.0);
+  let wide = regions(in.place.xz, 3.0);
+  let broad = regions(in.place.xz, 16.0);
   let small = patches(in.place.xz, 0.75);
   // Where animals run often the ground is worn, but it is no path: it comes and goes.
   let worn = smoothstep(3.4, 0.4, abs(spot.beside) + (wide - 0.5) * 4.5) * smoothstep(0.75, 0.35, broad);
