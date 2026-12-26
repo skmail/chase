@@ -7,11 +7,11 @@ import type { PackedPart } from '../render/packed-object.ts';
 import { GLOWS } from '../world/glow.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
 import type { LandView } from './land-view.ts';
-import { CHOOSE_WGSL, LEVELS, LISTED, THINGS_WGSL, VIEWS } from './things.wgsl.ts';
+import { CHOOSE_WGSL, COUNTED, LEVELS, LISTED, THINGS_WGSL, VIEWS } from './things.wgsl.ts';
 import { SLOTS } from './world.wgsl.ts';
 
-type Style = 'solid' | 'patterned' | 'leaf';
-const STYLES: readonly Style[] = ['solid', 'patterned', 'leaf'];
+type Style = 'solid' | 'patterned' | 'leaf' | 'far leaf';
+const STYLES: readonly Style[] = ['solid', 'patterned', 'leaf', 'far leaf'];
 interface Choose { count: GPUComputePipeline; order: GPUComputePipeline; place: GPUComputePipeline; group: GPUBindGroupLayout }
 export interface ThingPipelines { draw: Record<Style, GPURenderPipeline>; cast: Record<Style, GPURenderPipeline>; choose: Choose; lists: GPUBindGroupLayout }
 
@@ -36,8 +36,8 @@ export async function makeThingPipelines(device: GPUDevice, layouts: { frame: GP
   const module = device.createShaderModule({ label: 'things', code: THINGS_WGSL });
   const layout = device.createPipelineLayout({ label: 'things', bindGroupLayouts: [frame, packed, lists, world] });
   const make = (style: Style, isShadow: boolean) => {
-    const isLeaf = style === 'leaf';
-    const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [isLeaf ? COVERED : { format: SCENE_FORMAT }], ...(!isShadow && { constants: { hasPattern: Number(style === 'patterned') } }) };
+    const isLeaf = style === 'leaf' || style === 'far leaf';
+    const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [isLeaf ? COVERED : { format: SCENE_FORMAT }], ...(!isShadow && { constants: { hasPattern: Number(style === 'patterned'), hasRelief: Number(style === 'leaf') } }) };
     return device.createRenderPipelineAsync({
       label: `${style} things${isShadow ? ' shadow' : ''}`, layout,
       vertex: { module, entryPoint: isLeaf ? 'leafCorner' : 'solidCorner' },
@@ -85,7 +85,7 @@ export class Things implements Drawing {
       const { radius, high, near, next, far } = reachOf(head.id as ObjectId, head.min, head.max);
       kinds.set([radius, high, far, flexOf(head.id as ObjectId, high), near, next, levels.length, GLOWS.has(head.id) ? 1 : 0], kind * 8);
       for (const [level, list] of levels.entries()) for (const part of list) {
-        this.ordered.push({ part, style: part.hair ? 'leaf' : part.patterned ? 'patterned' : 'solid', level, number: this.ordered.length });
+        this.ordered.push({ part, style: part.hair ? (level === 0 ? 'leaf' : 'far leaf') : part.patterned ? 'patterned' : 'solid', level, number: this.ordered.length });
         parts.push(part.count, kind * LEVELS + level, part.indices ? 1 : 0, 0);
       }
     }
@@ -93,7 +93,7 @@ export class Things implements Drawing {
     this.ordered.sort((a, b) => STYLES.indexOf(a.style) - STYLES.indexOf(b.style) || a.level - b.level);
     const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage;
     const make = (label: string, size: number, usage: number) => device.createBuffer({ label, size, usage });
-    const buckets = CATALOGUE.length * LEVELS * VIEWS;
+    const buckets = CATALOGUE.length * LEVELS * COUNTED;
     const kindBuffer = make('kinds of things', kinds.byteLength, STORAGE | COPY_DST);
     const partBuffer = make('parts of things', parts.length * 4, STORAGE | COPY_DST);
     device.queue.writeBuffer(kindBuffer, 0, kinds);

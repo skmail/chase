@@ -11,6 +11,10 @@ export const VIEWS = 4;
 /** Things that all lists of one view can hold. A thing between two levels of detail is in two lists. */
 export const LISTED = 160_000;
 export const LEVELS = 4;
+/** Rings around the camera in each level of detail. The lists of the camera go from the nearest ring to the farthest one, so near grass hides the far one before that is painted. */
+export const RINGS = 8;
+/** Numbers that one kind with one level needs: a ring each for the camera, and one for each shadow. */
+export const COUNTED = RINGS + VIEWS - 1;
 
 const KIND = /* wgsl */ `
 /** One kind of object. box: its radius around the upright axis, its height, the metres from which it is gone, and how far wind bends its top. near: metres of its levels, their number, and 1 when it glows by itself. */
@@ -72,43 +76,55 @@ fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
   return vec3f(base, min(base + 1.0, last), level - base);
 }
 
-struct Found { thing: u32, kind: u32, levels: vec3f }
+struct Found { thing: u32, kind: u32, levels: vec3f, far: f32 }
 fn find(id: vec3u) -> Found {
   // The land near the camera comes first, so that near plants hide the far ones before those are painted.
   let slot = (id.y + u32(world.eye.x / ${CHUNK}.0) + ${SLOTS - 1}u) % ${SLOTS}u;
-  if (f32(id.x) >= world.slots[slot].z || world.slots[slot].w == 0.0) { return Found(0u, 0u, vec3f(9.0)); }
+  if (f32(id.x) >= world.slots[slot].z || world.slots[slot].w == 0.0) { return Found(0u, 0u, vec3f(9.0), 0.0); }
   let number = slot * ${MOST_THINGS}u + id.x;
   let thing = things[number];
   let kind = u32(thing.turn.w);
-  if (kinds[kind].box.z == 0.0) { return Found(0u, 0u, vec3f(9.0)); }
-  return Found(number, kind, levelsOf(id.z, kinds[kind], placeOf(thing, slot), thing.place.w));
+  if (kinds[kind].box.z == 0.0) { return Found(0u, 0u, vec3f(9.0), 0.0); }
+  let place = placeOf(thing, slot);
+  return Found(number, kind, levelsOf(id.z, kinds[kind], place, thing.place.w), length(place));
 }
-fn bucketOf(view_: u32, kind: u32, level: f32) -> u32 { return (view_ * arrayLength(&kinds) + kind) * ${LEVELS}u + u32(level); }
+/** The number of a list part: kind and level, then the ring, or the shadow after all rings. */
+fn bucketOf(view_: u32, found: Found, level: f32) -> u32 {
+  // The rings of a level begin where the level begins, and each is a seventh wider than the one before it.
+  let kind = kinds[found.kind].near;
+  let begins = array<f32, 4>(kind.x * 0.33, kind.x * 0.88, kind.y * 0.88, kind.y * 2.0)[u32(level)];
+  let ring = u32(clamp(log2(max(found.far / begins, 1.0)) * 5.0, 0.0, ${RINGS - 1}.0));
+  return (found.kind * ${LEVELS}u + u32(level)) * ${COUNTED}u + select(ring, ${RINGS - 1}u + view_, view_ > 0u);
+}
 
 @compute @workgroup_size(64) fn count(@builtin(global_invocation_id) id: vec3u) {
   let found = find(id);
   if (found.levels.x > 8.0) { return; }
-  atomicAdd(&counts[bucketOf(id.z, found.kind, found.levels.x)], 1u);
-  if (found.levels.z > 0.0) { atomicAdd(&counts[bucketOf(id.z, found.kind, found.levels.y)], 1u); }
+  atomicAdd(&counts[bucketOf(id.z, found, found.levels.x)], 1u);
+  if (found.levels.z > 0.0) { atomicAdd(&counts[bucketOf(id.z, found, found.levels.y)], 1u); }
 }
 
 @compute @workgroup_size(1) fn order() {
   let buckets = arrayLength(&kinds) * ${LEVELS}u;
   for (var v = 0u; v < ${VIEWS}u; v++) {
     var sum = v * ${LISTED}u;
-    for (var b = 0u; b < buckets; b++) {
-      atomicStore(&starts[v * buckets + b], sum);
-      sum += atomicLoad(&counts[v * buckets + b]);
-    }
+    let first = select(0u, ${RINGS - 1}u + v, v > 0u);
+    let rings = select(1u, ${RINGS}u, v == 0u);
+    for (var b = 0u; b < buckets; b++) { for (var r = 0u; r < rings; r++) {
+      let one = b * ${COUNTED}u + first + r;
+      atomicStore(&starts[one], sum);
+      sum += atomicLoad(&counts[one]);
+    } }
     for (var i = 0u; i < arrayLength(&parts); i++) {
       let part = parts[i];
       let o = (v * arrayLength(&parts) + i) * 5u;
-      let bucket = v * buckets + part.bucket;
+      let begin = atomicLoad(&starts[part.bucket * ${COUNTED}u + first]);
+      let last = part.bucket * ${COUNTED}u + first + rings - 1u;
       orders[o] = part.count;
-      orders[o + 1u] = atomicLoad(&counts[bucket]);
+      orders[o + 1u] = atomicLoad(&starts[last]) + atomicLoad(&counts[last]) - begin;
       orders[o + 2u] = 0u;
-      orders[o + 3u] = select(atomicLoad(&starts[bucket]), 0u, part.isIndexed == 1u);
-      orders[o + 4u] = atomicLoad(&starts[bucket]);
+      orders[o + 3u] = select(begin, 0u, part.isIndexed == 1u);
+      orders[o + 4u] = begin;
     }
   }
 }
@@ -118,10 +134,10 @@ fn bucketOf(view_: u32, kind: u32, level: f32) -> u32 { return (view_ * arrayLen
   if (found.levels.x > 8.0) { return; }
   let share = u32(found.levels.z * 127.0);
   let end = (id.z + 1u) * ${LISTED}u;
-  let at = atomicAdd(&starts[bucketOf(id.z, found.kind, found.levels.x)], 1u);
+  let at = atomicAdd(&starts[bucketOf(id.z, found, found.levels.x)], 1u);
   if (at < end) { lists[at] = found.thing | (share << 17u); }
   if (found.levels.z > 0.0) {
-    let next = atomicAdd(&starts[bucketOf(id.z, found.kind, found.levels.y)], 1u);
+    let next = atomicAdd(&starts[bucketOf(id.z, found, found.levels.y)], 1u);
     if (next < end) { lists[next] = found.thing | (share << 17u) | (1u << 24u); }
   }
 }
@@ -252,7 +268,20 @@ fn natural(color: vec3f, own: f32) -> vec3f {
   return mix(color * (0.82 + 0.36 * own), olive, green);
 }
 
-@fragment fn leaf(in: Shown, @builtin(front_facing) isFront: bool) -> @location(0) vec4f {
+/** The relief of a leaf is seen only on the first level of detail. Behind that a leaf is as small as a point of the screen. */
+override hasRelief: bool = true;
+struct Blade { color: vec3f, normal: vec3f }
+fn bladeAt(in: Shown) -> Blade {
+  let first = textureSample(firstMap, smoothly, in.uv);
+  let second = textureSample(secondMap, smoothly, in.uv).rgb;
+  let looked = textureSampleLevel(palette, once, vec2f((first.r * 255.0 + 0.5) / 256.0, 0.5), 0.0).rgb * second * (255.0 / 128.0);
+  let color = select(looked, second, how.relief.y > 0.0);
+  let normal = normalize(in.normal);
+  if (!hasRelief) { return Blade(color, normal); }
+  return Blade(color, relief(normal, in.world, in.uv, slopeOf(in.uv, stored(first))));
+}
+
+@fragment fn leaf(in: Shown) -> @location(0) vec4f {
   // Most of a card is empty. So its cover comes first, and only where a leaf is all pictures of it are read.
   let cover = coverOf(0.2 + 0.8 * textureSample(coverMap, smoothly, in.uv).r, in.uv, in.world);
   // The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves.
@@ -261,10 +290,9 @@ fn natural(color: vec3f, own: f32) -> vec3f {
   // What comes right before the camera goes away softly: it would hide the whole picture.
   let isNear = grain > smoothstep(0.45, 1.3, length(in.world));
   if (cover < 0.04 || isGone || isNear) { discard; }
-  let seen = pictureAt(in.uv);
-  let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
-  let tint = tintAt(pointOf(in), vec3f(0.5));
-  let color = natural(graded(seen.color.rgb * tint, part.surface), in.own);
+  let blade = bladeAt(in);
+  let normal = blade.normal;
+  let color = natural(graded(blade.color * in.color, part.surface), in.own);
   let sun = sunOnLeaf(in.world, normal);
   let toSun = dot(normal, look.sunDirection);
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
