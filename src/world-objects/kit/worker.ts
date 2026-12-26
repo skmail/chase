@@ -20,6 +20,7 @@ import { knobsOf } from "./knobs.ts";
 import { paintLayers, seedOf, tuned, tuningOf, type Inside, type Tunings } from "./layers.ts";
 import type { Space } from "./places.ts";
 import { packed, startValues, type RawObject, type RawWish } from "./raw.ts";
+import { hasCard, paintLater } from "./drawing/tints.ts";
 import { finish, mapsSize, paintHeights, paintMaps, textureKey, type Maps } from "./texture.ts";
 import { finishElsewhere, several, shareHelpers, start, type Sheet } from "./together.ts";
 import { beginEarly, isBegun, takeEarly, takeReady } from "./ahead.ts";
@@ -202,10 +203,10 @@ function buildOf(object: WorldObject, values: Variant["values"], options: BuildO
 }
 
 /** The shapes with fewer triangles, before the style adds its lines to them. */
-function thinned({ parts: built, lighter }: Build, { thin, triangles, gentle, raw, options: { style } }: Variant): Part[] {
+function thinned({ parts: built, lighter }: Build, { thin, triangles, gentle, raw, options: { style } }: Variant, isLater: boolean): Part[] {
   // Without the shader of laid walls their corners need no place, so a wall becomes a few large faces.
   const parts = raw ? built.map(({ run: _run, place: _place, ...part }) => part) : built;
-  if ((triangles ?? TRIANGLES) < facesOf(parts)) return (lighter.fewer ??= new Fewer(parts, parts.map(({ material }) => lookOf(specs.get(material)!)), keepsShapes(STYLES[style]))).within(triangles ?? TRIANGLES, gentle ?? triangles === undefined);
+  if ((triangles ?? TRIANGLES) < facesOf(parts)) return Object.assign((lighter.fewer ??= new Fewer(parts, parts.map(({ material }) => lookOf(specs.get(material)!)), keepsShapes(STYLES[style]))), { isLater }).within(triangles ?? TRIANGLES, gentle ?? triangles === undefined);
   const sight = thin === "sight" ? { sight: {} } : {};
   return thin === undefined || thin === "chain" ? parts : slim(parts, parts.map(({ material }) => lookOf(specs.get(material)!)), sight);
 }
@@ -390,6 +391,7 @@ async function answer(request: Request): Promise<void> {
     const wanted = surfaces.filter(({ info }) => info.mapsKey && !have.includes(info.mapsKey));
     beginEarly(new Map(wanted.map((surface) => [surface.info.mapsKey!, sheetOf(surface, Math.min(sizeOf(surface), EARLY_SIZE))])));
   };
+  const [isLater, drawn] = [await hasCard(), [] as Part[]];
   const buildOne = (variant: Variant, i: number): SentObject => {
     const { values, options } = variant;
     const style = STYLES[options.style] as Style;
@@ -398,7 +400,7 @@ async function answer(request: Request): Promise<void> {
     const { rig } = build;
     if (variants.length === 1 && !isOwed(request)) beginTextures(variant, build);
     if (variant.previewTarget !== undefined && facesOf(build.parts) > variant.previewTarget) needsReduction = true;
-    const parts = thinned(build, variant);
+    const parts = thinned(build, variant, isLater);
     const styledRig = rig && shapeRig(rig, parts, style);
     const size = longest(parts);
     const dressedOf = (material: MATHS.Material) => dress(specs.get(material)!, style, size);
@@ -406,6 +408,7 @@ async function answer(request: Request): Promise<void> {
       colorOf: ({ material }) => { const spec = specs.get(material)!; return new MATHS.Color(hidesDrawing(spec, style) ? groundOf(spec) : spec.color); }, metresOf: ({ material }) => dressedOf(material).texture.metres, bare: isChain, threadOf, kept: keptFor(build, options.style),
       isPlain: ({ material }) => { const spec = specs.get(material)!; return !isDressed(spec) || isEye(spec) || Boolean(spec.texture.strands && showsStrands(style)); },
     });
+    drawn.push(...styled);
     const pixel = style.pixels && 2 ** Math.round(Math.log2(size / style.pixels));
     const surfaceOf = (material: MATHS.Material): SurfaceInfo => {
       const surface = surfaceFor(variant, material, size);
@@ -436,6 +439,7 @@ async function answer(request: Request): Promise<void> {
     if (id !== latest && !isOwed(request)) return;
   }
 
+  await paintLater(drawn);
   // The helpers can have finished meanwhile. Their answers wait at the door.
   await nextTurn();
   const maps = (final ? [] : [...toPaint.values()])

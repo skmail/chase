@@ -65,6 +65,10 @@ export const LIBRARY: Entry[] = [
     load: async () => ({ ...((await import("../objects/eagle/generator.ts")) as { default: AnyGenerator }).default, name: "eagle", meta: {"title":"Eagle","description":"A bird of prey with a hooked bill, a brow over the eye, strong talons and real wings that fold and open; it walks, takes off, flaps, glides and soars.","tags":["bald-eagle","golden-eagle","falcon","raptor","bird-of-prey","flying"],"where":["mountain","forest","field"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":0.593,"height":0.606,"depth":0.287}} }),
   },
   {
+    name: "elephant", family: "animals/wild",
+    load: async () => ({ ...((await import("../objects/elephant/generator.ts")) as { default: AnyGenerator }).default, name: "elephant", meta: {"title":"Elephant","description":"An African or Asian elephant, bull, cow or calf, with wrinkled dusty skin, large ears, tusks and a trunk that hangs, curls or is raised.","tags":["safari","savanna","africa","asia","tusks","mammal","herd"],"where":["field","jungle","river"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":5.04,"height":3.25,"depth":2.47}} }),
+  },
+  {
     name: "fallen-log", family: "nature/trees",
     load: async () => ({ ...((await import("../objects/fallen-log/generator.ts")) as { default: AnyGenerator }).default, name: "fallen-log", meta: {"title":"Fallen log","description":"Trunks that lie on the ground: a fresh log, a fallen trunk with branches, hollow, mossy and rotten, a bench with a flat top, a stack, birch.","tags":["wood","forest","bench","stack","birch","moss","firewood"],"where":["forest","camp"],"era":["any"],"role":["plant","cover"],"on":["ground"],"size":{"width":1.9,"height":0.45,"depth":0.5}} }),
   },

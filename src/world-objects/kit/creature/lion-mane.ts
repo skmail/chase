@@ -76,10 +76,9 @@ interface Ring {
   /** Length of its locks in units of the head. */
   long: number;
   far: number;
-  hold: (at: V3) => Hold;
 }
-/** A lock follows one bone, or its end hangs behind. */
-const flowing = ({ flow }: ManeLook, held: Hold, root: V3, length: number) => (flow ? (p: Readonly<V3>) => flow(held, clamp(p.distanceTo(root) / length)) : () => held);
+/** A lock follows what holds it, and its end hangs behind. */
+const flowing = ({ flow }: ManeLook, held: (at: V3) => Hold, root: V3, length: number) => (at: V3): Hold => (flow ? flow(held(at), clamp(at.distanceTo(root) / length)) : held(at));
 /** How long the locks of one place are: on the crown, beside the face, on the neck and on the breast. */
 const partOf = ({ crown, cheeks, neck, breast }: ManeLook, far: number, low: number): number => mix(mix(cheeks, neck, smooth(0.15, 0.45, far)), breast, smooth(0.6, 0.85, low) * smooth(0.1, 0.4, far)) * mix(crown, 1, smooth(0.06, 0.3, low));
 /** So many locks beside each other make one clump. */
@@ -133,12 +132,12 @@ export function addLocks(hair: Skin, clay: Clay, { spine, scale, drop, keys: { w
       const t = i / (necks - 1);
       const { top, bottom } = spine.section(mix(withers - 0.5 - mane.shoulders, poll - 0.3, t));
       const up = top.clone().sub(bottom).normalize();
-      return { middle: top.clone().lerp(bottom, 0.5), up, ahead: up.clone().cross(side), long: mix(112, 108, t), far: mix(1, 0.38, t), hold: look.onBody };
+      return { middle: top.clone().lerp(bottom, 0.5), up, ahead: up.clone().cross(side), long: mix(112, 108, t), far: mix(1, 0.38, t) };
     }),
-    ...[[-50, 102, 0.3], [-39, 94, 0.2], [-27, 86, 0.1], [-20, 80, 0.05], [-14, 72, 0]].map(([x, long, far]): Ring => ({ middle: at(x!, -4), up: frame.over, ahead: frame.ahead, long: long!, far: far!, hold: look.onHead })),
+    ...[[-50, 102, 0.3], [-39, 94, 0.2], [-27, 86, 0.1], [-20, 80, 0.05], [-14, 72, 0]].map(([x, long, far]): Ring => ({ middle: at(x!, -4), up: frame.over, ahead: frame.ahead, long: long!, far: far! })),
   ];
   const step = (strands ? 5.8 : 21) / Math.min(detail, 1) ** 0.5;
-  rings.forEach(({ middle, up, ahead, long, far, hold }, r) => {
+  rings.forEach(({ middle, up, ahead, long, far }, r) => {
     const around = Math.round((210 / step) * (strands ? mane.many : Math.min(mane.many, 1.5)) * mix(1, 1.15, far));
     for (let i = 0; i < around; i++) {
       const own = rng.fork(`${r} ${i}`);
@@ -172,7 +171,11 @@ export function addLocks(hair: Skin, clay: Clay, { spine, scale, drop, keys: { w
       const around0 = up.clone().multiplyScalar(-s).addScaledVector(side, c);
       const together = (clump.middle - angle) * Math.min(root.distanceTo(middle), 0.4 * scale) * mix(0.8, 0.35, smooth(0.75, 0.95, low));
       const { path, outs } = laid(clay, { root, out, way, around: around0, side, length, curl, together, bends, unit, over: 2.2 * (r / rings.length) });
-      const held = nearFace(hold(root), look.onHead(root), smooth(-100, -45, root.clone().sub(rim).dot(frame.ahead) / unit));
+      const before = root.clone().sub(rim).dot(frame.ahead) / unit;
+      const byRoot = nearFace(look.onBody(root), look.onHead(root), Math.max(smooth(0.25, 0.6, low) * smooth(-100, -45, before), smooth(-30, 0, before)));
+      // A lock on the crown or the nape lies on the skin, so each point goes with the skin under it, or its end would sink in when the neck bends. At the sides it hangs from its root.
+      const lies = smooth(0.6, 0.25, low) * smooth(0, -30, before);
+      const held = (point: V3) => nearFace(byRoot, look.onBody(point), lies);
       // The crown is of the front mane: gold, and each lock ends in a point.
       const crown = smooth(0.3, 0.12, low) * smooth(0.85, 0.6, far);
       hair.follow = flowing(mane, held, root, length);

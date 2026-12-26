@@ -18,6 +18,19 @@ export interface Patches {
   pixels: Uint8Array;
   /** How much stronger the tint is than the picture says. White feathers on a brown base need ten times its colour. */
   gain: number;
+  /** The picture is still empty, and this is what it needs. See `paintLater`. */
+  later?: Later;
+}
+/** A picture that waits for the graphics card. */
+export interface Later {
+  pattern: Pattern;
+  pixels: Uint8Array;
+  /** 32 numbers for each triangle: its places, normals and tints, the corner of its tile, by how much it is turned there, and how long its sides are. */
+  faces: Float32Array<ArrayBuffer>;
+  /** Which triangle a point belongs to, from 1. */
+  owners: Uint32Array<ArrayBuffer>;
+  /** Paints it on the processor. */
+  now: () => void;
 }
 
 /** What the tints of a part are divided by, so that the strongest one fits into bytes. */
@@ -92,10 +105,11 @@ function samplesOf({ corners, index }: Welded): { samples: Float32Array; apart: 
 
 /** Knows the tint of a fine mesh at any point near it. */
 export class Pattern {
-  private readonly samples: Float32Array;
-  private readonly cell: number;
-  private readonly start: Uint32Array;
-  private readonly soft: number;
+  readonly samples: Float32Array<ArrayBuffer>;
+  readonly cell: number;
+  /** Where the points of each cell begin. */
+  readonly starts: Uint32Array<ArrayBuffer>;
+  readonly soft: number;
   readonly gain: number;
 
   constructor(fine: Welded) {
@@ -105,21 +119,21 @@ export class Pattern {
     this.soft = (apart * 0.35) ** 2;
     this.gain = gainOf(samples, 6, SAMPLE);
     const size = 2 ** Math.ceil(Math.log2(count + 1));
-    this.start = new Uint32Array(size + 1);
+    this.starts = new Uint32Array(size + 1);
     const cells = new Uint32Array(count);
     for (let i = 0; i < count; i++) {
       const at = i * SAMPLE;
       cells[i] = this.slot(Math.floor(samples[at]! / this.cell), Math.floor(samples[at + 1]! / this.cell), Math.floor(samples[at + 2]! / this.cell), size);
-      this.start[cells[i]! + 1]!++;
+      this.starts[cells[i]! + 1]!++;
     }
-    for (let i = 0; i < size; i++) this.start[i + 1]! += this.start[i]!;
+    for (let i = 0; i < size; i++) this.starts[i + 1]! += this.starts[i]!;
     // Points of one cell lie next to each other, so they are read together.
     this.samples = new Float32Array(samples.length);
-    const next = this.start.slice();
+    const next = this.starts.slice();
     for (let i = 0; i < count; i++) this.samples.set(samples.subarray(i * SAMPLE, (i + 1) * SAMPLE), next[cells[i]!]!++ * SAMPLE);
   }
 
-  private slot(x: number, y: number, z: number, size = this.start.length - 1): number {
+  private slot(x: number, y: number, z: number, size = this.starts.length - 1): number {
     const mixed = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
     return (mixed ^ (mixed >>> 15)) & (size - 1);
   }
@@ -127,7 +141,7 @@ export class Pattern {
   /** The tint at `at`, a place and a normal, into `tint`. False when nothing is near. */
   tint(at: Float32Array, tint: Float32Array): boolean {
     // This runs some hundred thousand times for each picture, so it makes no lists.
-    const { samples, cell, start, soft } = this;
+    const { samples, cell, starts, soft } = this;
     const px = at[0]!;
     const py = at[1]!;
     const pz = at[2]!;
@@ -144,8 +158,8 @@ export class Pattern {
     let sum = 0;
     for (let k = 0; k < 8; k++) {
       const slot = this.slot(fx + (k & 1), fy + ((k >> 1) & 1), fz + (k >> 2));
-      const end = start[slot + 1]!;
-      for (let i = start[slot]!; i < end; i++) {
+      const end = starts[slot + 1]!;
+      for (let i = starts[slot]!; i < end; i++) {
         const c = i * SAMPLE;
         const dx = samples[c]! - px;
         const dy = samples[c + 1]! - py;
@@ -210,8 +224,20 @@ export interface Tinter {
   gain: number;
   tint(at: Float32Array, tint: Float32Array, triangle: number, second: number, third: number): unknown;
 }
-/** The picture for a light mesh, with points of this many metres. */
-export function patchesOf({ position, normal, color }: Pick<Part, "position" | "normal" | "color">, pattern: Tinter, point: number): Patches {
+type Form = Pick<Part, "position" | "normal" | "color">;
+/** The place of a triangle on the picture. */
+interface Lot {
+  triangle: number;
+  x0: number;
+  y0: number;
+  /** The points along its short sides, and where its rows end. */
+  long: number;
+  last: number;
+  side: number;
+  isSecond: boolean;
+}
+/** Lays all triangles on the picture, and gives their corners there. */
+function layOut({ position }: Form, point: number): { uv: Float32Array; lots: Lot[] } {
   const count = position.length / 9;
   const sides = new Float32Array(count);
   for (let t = 0; t < count; t++) {
@@ -221,38 +247,70 @@ export function patchesOf({ position, normal, color }: Pick<Part, "position" | "
     }
   }
   const { order, size, at } = tilesOf(sides, point);
-  const [patchUv, pixels] = [new Float32Array(count * 6), new Uint8Array(PATCH_SIZE * PATCH_SIZE * 4)];
-  const [spot, tint] = [new Float32Array(6), new Float32Array(3)];
-  for (const [i, t] of order.entries()) {
+  const uv = new Float32Array(count * 6);
+  const lots = Array.from(order, (t, i): Lot => {
     const tile = i >> 1;
     const [n, isSecond] = [size[tile]!, i % 2 === 1];
-    const [x0, y0] = [at[tile]! % PATCH_SIZE, Math.floor(at[tile]! / PATCH_SIZE)];
-    const long = n - GAP;
+    const [x0, y0, long] = [at[tile]! % PATCH_SIZE, Math.floor(at[tile]! / PATCH_SIZE), n - GAP];
     // The first one lies at the lower left corner of the square, and the second one turned at the other.
-    const put = (corner: number, x: number, y: number) => {
-      patchUv[t * 6 + corner * 2] = (x0 + 0.5 + (isSecond ? n - 1 - x : x)) / PATCH_SIZE;
-      patchUv[t * 6 + corner * 2 + 1] = (y0 + 0.5 + (isSecond ? n - 1 - y : y)) / PATCH_SIZE;
-    };
-    put(0, 0, 0);
-    put(1, long, 0);
-    put(2, 0, long);
-    // One without a partner fills the whole square.
-    const last = !isSecond && i === count - 1 ? n * 2 : n;
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < Math.min(n, last - y); x++) {
-        const [b, c] = [x / long, y / long];
-        const a = 1 - b - c;
-        for (let k = 0; k < 3; k++) {
-          const from = t * 9 + k;
-          spot[k] = position[from]! * a + position[from + 3]! * b + position[from + 6]! * c;
-          spot[k + 3] = normal[from]! * a + normal[from + 3]! * b + normal[from + 6]! * c;
-          tint[k] = Math.max(color[from]! * a + color[from + 3]! * b + color[from + 6]! * c, 0);
-        }
-        pattern.tint(spot, tint, t, b, c);
-        const to = ((y0 + (isSecond ? n - 1 - y : y)) * PATCH_SIZE + x0 + (isSecond ? n - 1 - x : x)) * 4;
-        for (let k = 0; k < 3; k++) pixels[to + k] = Math.min(Math.sqrt(tint[k]! / PATCH_RANGE / pattern.gain), 1) * 255 + 0.5;
-      }
+    for (const [corner, x, y] of [[0, 0, 0], [1, long, 0], [2, 0, long]] as const) {
+      uv[t * 6 + corner * 2] = (x0 + 0.5 + (isSecond ? n - 1 - x : x)) / PATCH_SIZE;
+      uv[t * 6 + corner * 2 + 1] = (y0 + 0.5 + (isSecond ? n - 1 - y : y)) / PATCH_SIZE;
     }
+    // One without a partner fills the whole square.
+    return { triangle: t, x0, y0, long, last: !isSecond && i === count - 1 ? n * 2 : n, side: n, isSecond };
+  });
+  return { uv, lots };
+}
+/** Goes over the points of a triangle: how far on its sides, and where on the picture. */
+function eachPoint({ x0, y0, last, side: n, isSecond }: Lot, visit: (x: number, y: number, at: number) => void): void {
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < Math.min(n, last - y); x++) visit(x, y, (y0 + (isSecond ? n - 1 - y : y)) * PATCH_SIZE + x0 + (isSecond ? n - 1 - x : x));
   }
-  return { uv: patchUv, pixels, gain: pattern.gain };
+}
+
+function fill({ position, normal, color }: Form, pattern: Tinter, lots: readonly Lot[], pixels: Uint8Array): void {
+  const [spot, tint] = [new Float32Array(6), new Float32Array(3)];
+  for (const lot of lots) {
+    const { triangle: t, long } = lot;
+    eachPoint(lot, (x, y, at) => {
+      const [b, c] = [x / long, y / long];
+      const a = 1 - b - c;
+      for (let k = 0; k < 3; k++) {
+        const from = t * 9 + k;
+        spot[k] = position[from]! * a + position[from + 3]! * b + position[from + 6]! * c;
+        spot[k + 3] = normal[from]! * a + normal[from + 3]! * b + normal[from + 6]! * c;
+        tint[k] = Math.max(color[from]! * a + color[from + 3]! * b + color[from + 6]! * c, 0);
+      }
+      pattern.tint(spot, tint, t, b, c);
+      for (let k = 0; k < 3; k++) pixels[at * 4 + k] = Math.min(Math.sqrt(tint[k]! / PATCH_RANGE / pattern.gain), 1) * 255 + 0.5;
+    });
+  }
+}
+const emptyPicture = () => new Uint8Array(PATCH_SIZE * PATCH_SIZE * 4);
+
+/** The picture for a light mesh, with points of this many metres. */
+export function patchesOf(form: Form, pattern: Tinter, point: number): Patches {
+  const [{ uv, lots }, pixels] = [layOut(form, point), emptyPicture()];
+  fill(form, pattern, lots, pixels);
+  return { uv, pixels, gain: pattern.gain };
+}
+
+/** The same, but its picture stays empty until `paintLater` of drawing/tints.ts, or until somebody asks for it with `settled`. */
+export function patchesFor(form: Form, pattern: Pattern, point: number): Patches {
+  const [{ uv, lots }, pixels] = [layOut(form, point), emptyPicture()];
+  const [faces, owners] = [new Float32Array(lots.length * 32), new Uint32Array(PATCH_SIZE * PATCH_SIZE)];
+  for (const [i, lot] of lots.entries()) {
+    const from = lot.triangle * 9;
+    [form.position, form.normal, form.color].forEach((list, k) => faces.set(list.subarray(from, from + 9), i * 32 + k * 9));
+    faces.set([lot.x0, lot.y0, lot.isSecond ? lot.side - 1 : 0, lot.long], i * 32 + 27);
+    eachPoint(lot, (_x, _y, at) => void (owners[at] = i + 1));
+  }
+  return { uv, pixels, gain: pattern.gain, later: { pattern, pixels, faces, owners, now: () => fill(form, pattern, lots, pixels) } };
+}
+/** The same patches with their picture. */
+export function settled(patches: Patches): Patches {
+  patches.later?.now();
+  delete patches.later;
+  return patches;
 }

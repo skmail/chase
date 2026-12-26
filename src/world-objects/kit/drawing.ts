@@ -10,11 +10,13 @@
  *   surface({ name: "cloth", color: "#884422", texture: { pixel: stripes, … } });
  */
 import type { Pixel, TextureVars } from "./draw.ts";
-import { forCard, forProcessor, givenOf } from "./drawing/code.ts";
-import { type Drawn, type Given, graphOf, markOf, type Setting } from "./drawing/num.ts";
+import { forCard, forProcessor, givenOf, wallsOf } from "./drawing/code.ts";
+import { chanceOf, type Drawn, type Given, graphOf, markOf, type Setting } from "./drawing/num.ts";
+import { masonry } from "./masonry.ts";
 import type { Noise } from "./noise.ts";
 
-export { hypot, noise, num, pick, settings, table, topmost, when, type Drawn, type Given, type Num, type Value } from "./drawing/num.ts";
+export { chance, chanceOf, hypot, noise, num, pick, settings, table, topmost, when, type Drawn, type Given, type Num, type Value } from "./drawing/num.ts";
+export { stonesOf } from "./drawing/stones.ts";
 
 type Base = readonly [number, number, number];
 type Numbers = Uint8ClampedArray | Float32Array | Float64Array;
@@ -42,6 +44,9 @@ export interface Recipe {
   /** Where each table begins in the numbers for the card, and how many numbers there are. */
   starts: readonly number[];
   length: number;
+  /** How its walls of laid stones are laid, as code that gets `vars`, and where the card looks for them. */
+  walls: string | null;
+  wallsAt: number;
   shapes: readonly object[];
 }
 /** It is a `Pixel`, so it goes wherever one goes, and its two faster ways are used by whoever knows them. */
@@ -63,7 +68,7 @@ function write(draw: (given: Given) => Drawn): Recipe {
     "for (let column = 0; column < count; column++) {", "const x = from + column * step;", ...(steps.length > 0 ? ["let isNew = false;", ...first, "if (isNew) {", ...steps, "}"] : first), ...point,
     "const at = start + column;", ...outs.slice(0, 3).map((out, i) => `colors[at * 4 + ${i}] = ${out};`), "colors[at * 4 + 3] = 255;", `heights[at] = ${outs[3]};`, "}", "};",
   ].join("\n");
-  return { mark: `drawing ${markOf(graph, code)}`, code, card: forCard(graph), settings: graph.settings, tables: graph.tables.map(({ values }) => values), ...givenOf(graph), shapes };
+  return { mark: `drawing ${markOf(graph, code)}`, code, card: forCard(graph), settings: graph.settings, tables: graph.tables.map(({ values }) => values), ...givenOf(graph), walls: wallsOf(graph), shapes };
 }
 
 /** For an old drawing that asks for single points of a new one. Rows are much faster. */
@@ -71,7 +76,7 @@ function pointOf(draw: (given: Given) => Drawn): Pixel {
   const graph = graphOf(draw);
   const { point, outs, shapes } = forProcessor(graph, false);
   const code = [...graph.tables.map((_, i) => `const T${i} = tables[${i}];`), ...shapes.map((_, i) => `const S${i} = shapes[${i}];`), "return (x, y, noise, base, vars) => {", ...point, `return [${outs.join(", ")}];`, "};"];
-  return new Function("tables", "shapes", code.join("\n"))(graph.tables.map(({ values }) => values), shapes) as Pixel;
+  return new Function("tables", "shapes", "chance", "masonry", code.join("\n"))(graph.tables.map(({ values }) => values), shapes, chanceOf, masonry) as Pixel;
 }
 
 function drawingFrom(find: () => Recipe, draw?: (given: Given) => Drawn): Drawing {
@@ -79,7 +84,7 @@ function drawingFrom(find: () => Recipe, draw?: (given: Given) => Drawn): Drawin
   let made: PaintRow | undefined;
   const known = () => (recipe ??= find());
   // The steps are made into one plain function, because the engine makes that as fast as code by hand.
-  const row: PaintRow = (...all) => (made ??= new Function("tables", "shapes", known().code)(known().tables, known().shapes) as PaintRow)(...all);
+  const row: PaintRow = (...all) => (made ??= new Function("tables", "shapes", "chance", "masonry", known().code)(known().tables, known().shapes, chanceOf, masonry) as PaintRow)(...all);
   const [colors, heights] = [new Float64Array(4), new Float64Array(1)];
   let point: Pixel | undefined;
   const pixel: Pixel = (x, y, noise, base, vars) => {

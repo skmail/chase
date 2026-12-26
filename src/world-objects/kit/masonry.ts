@@ -164,6 +164,7 @@ function place(stones: Stone[], spec: Masonry, quad: Quad, rng: Rng): void {
 interface Laid {
   spec: Masonry;
   near: { stone: Stone; dx: number; dy: number }[][];
+  numbers?: Float32Array;
 }
 const SQUARES = 64;
 /** The most that a rough edge moves, in rows. A stone further away cannot be seen. */
@@ -217,6 +218,28 @@ function laidFor(spec: Masonry): Laid {
   if (known.size > 40) known.clear();
   known.set(key, last);
   return last;
+}
+
+/**
+ * The same stones for the graphics card, see `stones` in drawing/stones.ts. First where the list of each square begins and how long it is, then the lists
+ * with a stone and how far it is moved, and the stones themselves.
+ */
+export function stoneNumbers(spec: Masonry): Float32Array {
+  const laid = laidFor(spec);
+  if (laid.numbers) return laid.numbers;
+  const all: number[] = Array.from({ length: laid.near.length * 2 }, () => 0);
+  const places = new Map<Stone, number>();
+  for (const { stone } of laid.near.flat()) {
+    if (places.has(stone)) continue;
+    const { id, turn, from, middle, edges, facets } = stone;
+    places.set(stone, all.length);
+    all.push(id, turn, ...from, ...middle, edges.length, facets.length, ...edges.flatMap(({ nx, ny, at, round }) => [nx, ny, at, round]), ...facets.flat());
+  }
+  laid.near.forEach((list, square) => {
+    [all[square * 2], all[square * 2 + 1]] = [all.length, list.length];
+    for (const { stone, dx, dy } of list) all.push(places.get(stone)!, dx, dy);
+  });
+  return (laid.numbers = Float32Array.from(all));
 }
 
 function reaches({ edges }: Stone, x: number, y: number): boolean {

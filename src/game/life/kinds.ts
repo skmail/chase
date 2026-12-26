@@ -23,6 +23,8 @@ export interface Species {
 const DEER = { calm: ['Graze', 'Graze', 'Look around', 'Walk'], walk: 'Walk', alert: 'Look around', flee: 'Leap', apart: 2.1, body: 0.45, climb: 0 } as const;
 const WADER = { calm: ['Strike', 'Idle', 'Look around'], walk: null, alert: 'Look around', flee: 'Fly', apart: 1.3, body: 0.3 } as const;
 const ZEBRA = { ...DEER, flee: 'Gallop', apart: 2.3, body: 0.5 } as const;
+/** It never flees, see family.ts. */
+const ELEPHANT = { calm: ['Drink'], walk: 'Walk', alert: 'Raise trunk', flee: 'Walk', pace: 1, apart: 4, body: 1.4, climb: 0 } as const;
 
 export const SPECIES = [
   { id: 'stag', ...DEER, pace: 1.6 },
@@ -38,6 +40,9 @@ export const SPECIES = [
   { id: 'duck', calm: ['Swim', 'Swim', 'Dabble', 'Look around'], walk: null, alert: 'Look around', flee: 'Flap', pace: 1, apart: 0.8, body: 0.2, climb: 0.42, stride: 9 },
   { id: 'egret', ...WADER, pace: 0.95, climb: 0.2 },
   { id: 'heron', ...WADER, pace: 0.88, climb: 0.17 },
+  { id: 'elephant', ...ELEPHANT },
+  { id: 'elephant-bull', ...ELEPHANT },
+  { id: 'elephant-calf', ...ELEPHANT, body: 0.8 },
   { id: 'frog', calm: ['Idle'], walk: null, alert: 'Idle', flee: 'Hop', pace: 1.8, apart: 0.5, body: 0.1, climb: 0 },
 ] as const satisfies readonly Species[];
 

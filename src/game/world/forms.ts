@@ -252,6 +252,9 @@ export function riverNear(s: number, out: { d: number; s: number; y: number }): 
   return near < Infinity;
 }
 
+/** The lakes of the round that a place lies in. */
+export const lakesNear = (s: number): readonly { s: number; side: 1 | -1 }[] => formsOf(s).lakes;
+
 /** The water that a camera looks at: the height of the nearest one ahead, as a plane for its mirror. */
 export function mirrorAt(s: number): number {
   const { rivers, lakes, scarp, lagoon } = formsOf(s);

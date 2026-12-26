@@ -1,5 +1,6 @@
 /** Writes the steps of a drawing down as code, once for the processor and once for the graphics card. */
 import type { Graph, Loop, Num } from "./num.ts";
+import { HEADER, SPEC, STONES } from "./stones.ts";
 
 /** How a language says it. */
 interface Language {
@@ -35,6 +36,7 @@ export interface Written {
 
 /** Steps that both languages write in the same way. */
 const PLAIN = new Map([["+", "+"], ["-", "-"], ["*", "*"], ["/", "/"], ["<", "<"], ["and", "&&"], ["or", "||"], ["is", "=="], ["rest", "%"]]);
+const isPlain = (op: string) => PLAIN.has(op) || op === "not";
 const sayPlain = (op: string, [a, b]: readonly string[]) => (op === "not" ? `(!${a})` : `(${a} ${PLAIN.get(op)} ${b})`);
 
 export function write({ outs }: Graph, language: Language): Written {
@@ -136,13 +138,15 @@ export function forProcessor(graph: Graph, hasRows = true): Written & { shapes: 
     keep: (name, value) => `const ${name} = ${value};`,
     each: (item, count) => `for (let ${item} = 0; ${item} < ${count}; ${item}++) {`,
     say: ({ op, more }, args) => {
-      if (PLAIN.has(op) || op === "not") return sayPlain(op, args);
+      if (isPlain(op)) return sayPlain(op, args);
       if (MATHS.has(op)) return `Math.${op}(${args.join(", ")})`;
       const [a, b, c] = args;
       switch (op) {
         case "fract": return `(${a} - Math.floor(${a}))`;
         case "wrap": return `(((${a} % ${b}) + ${b}) % ${b})`;
         case "when": return `(${a} ? ${b} : ${c})`;
+        case "chance": return `chance(${args.join(", ")})`;
+        case "stones": return `masonry(${a}, ${b}, noise, { ${SPEC.map((name, i) => `${name}: ${args[i + 2]}`).join(", ")} })`;
         case "base": return `base[${more.field}]`;
         case "setting": return `Number(vars[${JSON.stringify(graph.settings[Number(more.field)]![0])}] ?? ${graph.settings[Number(more.field)]![1]})`;
         case "read": return `T${graph.tables.indexOf(more.table!)}[${a}]`;
@@ -158,25 +162,35 @@ export function forProcessor(graph: Graph, hasRows = true): Written & { shapes: 
 
 const decimal = (value: number) => { const text = `${Math.fround(value) === value ? value : Number(value.toPrecision(9))}`; return /[.e]/.test(text) ? text : `${text}.0`; };
 /** Where the colour, the settings and each table begin in the numbers that the card gets. */
-export function givenOf({ settings, tables }: Graph): { starts: number[]; length: number } {
+export function givenOf({ settings, tables, walls }: Graph): { starts: number[]; wallsAt: number; length: number } {
   let length = 3 + settings.length;
   const starts = tables.map(({ values }) => { const start = length; length += values.length; return start; });
-  return { starts, length };
+  // The stones of the walls follow after everything else, because how many there are depends on the settings.
+  return { starts, wallsAt: length, length: length + walls.length * HEADER };
+}
+/** What says how each wall of a drawing is laid, out of the settings of its surface. Null when it has none. */
+export function wallsOf(graph: Graph): string | null {
+  if (graph.walls.length === 0) return null;
+  const specs = graph.walls.map(({ args }) => args.slice(2));
+  const { point, outs } = forProcessor({ ...graph, outs: specs.flat() as unknown as Graph["outs"] }, false);
+  return [...point, `return [${specs.map((_, i) => `[${outs.slice(i * SPEC.length, (i + 1) * SPEC.length).join(", ")}]`).join(", ")}];`].join("\n");
 }
 /** A number below 0 has only whole powers, and the card would not know them. */
 const cardPower = (a: string, b: string) => (b === "2.0" ? `(${a} * ${a})` : /^\(?-?\d+\.0\)?$/.test(b) ? `whole_power(${a}, ${b})` : `power(${a}, ${b})`);
 export function forCard(graph: Graph): string {
-  const { starts } = givenOf(graph);
+  const { starts, wallsAt } = givenOf(graph);
   const { point, outs } = write(graph, {
     hasRows: false,
     fixed: (value) => (value < 0 ? `(${decimal(value)})` : decimal(value)),
     open: (name, value) => `var ${name} = ${value};`,
     keep: (name, value) => `let ${name} = ${value};`,
     each: (item, count) => `for (var i${item} = 0u; i${item} < ${count}u; i${item}++) { let ${item} = f32(i${item});`,
-    say: ({ op, more }, args) => {
-      if (PLAIN.has(op) || op === "not") return sayPlain(op, args);
+    say: (step, args) => {
+      const { op, more } = step;
+      if (isPlain(op)) return sayPlain(op, args);
       const [a, b, c] = args;
       switch (op) {
+        case "stones": return `stones(vec2f(${a}, ${b}), ${wallsAt + graph.walls.indexOf(step) * HEADER}u)`;
         case "pow": return cardPower(a!, b!);
         case "wrap": return `wrapped(${a}, ${b})`;
         case "when": return `select(${c}, ${b}, ${a})`;
@@ -184,13 +198,13 @@ export function forCard(graph: Graph): string {
         case "setting": return `given[${3 + Number(more.field)}]`;
         case "read": return `given[${starts[graph.tables.indexOf(more.table!)]}u + u32(${a})]`;
         case "cells": return `cells(vec2f(${a}, ${b}), vec2i(${more.shape!.across}, ${more.shape!.up}))`;
-        case "of": return `${a}.${more.field === "edge" ? "x" : "y"}`;
+        case "of": return `${a}.${step.args[0]!.op === "stones" ? more.field : more.field === "edge" ? "x" : "y"}`;
         case "fbm": case "ridged": return `${op}(vec2f(${a}, ${b}), vec2i(${more.shape!.across}, ${more.shape!.up}), ${more.shape!.octaves})`;
         default: return `${op}(${args.join(", ")})`;
       }
     },
   });
-  return `${HEAD}
+  return `${HEAD}${graph.walls.length > 0 ? STONES : ""}
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) at: vec3u) {
   if (at.x >= work.size || at.y >= work.rows) { return; }
   let x = (f32(at.x) + 0.5) / f32(work.size) * 1024.0;
@@ -212,6 +226,13 @@ const HEAD = `struct Work { size: u32, first: u32, rows: u32, seed: u32 }
 fn whole_power(a: f32, b: f32) -> f32 { let size = power(abs(a), b); return select(size, -size, a < 0.0 && fract(b * 0.5) > 0.25); }
 fn power(a: f32, b: f32) -> f32 { return select(0.0, pow(max(a, 1e-30), b), a > 0.0); }
 fn wrapped(a: f32, b: f32) -> f32 { let r = a - b * floor(a / b); return select(select(r, r + b, r < 0.0), r - b, r >= b); }
+/** The same as chanceOf in num.ts. */
+fn chance(a: f32, b: f32, c: f32) -> f32 {
+  let at = bitcast<vec3u>(vec3i(floor(vec3f(a, b, c) + 0.5)));
+  var h = ((at.x + 7u) * 374761393u) ^ ((at.y + 13u) * 668265263u) ^ (at.z * 1103515245u);
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  return f32(h ^ (h >> 16u)) / 4294967296.0;
+}
 fn around(a: vec2i, b: vec2i) -> vec2u { return vec2u(((a % b) + b) % b); }
 fn random_at(at: vec2u, seed: u32) -> f32 {
   var h = (at.x * 374761393u) ^ (at.y * 668265263u) ^ (seed * 1274126177u);

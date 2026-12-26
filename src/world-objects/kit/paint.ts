@@ -7,7 +7,7 @@ import { bodiesOf, type Body, type Role } from "./areas.ts";
 import type { Part } from "./mesh.ts";
 import { foldHeights } from "./folds.ts";
 import { recolorOf, type Palette, type Recolor } from "./palette.ts";
-import { MOST_PATCHED, PATCH_RANGE, PATCH_SIZE, patchesOf, type Patches } from "./patches.ts";
+import { MOST_PATCHED, PATCH_RANGE, PATCH_SIZE, patchesOf, type Patches, settled } from "./patches.ts";
 import { FormShade } from "./shade.ts";
 
 type Rgb = readonly [number, number, number];
@@ -322,6 +322,7 @@ export function paintForm<T extends Part>(parts: T[], brush: Brush, { colorOf, i
     let part = whole;
     if (isPlain(part)) return part;
     if (plain) part = { ...part, color: part.color.fill(1), patches: undefined };
+    if (part.patches) settled(part.patches);
     const painter = new Painter(part, bodiesOf(part, size), { brush, ground, shade }, baseOf(part));
     if (!bare && part.position.length / 9 <= MOST_PATCHED) return { ...part, patches: patchesOf(part, painter, point) };
     paintCorners(part, painter);

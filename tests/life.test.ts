@@ -18,7 +18,8 @@ function membersOfRound(): { members: Member[]; roster: Roster } {
   const members: Member[] = [];
   for (let chunk = -1; chunk <= 20; chunk++) {
     roster.learn(makeChunk({ chunk, stays: staysNow() }));
-    if (chunk > 0) members.push(...roster.of(chunk - 1)!);
+    // Without the elephants, which never flee: see family.test.ts.
+    if (chunk > 0) members.push(...roster.of(chunk - 1)!.filter(({ stays }) => !stays));
   }
   return { members, roster };
 }

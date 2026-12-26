@@ -376,6 +376,43 @@
     }
   },
   {
+    "name": "elephant",
+    "version": "1.0.1",
+    "family": "animals/wild",
+    "meta": {
+      "title": "Elephant",
+      "description": "An African or Asian elephant, bull, cow or calf, with wrinkled dusty skin, large ears, tusks and a trunk that hangs, curls or is raised.",
+      "tags": [
+        "safari",
+        "savanna",
+        "africa",
+        "asia",
+        "tusks",
+        "mammal",
+        "herd"
+      ],
+      "where": [
+        "field",
+        "jungle",
+        "river"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground"
+      ],
+      "size": {
+        "width": 5.04,
+        "height": 3.25,
+        "depth": 2.47
+      }
+    }
+  },
+  {
     "name": "fallen-log",
     "version": "1.0.0",
     "family": "nature/trees",

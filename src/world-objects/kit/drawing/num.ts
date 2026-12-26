@@ -31,10 +31,19 @@ interface More {
 }
 const TESTS = new Set(["<", "is", "and", "or", "not"]);
 const fract = (value: number) => value - Math.floor(value);
+/**
+ * A random number from 0 to 1 that belongs to two or three whole numbers, such as the row and the column of a stone. It only calculates with whole
+ * numbers, so the graphics card gets the same one. Things that a mesh and its drawing must agree on take it in both places.
+ */
+export function chanceOf(a: number, b = 0, c = 0): number {
+  let h = Math.imul(Math.floor(a + 0.5) + 7, 374761393) ^ Math.imul(Math.floor(b + 0.5) + 13, 668265263) ^ Math.imul(Math.floor(c + 0.5), 1103515245);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 /** What only depends on fixed numbers is worked out here and never again. */
 const FIXED: Record<string, (...args: number[]) => number> = {
   "+": (a, b) => a! + b!, "-": (a, b) => a! - b!, "*": (a, b) => a! * b!, "/": (a, b) => a! / b!, min: Math.min, max: Math.max, pow: Math.pow,
-  floor: Math.floor, fract, sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, exp: Math.exp, atan2: Math.atan2, sign: Math.sign, rest: (a, b) => a! % b!, wrap: (a, b) => ((a! % b!) + b!) % b!,
+  floor: Math.floor, fract, sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, exp: Math.exp, atan2: Math.atan2, sign: Math.sign, rest: (a, b) => a! % b!, chance: (a, b, c) => chanceOf(a!, b, c), wrap: (a, b) => ((a! % b!) + b!) % b!,
 };
 
 export class Num {
@@ -115,8 +124,10 @@ function step(op: string, ...values: Value[]): Num {
 /** One of two numbers. Both are worked out, so it is for short ways. */
 export const when = (test: Num, yes: Value, no: Value): Num => new Num("when", [test, num(yes), num(no)]);
 /** The same for a colour, or for a whole drawing. */
-export const pick = <Many extends readonly Value[]>(test: Num, yes: Many, no: { readonly [K in keyof Many]: Value }): { -readonly [K in keyof Many]: Num } =>
+export const pick = <const Many extends readonly Value[]>(test: Num, yes: Many, no: { readonly [K in keyof Many]: Value }): { -readonly [K in keyof Many]: Num } =>
   yes.map((value, i) => when(test, value, no[i]!)) as { -readonly [K in keyof Many]: Num };
+/** The same as `chanceOf` in a drawing. */
+export const chance = (a: Value, b: Value = 0, c: Value = 0): Num => step("chance", a, b, c);
 export const hypot = (a: Value, b: Value): Num => num(a).times(a).plus(num(b).times(b)).sqrt();
 
 /** Noise of the picture: it repeats at the edge of the tile, and finer layers come with a larger picture. */
@@ -172,6 +183,8 @@ export interface Graph {
   /** The settings that it reads, and what they are when the surface does not say it. */
   settings: Setting[];
   tables: Table[];
+  /** The walls of laid stones in it, see stones.ts. */
+  walls: Num[];
 }
 
 /** Records the steps of a drawing. */
@@ -195,7 +208,7 @@ export function graphOf(draw: (given: Given) => Drawn): Graph {
     for (const next of [...one.args, ...(loop ? [...loop.tests, loop.high, ...loop.kept] : [])]) visit(next);
   };
   outs.forEach(visit);
-  return { outs, settings, tables: [...tables] };
+  return { outs, settings, tables: [...tables], walls: [...seen].filter(({ op }) => op === "stones") };
 }
 /** Two drawings with the same steps and the same tables paint the same. */
 export function markOf({ tables }: Graph, code: string): string {

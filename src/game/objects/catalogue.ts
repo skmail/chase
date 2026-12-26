@@ -29,6 +29,10 @@ const ROCK = { levels: [6000, 1500, 400], density: 512, resolution: 1024 } as co
 const DEBRIS = { levels: [5000, 1400, 350], density: 1024, resolution: 512 } as const;
 const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
 const HERD = { levels: [14000, 5000, 1600], density: 1024, resolution: 1024 } as const;
+/** An elephant is five metres long, so it has fewer points for each metre. */
+const GIANT = { levels: [18000, 6000, 2000], density: 512, resolution: 2048 } as const;
+/** The pale dust of the plain lies on it. */
+const HIDE = { skin: '#a1978a', dust: 0.7, dustColour: '#cdb999', mudColour: '#a08c72', folds: 0.5 } as const;
 const SMALL = { levels: [9000, 3000, 1000], density: 2048, resolution: 512 } as const;
 /** The lion jumps on it: as long as all four feet need, and flat on top. The same form in each world, so that the feet know it. */
 const PERCH = { width: 4.7, height: 1.15, depth: 2.3, flatTop: 1, irregular: 0.35, taper: 0.12, undercut: 0.25, ledges: 2, rubble: 5, basin: 0 } as const;
@@ -98,6 +102,9 @@ export const CATALOGUE = [
   { id: 'crow', object: 'crow', preset: 'carrion', ...SMALL, moves: ['Idle', 'Walk', 'Peck', 'Fly'] },
   { id: 'zebra', object: 'zebra', preset: 'plains', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Gallop', 'Graze', 'Look around'] },
   { id: 'zebra-foal', object: 'zebra', preset: 'foal', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Gallop', 'Graze', 'Look around'] },
+  { id: 'elephant', object: 'elephant', preset: 'africanCow', settings: { headTurn: 0, ...HIDE }, ...GIANT, moves: ['Walk', 'Drink', 'Raise trunk'] },
+  { id: 'elephant-bull', object: 'elephant', preset: 'africanBull', settings: { headTurn: 0, ...HIDE }, ...GIANT, moves: ['Walk', 'Drink', 'Raise trunk'] },
+  { id: 'elephant-calf', object: 'elephant', preset: 'calf', settings: { headTurn: 0, height: 1.5, ...HIDE }, ...GIANT, levels: [9000, 3500, 1200], moves: ['Walk', 'Drink', 'Raise trunk'] },
   { id: 'eagle', object: 'eagle', preset: 'golden', ...SMALL, moves: ['Soar', 'Flap'] },
   { id: 'duck', object: 'duck', preset: 'swimming', ...SMALL },
   { id: 'egret', object: 'heron', preset: 'whiteEgret', ...SMALL, moves: ['Idle', 'Look around', 'Strike', 'Fly'] },

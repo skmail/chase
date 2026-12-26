@@ -63,72 +63,88 @@ export function encodeColor(colors: ArrayLike<number>, size: number): Uint8Array
   return out;
 }
 
-function lineOf(block: Float32Array): { middle: number[]; way: number[] } {
-  const middle = [0, 0, 0, 0];
+// A picture has many thousand blocks, so all of this works in fixed places and makes no lists.
+const middle = new Float64Array(4);
+const way = new Float64Array(4);
+const sum = new Float64Array(4);
+/** The middle of the colours, and the way in which they differ most. */
+function findLine(block: Float32Array): void {
+  middle.fill(0);
   for (let i = 0; i < 64; i++) middle[i & 3]! += block[i]! / 16;
-  const [mr, mg, mb, ma] = middle as [number, number, number, number];
-  let [wr, wg, wb, wa] = [1, 1, 1, 0];
+  way.fill(1);
+  way[3] = 0;
   for (let turn = 0; turn < 6; turn++) {
-    let [nr, ng, nb, na] = [0, 0, 0, 0];
+    sum.fill(0);
     for (let i = 0; i < 64; i += 4) {
-      const [r, g, b, a] = [block[i]! - mr, block[i + 1]! - mg, block[i + 2]! - mb, block[i + 3]! - ma];
-      const far = r * wr + g * wg + b * wb + a * wa;
-      nr += far * r;
-      ng += far * g;
-      nb += far * b;
-      na += far * a;
+      const [r, g, b, a] = [block[i]! - middle[0]!, block[i + 1]! - middle[1]!, block[i + 2]! - middle[2]!, block[i + 3]! - middle[3]!];
+      const far = r * way[0]! + g * way[1]! + b * way[2]! + a * way[3]!;
+      sum[0]! += far * r;
+      sum[1]! += far * g;
+      sum[2]! += far * b;
+      sum[3]! += far * a;
     }
-    const length = Math.sqrt(nr * nr + ng * ng + nb * nb + na * na);
+    const length = Math.sqrt(sum[0]! * sum[0]! + sum[1]! * sum[1]! + sum[2]! * sum[2]! + sum[3]! * sum[3]!);
     if (length < 1e-6) break;
-    [wr, wg, wb, wa] = [nr / length, ng / length, nb / length, na / length];
+    for (let k = 0; k < 4; k++) way[k] = sum[k]! / length;
   }
-  return { middle, way: [wr, wg, wb, wa] };
 }
 
-/** An end of the line with 7 bits for each channel and one shared lowest bit. */
-function endOf(wanted: number[]): { sevens: number[]; shared: number; full: number[] } {
-  const tries = [0, 1].map((shared) => {
-    const sevens = wanted.map((value) => Math.min(Math.max(Math.round((value - shared) / 2), 0), 127));
-    const full = sevens.map((seven) => seven * 2 + shared);
-    return { sevens, shared, full, error: full.reduce((sum, value, k) => sum + (value - wanted[k]!) ** 2, 0) };
-  });
-  return tries[0]!.error <= tries[1]!.error ? tries[0]! : tries[1]!;
+const sevenOf = (wanted: number, shared: number) => Math.min(Math.max(Math.round((wanted - shared) / 2), 0), 127);
+/** An end of the line with 7 bits for each channel, into `sevens`. Gives the lowest bit, which all four share. */
+function findEnd(far: number, sevens: Int32Array): number {
+  let [even, odd] = [0, 0];
+  for (let k = 0; k < 4; k++) {
+    const wanted = middle[k]! + far * way[k]!;
+    even += (sevenOf(wanted, 0) * 2 - wanted) ** 2;
+    odd += (sevenOf(wanted, 1) * 2 + 1 - wanted) ** 2;
+  }
+  const shared = even <= odd ? 0 : 1;
+  for (let k = 0; k < 4; k++) sevens[k] = sevenOf(middle[k]! + far * way[k]!, shared);
+  return shared;
+}
+
+/** The nearest of the 16 steps for each part of 64, in halves, because the middle between two steps can be one. A middle belongs to the lower step. */
+const NEAREST = Uint8Array.from({ length: 129 }, (_, half) => WEIGHTS.reduce((best, weight, s) => (Math.abs(weight - half / 2) < Math.abs(WEIGHTS[best]! - half / 2) ? s : best), 0));
+const stepOf = (wanted: number): number => {
+  const step = NEAREST[Math.floor(wanted * 2)]!;
+  return step < 15 && WEIGHTS[step + 1]! - wanted < wanted - WEIGHTS[step]! ? step + 1 : step;
+};
+
+const [first, last, steps, words] = [new Int32Array(4), new Int32Array(4), new Int32Array(16), new Uint32Array(4)];
+/** Writes the lowest `count` bits of a value at `bit` of the block. */
+function put(value: number, bit: number, count: number): void {
+  const at = bit >> 5;
+  words[at]! |= value << (bit & 31);
+  if ((bit & 31) + count > 32) words[at + 1]! |= value >>> (32 - (bit & 31));
 }
 
 function oneLine(block: Float32Array, out: Uint8Array, to: number): void {
-  const { middle, way } = lineOf(block);
+  findLine(block);
   let [low, high] = [Infinity, -Infinity];
-  for (let i = 0; i < 16; i++) {
-    let far = 0;
-    for (let k = 0; k < 4; k++) far += (block[i * 4 + k]! - middle[k]!) * way[k]!;
+  for (let i = 0; i < 64; i += 4) {
+    const far = (block[i]! - middle[0]!) * way[0]! + (block[i + 1]! - middle[1]!) * way[1]! + (block[i + 2]! - middle[2]!) * way[2]! + (block[i + 3]! - middle[3]!) * way[3]!;
     low = Math.min(low, far);
     high = Math.max(high, far);
   }
-  let [start, end] = [low, high].map((far) => endOf(middle.map((value, k) => value + far * way[k]!))) as [ReturnType<typeof endOf>, ReturnType<typeof endOf>];
-  const span = end.full.map((value, k) => value - start.full[k]!);
-  const square = span.reduce((sum, value) => sum + value * value, 0) || 1;
-  let steps = Array.from({ length: 16 }, (_, i) => {
-    const far = span.reduce((sum, value, k) => sum + value * (block[i * 4 + k]! - start.full[k]!), 0) / square;
-    const wanted = Math.min(Math.max(far, 0), 1) * 64;
-    let best = 0;
-    for (let s = 1; s < 16; s++) if (Math.abs(WEIGHTS[s]! - wanted) < Math.abs(WEIGHTS[best]! - wanted)) best = s;
-    return best;
-  });
+  const [a, b] = [findEnd(low, first), findEnd(high, last)];
+  let square = 0;
+  for (let k = 0; k < 4; k++) square += ((last[k]! - first[k]!) * 2 + b - a) ** 2;
+  for (let i = 0; i < 16; i++) {
+    let far = 0;
+    for (let k = 0; k < 4; k++) far += ((last[k]! - first[k]!) * 2 + b - a) * (block[i * 4 + k]! - first[k]! * 2 - a);
+    steps[i] = stepOf(Math.min(Math.max(far / (square || 1), 0), 1) * 64);
+  }
   // The highest bit of the first step is not stored, so it must be 0.
-  if (steps[0]! > 7) {
-    [start, end] = [end, start];
-    steps = steps.map((step) => 15 - step);
-  }
-  let bit = to * 8;
-  const put = (value: number, count: number) => {
-    for (let i = 0; i < count; i++, bit++) out[bit >> 3]! |= ((value >> i) & 1) << (bit & 7);
-  };
-  put(1 << 6, 7);
+  const isTurned = steps[0]! > 7;
+  const [start, end] = isTurned ? [last, first] : [first, last];
+  words.fill(0);
+  put(1 << 6, 0, 7);
   for (let k = 0; k < 4; k++) {
-    put(start.sevens[k]!, 7);
-    put(end.sevens[k]!, 7);
+    put(start[k]!, 7 + k * 14, 7);
+    put(end[k]!, 14 + k * 14, 7);
   }
-  put(start.shared, 1);
-  put(end.shared, 1);
-  steps.forEach((step, i) => put(step, i === 0 ? 3 : 4));
+  put(isTurned ? b : a, 63, 1);
+  put(isTurned ? a : b, 64, 1);
+  for (let i = 0; i < 16; i++) put(isTurned ? 15 - steps[i]! : steps[i]!, i === 0 ? 65 : 64 + i * 4, i === 0 ? 3 : 4);
+  for (let i = 0; i < 16; i++) out[to + i] = words[i >> 2]! >>> ((i & 3) * 8);
 }

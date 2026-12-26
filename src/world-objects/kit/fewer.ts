@@ -5,7 +5,7 @@
 import * as MATHS from "../maths/index.ts";
 import { FAR, fewestPieces, spread } from "./far.ts";
 import { boundsOf, type Part } from "./mesh.ts";
-import { hasPattern, isCut, MOST_PATCHED, patchesOf, Pattern } from "./patches.ts";
+import { hasPattern, isCut, MOST_PATCHED, patchesFor, patchesOf, Pattern } from "./patches.ts";
 import { type Scraps, scrapsOf } from "./scraps.ts";
 import { bodiesOf, bodyOf, shareOut, type Share } from "./seams.ts";
 import { areaOf, isThin, simplifierOf, type Simplifier } from "./simplify.ts";
@@ -263,6 +263,9 @@ export class Fewer {
     }
   }
 
+  /** Somebody paints the patterns afterwards with `paintLater`. */
+  isLater = false;
+
   private errorOf(level: number): number {
     return level === 0 ? 0 : this.size * FIRST * STEP ** (level - 1);
   }
@@ -334,7 +337,7 @@ export class Fewer {
   private withPatterns(made: Part[]): Part[] {
     return made.map((part, i) => {
       const pattern = this.wearsPattern(part, i);
-      return pattern && part.position.length / 9 <= MOST_PATCHED ? { ...part, patches: patchesOf(part, pattern, this.size * POINT) } : part;
+      return pattern && part.position.length / 9 <= MOST_PATCHED ? { ...part, patches: (this.isLater ? patchesFor : patchesOf)(part, pattern, this.size * POINT) } : part;
     });
   }
 

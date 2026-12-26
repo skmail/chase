@@ -1,5 +1,6 @@
 import type { ObjectId } from '../objects/catalogue.ts';
 import { COVER } from '../chase/story.ts';
+import { ELEPHANTS } from '../life/family.ts';
 import { HERD_AT_START } from '../life/herds.ts';
 import { BANDS, SKY, SPECIES } from '../life/kinds.ts';
 import { PLANS } from '../life/stampede.ts';
@@ -18,7 +19,7 @@ export function needsOf(world: WorldName): ObjectId[] {
   const bands = [...BANDS[world], ...(SKY[world] ? [SKY[world]] : []), ...PLANS.filter((plan) => plan.world === world)];
   return [...new Set<ObjectId>([
     ...(world === 'forest' ? COVER.map(({ id }) => id as ObjectId) : []), obstacleIn(number), perchIn(number), ...ROCK[world] ?? [],
-    ...PLANTINGS.filter((order) => order.world === world).map(({ id }) => id), ...bands.flatMap(({ who }) => who.map(([id]) => id)),
+    ...PLANTINGS.filter((order) => order.world === world).map(({ id }) => id), ...bands.flatMap(({ who }) => who.map(([id]) => id)), ...(world === 'grassland' ? ELEPHANTS : []),
   ])];
 }
 
