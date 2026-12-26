@@ -37,10 +37,6 @@ import { openDoor, ROUND, setStays, WAITS } from './world/worlds.ts';
 /** What stands in the worlds of the chase. */
 const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
 export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
-/** What the chase cannot begin without: the first world, before animals live beside the way. */
-export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>(['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...needsOf(ROUND[0]).filter((id) => !LIFE_OBJECTS.includes(id))])];
-/** Those that are seen from near at the start, the ground, which is drawn into its pictures only once, and the plants whose change from small to sharp pictures can be seen (scratch/sharpen.mjs). */
-export const FIRST_SHARP: ReadonlySet<ObjectId> = new Set<ObjectId>(['lion', 'gazelle', ...GROUND_KINDS, 'forest-grass', 'fern', 'bracken']);
 /** Metres after the land that is there already at which a new world may begin: rivers, herds and slopes look so far ahead. */
 const LOOKS_AHEAD = 260;
 /** Milliseconds of a picture that the objects of a new world may take on their way to the card. */

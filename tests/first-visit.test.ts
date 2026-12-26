@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { CATALOGUE } from '../src/game/objects/catalogue.ts';
+import { groupsAtStart } from '../src/game/life/herds.ts';
 import { Roster } from '../src/game/life/roster.ts';
 import { makeChunk, THING_FLOATS } from '../src/game/world/chunk-job.ts';
 import { CHUNK, heightAt } from '../src/game/world/land.ts';
-import { needsOf } from '../src/game/world/needs.ts';
+import { FIRST_OBJECTS, needsOf } from '../src/game/world/needs.ts';
 import { openDoor, ROUND, setStays, sharesAt, staysNow, WAITS } from '../src/game/world/worlds.ts';
 
 /** The end of the land that is there, and how far after it a world may begin: as in the scene. */
@@ -40,4 +41,10 @@ test('on a first visit a world that is not built never shows, and the land that 
     first = end;
     while (sharesAt(first * CHUNK)[world] < 0.9) first++;
   }
+});
+
+test('the herd that the lion sneaks up on is there on a first visit', () => {
+  const kinds = Array.from({ length: 6 }, (_, chunk) => groupsAtStart(chunk, CHUNK)).flat().flatMap(({ band }) => band.who.map(([id]) => id));
+  assert.ok(kinds.length >= 5, `${kinds.length} kinds`);
+  for (const id of [...kinds, 'crow'] as const) assert.ok(FIRST_OBJECTS.includes(id), `${id} is built too late`);
 });

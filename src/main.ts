@@ -11,14 +11,14 @@ import { runLoad, type LoadStage } from './engine/load/run-load.ts';
 import { FrameLoop } from './engine/loop/frame-loop.ts';
 import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
-import { ChaseScene, FIRST_OBJECTS, FIRST_SHARP, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
+import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import type { BakedObject } from './game/objects/baked-file.ts';
 import { START } from './game/chase/entrance-times.ts';
 import { NAMES } from './game/objects/names.ts';
 import { ObjectSource } from './game/objects/object-source.ts';
 import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
-import { needsOf } from './game/world/needs.ts';
+import { FIRST_OBJECTS, FIRST_SHARP, needsOf } from './game/world/needs.ts';
 import { ROUND, staysNow } from './game/world/worlds.ts';
 import type { Jobs } from './jobs/registry.ts';
 

@@ -44,6 +44,9 @@ for (const visit of ['first', 'second']) {
     await page.waitForTimeout(100);
   }
   console.log(`${visit} visit: ${((performance.now() - start) / 1000).toFixed(1)} s, ${(bytes / 2 ** 20).toFixed(1)} MB downloaded, ${(usage(device).cpu - before.cpu).toFixed(0)} s of the processor, page at most ${most.toFixed(0)} MB`);
+  // The entrance, with everything that the lion sneaks up on.
+  await page.screenshot({ timeout: 120000, path: `scratch/shots/visit-${visit}-entrance.png` });
+  if (visit === 'first') for (let k = 1; k < 8; k++) { await page.waitForTimeout(700); await page.screenshot({ timeout: 120000, path: `scratch/shots/visit-first-entrance-${k}.png` }); }
   await page.waitForTimeout(3000);
   // FOLLOW=240: the chase goes on while the other worlds are built. Pictures in a second, the longest one, and how many objects the device has.
   if (visit === 'first') for (let t = 0; t < Number(process.env.FOLLOW ?? 0); t += 20) {

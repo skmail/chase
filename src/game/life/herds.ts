@@ -7,7 +7,7 @@ import { heightAt, waterAt, wayX } from '../world/land.ts';
 import { clamp, Dice, mix, smooth } from '../world/noise.ts';
 import { sharesAt, WORLDS, type WorldName } from '../world/worlds.ts';
 import { RUN as RAN, runAfter, stampedesIn, weaveOf } from './stampede.ts';
-import { BANDS, SKY, SPECIES, type Band, type Species } from './kinds.ts';
+import { BANDS, SKY, SPECIES, type Band, type Species, type SpeciesId } from './kinds.ts';
 
 /** Metres of the way for each place of a group on the ground, and in the air. */
 export const GROUP_STEP = 32;
@@ -50,6 +50,9 @@ const AT_START: readonly Group[] = ([[-1, 4.4], [-2, -4.6]] as const).map(([cell
   cell, world: 'forest', s: ENTRANCE.s + k * 3, d, fleeS: ENTRANCE.flees * SPEED, alertS: (ENTRANCE.flees - ALERT) * SPEED,
   band: { ...BANDS.forest[0], beside: [4, 5], who: k === 0 ? [['stag', 1, 1], ['hind', 4, 4], ['fawn', 2, 2]] : [['fallow', 3, 3], ['hind', 3, 3], ['fawn', 1, 1]] },
 }));
+
+/** The kinds that the lion sneaks up on, and the crows before them: without them there is no entrance. */
+export const HERD_AT_START: readonly SpeciesId[] = [...new Set<SpeciesId>([...AT_START.flatMap(({ band }) => band.who.map(([id]) => id)), 'crow'])];
 
 /** Crows that peck in the grass between the lion and the herd. It leaps into the middle of them, and they burst up on all sides, also past the camera. One leaves when the twig breaks. */
 const FLOCK = { birds: 38, from: 74.6, long: 11, wide: 7, lane: 1, own: 7177 } as const;
