@@ -2,10 +2,12 @@ import type { Pictures } from '../../engine/gpu/open-gpu.ts';
 import type { JobPool } from '../../engine/jobs/job-pool.ts';
 import type { Jobs } from '../../jobs/registry.ts';
 import type { BakedObject } from './baked-file.ts';
-import { Workshop, type Crew, type Making } from './build/workshop.ts';
+import { Workshop, type Crew, type Haste, type Making } from './build/workshop.ts';
 import { CATALOGUE, type ObjectId } from './catalogue.ts';
 
 export type Objects = Map<ObjectId, BakedObject>;
+/** Objects with small pictures, and the promise of each one with sharp ones. */
+export interface Begun { objects: Objects; later: Map<ObjectId, Promise<BakedObject>> }
 /** Each worker holds the library and an object in its memory, and a phone closes a page that takes too much. */
 const crewFor = (pictures: Pictures): Crew => {
   const cores = navigator.hardwareConcurrency || 2;
@@ -36,9 +38,9 @@ export class ObjectSource {
   /** At least one of these must be built. */
   lacks(ids: readonly ObjectId[]): boolean { return ids.some((id) => this.missing.has(id)); }
 
-  private build(id: ObjectId, isUrgent: boolean): Making {
+  private build(id: ObjectId, haste: Haste): Making {
     this.workshop ??= new Workshop(crewFor(this.pictures));
-    return this.workshop.make(CATALOGUE.find((one) => one.id === id)!, isUrgent);
+    return this.workshop.make(CATALOGUE.find((one) => one.id === id)!, haste);
   }
   private async finish(making: Making['first']): Promise<BakedObject> {
     const pieces = await making;
@@ -50,21 +52,21 @@ export class ObjectSource {
   private async read(id: ObjectId): Promise<BakedObject> {
     const found = await this.pool.run('read object', { id, pictures: this.pictures });
     // The browser can throw its store away at any moment.
-    return found ?? this.finish(this.build(id, true).sharp);
+    return found ?? this.finish(this.build(id, 'urgent').sharp);
   }
 
   /** Objects with all that they will ever have. The first ones are asked for first. */
   async whole(ids: readonly ObjectId[], report?: (id: ObjectId, made: number) => void): Promise<Objects> {
     const made: Objects = new Map();
     await Promise.all(ids.map(async (id) => {
-      made.set(id, await (this.missing.has(id) ? this.finish(this.build(id, true).sharp) : this.read(id)));
+      made.set(id, await (this.missing.has(id) ? this.finish(this.build(id, 'urgent').sharp) : this.read(id)));
       report?.(id, made.size);
     }));
     return made;
   }
 
   /** What is not on this device yet comes with small pictures, and `later` has a promise for each of these. */
-  async begin(ids: readonly ObjectId[], report: (id: ObjectId, made: number) => void): Promise<{ objects: Objects; later: Map<ObjectId, Promise<BakedObject>> }> {
+  async begin(ids: readonly ObjectId[], haste: Haste, report: (id: ObjectId, made: number) => void): Promise<Begun> {
     const later = new Map<ObjectId, Promise<BakedObject>>();
     const small = ids.filter((id) => this.missing.has(id));
     const count = { made: 0 };
@@ -72,7 +74,7 @@ export class ObjectSource {
     const first = this.whole(ids.filter((id) => !small.includes(id)), heard);
     const objects: Objects = new Map();
     await Promise.all(small.map(async (id) => {
-      const making = this.build(id, false);
+      const making = this.build(id, haste);
       const whole = this.finish(making.sharp);
       whole.catch(() => undefined);
       later.set(id, whole);

@@ -88,9 +88,10 @@ export class Animals implements Drawing {
 
   prepare(): void { this.device.queue.writeBuffer(this.buffer, 0, this.bones); }
 
-  /** Load work, when the parts of all animals are there. */
-  dress(): void {
-    for (const [number, { coat }] of this.actors.entries()) if (coat) this.coats.push(new Coat(this.device, this.pipelines.coat, { number, part: coat, bones: this.buffer }));
+  /** Load work, when the parts of an animal are there. */
+  dress(number: number): void {
+    const { coat } = this.actors[number];
+    if (coat) this.coats.push(new Coat(this.device, this.pipelines.coat, { number, part: coat, bones: this.buffer }));
   }
 
   light(pass: GPUComputePassEncoder): void {

@@ -73,12 +73,12 @@ export class HuntingLion {
 /** Where all animals of the chase are and how they move. A pure function of time: each moment can be shown again. */
 export class Chase {
   readonly male: HuntingLion;
-  readonly female: HuntingLion;
+  female!: HuntingLion;
   readonly lion: Runner;
-  readonly lioness: Runner;
+  lioness!: Runner;
   readonly gazelle: Runner;
   /** The cub of the lioness, always a bit behind her. */
-  readonly cub: Runner;
+  cub!: Runner;
   /** The even run between the gazelle and its hunter. The camera follows it. */
   s = 0;
   /** Where the hunter of the story is. */
@@ -97,10 +97,16 @@ export class Chase {
     const { hand } = this;
     this.land = land;
     this.male = new HuntingLion('lion', LION, { bones: bones.lion, land, hand });
-    this.female = new HuntingLion('lioness', LIONESS, { bones: bones.lioness, land, hand });
     this.lion = this.male.run;
-    this.lioness = this.female.run;
     this.gazelle = new Runner('gazelle', GAZELLE, bones.gazelle, land);
+    this.meet(bones);
+  }
+
+  /** The lioness and her cub come. On a first visit they are built last, and until then two shadows with other bones run in their places. */
+  meet(bones: Record<'lioness' | 'cub', readonly Bone[]>): void {
+    const { hand, land } = this;
+    this.female = new HuntingLion('lioness', LIONESS, { bones: bones.lioness, land, hand });
+    this.lioness = this.female.run;
     this.cub = new Runner('lion', CUB, bones.cub, land);
     this.cub.aside = (s) => this.lioness.aside(s) + cubAt(this.lead).beside;
   }

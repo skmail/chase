@@ -1,7 +1,7 @@
 // What a player gets: the production build in a browser with an empty device, then a second visit. Seconds until the first picture, what was downloaded, and errors.
 //   bun run build && node scratch/first-visit.mjs
 // PHONE=1: the screen of a phone, and a card that reads only the pictures of phones, so that the game builds as on a phone. The computer keeps its own speed: CDP cannot
-// slow workers down, so the seconds compare two versions of the game and are never the seconds of a phone. OUT=folder: another build than dist, to compare in turns.
+// slow workers down, so the seconds compare two versions of the game and are never the seconds of a phone. OUT=folder: another build than dist, to compare in turns. MEMORY=1: the memory of the page in each second.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,7 +37,8 @@ for (const visit of ['first', 'second']) {
   let opened = false;
   const before = usage(device);
   let most = 0;
-  const peak = setInterval(() => { most = Math.max(most, usage(device).page); }, 1000);
+  const memory = [];
+  const peak = setInterval(() => { const now = usage(device).page; most = Math.max(most, now); memory.push(Math.round(now)); }, 1000);
   for (;;) {
     const state = await page.evaluate(() => { const l = document.querySelector('#loading'); return l ? { open: l.dataset.open, part: l.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), failed: l.dataset.failed, text: l.querySelector('p').textContent } : null; });
     if (!state || state.failed) { if (state) console.log('FAILED', state.text); break; }
@@ -49,6 +50,7 @@ for (const visit of ['first', 'second']) {
     if (state.text !== last) { last = state.text; console.log(`${((performance.now() - start) / 1000).toFixed(1)} s: ${state.part} % ${state.text}`); }
     await page.waitForTimeout(100);
   }
+  if (process.env.MEMORY) console.log(`MB in each second: ${memory.join(' ')}`);
   console.log(`${visit} visit: ${((performance.now() - start) / 1000).toFixed(1)} s, ${(bytes / 2 ** 20).toFixed(1)} MB downloaded, ${(usage(device).cpu - before.cpu).toFixed(0)} s of the processor, page at most ${most.toFixed(0)} MB`);
   // The entrance, with everything that the lion sneaks up on.
   await page.screenshot({ timeout: 120000, path: `scratch/shots/visit-${visit}-entrance.png` });

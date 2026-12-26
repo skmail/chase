@@ -114,9 +114,9 @@ export class ChaseSound {
   private readonly beds: readonly (readonly [name: BedName, level: AudioParam])[];
   private readonly echoes: readonly AudioParam[];
   private readonly lion: Tread;
-  private readonly lioness: Tread;
+  private lioness!: Tread;
   private readonly gazelle: Tread;
-  private readonly cub: Tread;
+  private cub!: Tread;
   /** The lion while it creeps, until it breaks out. */
   private readonly stalk = new Footfalls('lion', stalkOf(LION));
   private readonly shares: Shares = [0, 0, 0, 0, 0];
@@ -154,10 +154,15 @@ export class ChaseSound {
     this.river = out.addSource(files.river, WATER.river.near);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
     this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, { runsFrom: RUNS_FROM.lion, added: chase.lion.added, place: (at) => chase.placeSoon('lion', at) }), foot: 'paw', gain: 0.3, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
-    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS, { added: chase.lioness.added, place: (at) => chase.placeSoon('lioness', at) }), foot: 'paw', gain: 0.27, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
     this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, { runsFrom: RUNS_FROM.gazelle }), foot: 'hoof', gain: 0.17, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
-    this.cub = { runner: chase.cub, height: chase.land.height, falls: new Footfalls('lioness', CUB, { place: (at) => chase.placeSoon('cub', at) }), foot: 'paw', gain: 0.1, quick: 1.35, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
     this.hunter = this.lion;
+    this.meet(chase);
+  }
+
+  /** Call it again when the chase has met its lioness, see `Chase.meet`. */
+  meet(chase: Chase): void {
+    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS, { added: chase.lioness.added, place: (at) => chase.placeSoon('lioness', at) }), foot: 'paw', gain: 0.27, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
+    this.cub = { runner: chase.cub, height: chase.land.height, falls: new Footfalls('lioness', CUB, { place: (at) => chase.placeSoon('cub', at) }), foot: 'paw', gain: 0.1, quick: 1.35, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
   }
 
   /** After the picture of this moment is set. */

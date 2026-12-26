@@ -26,5 +26,7 @@ export function needsOf(world: WorldName): ObjectId[] {
 const LIVES: ReadonlySet<ObjectId> = new Set(SPECIES.map(({ id }) => id));
 /** The film begins when the pictures of these are sharp: what is near the camera then, and the ground of the wood. Until then one sees the overture. */
 export const FILM_NEEDS: readonly ObjectId[] = ['lion', 'gazelle', 'land-forest', 'land-moss', 'land-earth', 'land-needles', 'land-gravel', 'forest-grass', 'fern', 'bracken'];
-/** What the chase cannot begin without: its runners, the herd of the entrance, and the first world. The other animals beside the way come later. What stands first becomes sharp first, and the ground of the other worlds last. */
-export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>([...FILM_NEEDS, ...HERD_AT_START, 'lioness', 'cub', ...needsOf(ROUND[0]).filter((id) => !LIVES.has(id)), ...GROUND_KINDS])];
+/** What one sees in the overture. The screen opens when these have their shapes. */
+export const GLADE_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>([...FILM_NEEDS, ...HERD_AT_START, 'forest-oak', 'forest-tall', 'forest-young', 'forest-bush', 'forest-cover', 'litter'])];
+/** What the chase cannot begin without: its runners, the herd of the entrance, and the first world. The other animals beside the way come later. What is not in the glade comes in the dark before the film. */
+export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>([...GLADE_OBJECTS, 'lioness', 'cub', ...needsOf(ROUND[0]).filter((id) => !LIVES.has(id)), ...GROUND_KINDS])];

@@ -13,7 +13,7 @@ console.log(await page.evaluate(async ([at, wanted]) => {
   loop.stop();
   const [{ CATALOGUE }, { Workshop }, { putTogether }] = await Promise.all(['catalogue', 'build/workshop', 'build/put-together'].map((name) => import(`/src/game/objects/${name}.ts`)));
   const workshop = new Workshop({ hands: 2, painters: 2, packers: 2, painting: 2 });
-  const made = await Promise.all(wanted.map((id) => { const making = workshop.make(CATALOGUE.find((one) => one.id === id), false); return Promise.all([making.first, making.sharp]); }));
+  const made = await Promise.all(wanted.map((id) => { const making = workshop.make(CATALOGUE.find((one) => one.id === id), 'normal'); return Promise.all([making.first, making.sharp]); }));
   workshop.close();
   await scene.landAt(at);
   const canvas = document.querySelector('#game');

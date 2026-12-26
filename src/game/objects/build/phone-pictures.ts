@@ -17,7 +17,6 @@ const KINDS = [
 const STILL = { kind: 13, step: 4 };
 
 const ramp = new Float64Array(8);
-const counts = new Uint8Array(8);
 const codes = new Uint8Array(16);
 const chosen = new Uint8Array(8);
 const best = { error: 0, kind: 0, wide: 0, base: 0, steps: new Uint8Array(8) };
@@ -27,11 +26,10 @@ function readOne(bytes: Uint8Array, at: number): void {
   const [first, second] = [bytes[at], bytes[at + 1]];
   [ramp[0], ramp[1]] = [first, second];
   for (let k = 2; k < 8; k++) ramp[k] = first > second ? ((8 - k) * first + (k - 1) * second) / 7 : first;
-  counts.fill(0);
   for (let half = 0; half < 2; half++) {
     const o = at + 2 + half * 3;
     const bits = bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16);
-    for (let i = 0; i < 8; i++) counts[codes[half * 8 + i] = (bits >> (i * 3)) & 7]++;
+    for (let i = 0; i < 8; i++) codes[half * 8 + i] = (bits >> (i * 3)) & 7;
   }
 }
 
@@ -40,22 +38,24 @@ function tryKind(kind: number, wide: number, base: number): void {
   const steps = KINDS[kind];
   let error = 0;
   for (let k = 0; k < 8 && error < best.error; k++) {
-    if (counts[k] === 0) continue;
     let nearest = Infinity;
     for (let step = 0; step < 8; step++) {
       const away = Math.abs(Math.min(Math.max(base + steps[step] * wide, 0), 255) - ramp[k]);
       if (away < nearest) [nearest, chosen[k]] = [away, step];
     }
-    error += nearest * nearest * counts[k];
+    error += nearest * nearest;
   }
   if (error >= best.error) return;
   [best.error, best.kind, best.wide, best.base] = [error, kind, wide, base];
   best.steps.set(chosen);
 }
 
-/** BC4 into EAC: one channel in 8 bytes. */
-function oneChannel(bytes: Uint8Array, at: number): void {
-  readOne(bytes, at);
+/**
+ * The best block for each pair of end values, found when the first block has them: the search takes thousands of steps, and a picture has the same few pairs
+ * again and again. Three bytes for each pair, the first two as in the block and the last one 1 when it is known, and its eight steps with three bits each.
+ */
+const known = { heads: new Uint8Array(3 << 16), steps: new Uint32Array(1 << 16) };
+function learn(pair: number): void {
   const [high, low] = [Math.max(ramp[0], ramp[1]), Math.min(ramp[0], ramp[1])];
   best.error = Infinity;
   if (high === low) {
@@ -66,12 +66,22 @@ function oneChannel(bytes: Uint8Array, at: number): void {
     const exact = (high - low) / (most - least);
     for (const wide of [Math.floor(exact), Math.ceil(exact)]) if (wide > 0 && wide < 16) tryKind(kind, wide, Math.min(Math.max(Math.round((high + low - (most + least) * wide) / 2), 0), 255));
   }
-  bytes[at] = best.base;
-  bytes[at + 1] = (best.wide << 4) | best.kind;
+  known.heads.set([best.base, (best.wide << 4) | best.kind, 1], pair * 3);
+  known.steps[pair] = best.steps.reduce((all, step, k) => all | (step << (k * 3)), 0);
+}
+
+/** BC4 into EAC: one channel in 8 bytes. */
+function oneChannel(bytes: Uint8Array, at: number): void {
+  readOne(bytes, at);
+  const pair = (bytes[at] << 8) | bytes[at + 1];
+  if (known.heads[pair * 3 + 2] === 0) learn(pair);
+  const steps = known.steps[pair];
+  bytes[at] = known.heads[pair * 3];
+  bytes[at + 1] = known.heads[pair * 3 + 1];
   bytes.fill(0, at + 2, at + 8);
   // The points go down each column, and the highest bit comes first.
   for (let i = 0; i < 16; i++) {
-    const step = best.steps[codes[(i & 3) * 4 + (i >> 2)]];
+    const step = (steps >> (codes[(i & 3) * 4 + (i >> 2)] * 3)) & 7;
     for (let b = 0; b < 3; b++) if ((step >> (2 - b)) & 1) { const bit = i * 3 + b; bytes[at + 2 + (bit >> 3)] |= 128 >> (bit & 7); }
   }
 }

@@ -12,7 +12,7 @@ for (const id of ids) {
     const { reachOf } = await import('/src/game/objects/levels.ts');
     const order = CATALOGUE.find((one) => one.id === wanted);
     const workshop = new Workshop({ hands: 1, painters: 2, packers: 2, painting: 2 });
-    const { levels: built, surfaces } = await workshop.make(order, true).sharp;
+    const { levels: built, surfaces } = await workshop.make(order, 'urgent').sharp;
     workshop.close();
     const { near, next, far } = reachOf(order.id, [...built[0].min], [...built[0].max]);
     const ends = [near, next, next * 2, far];

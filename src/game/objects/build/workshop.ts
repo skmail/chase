@@ -17,8 +17,10 @@ export interface Making { /** With pictures of at most 256 points. */ first: Pro
 
 /** A picture that is on its way. Objects share them. */
 interface Picture { now: PackedMaps | null; isFinal: boolean; users: number; /** The request that paints it. */ from: number; begun: Promise<void>; sharp: Promise<void>; settle: (error?: Error) => void }
+/** `urgent`: its sharp pictures are painted at once, and its worker takes nothing else until then. `calm`: its shapes wait while something else can be painted. */
+export type Haste = 'urgent' | 'normal' | 'calm';
 /** One level of detail of an object. */
-interface Order { variant: Request['variants'][number]; /** Its sharp pictures are painted at once, and its worker takes nothing else until then. */ isUrgent: boolean; resolve: (level: LevelPieces) => void; reject: (error: Error) => void }
+interface Order { variant: Request['variants'][number]; haste: Haste; resolve: (level: LevelPieces) => void; reject: (error: Error) => void }
 interface Hand { /** None while it has nothing to do: a worker keeps up to 200 MB of what it painted. */ worker: Worker | null; painters: Worker[]; /** The object whose levels it builds. */ last: Order['variant']['options'] | null; now: { id: number; order: Order; have: string[] } | null; /** Requests of which it has not painted the sharp pictures yet. */ owes: number; /** It paints them, and new shapes would stop it. */ paints: boolean }
 
 const startWorker = (name: Role): Worker => new Worker(new URL('./library-worker.ts', import.meta.url), { type: 'module', name });
@@ -96,14 +98,13 @@ export class Workshop {
     return worker;
   }
 
-  /** `isUrgent`: its pictures become sharp before the shapes of others are built. */
-  make({ id, object, preset, settings, seed = 1, levels, density, resolution, moves }: ObjectOrder, isUrgent: boolean): Making {
+  make({ id, object, preset, settings, seed = 1, levels, density, resolution, moves }: ObjectOrder, haste: Haste): Making {
     // One for all levels: it also says which orders belong together.
     const options = { seed, style: 'realistic', theme: 'none', resolution, density } as const;
     const shapes = Promise.all(levels.map((level) => new Promise<LevelPieces>((resolve, reject) => {
       const { triangles, settings: own } = typeof level === 'number' ? { triangles: level, settings: {} } : level;
       const variant = { object, values: { ...settings, ...own }, options, places: {}, textures: {}, ...(moves && { moves: [...moves] }), triangles, raw: { preset, fine: true } };
-      this.orders.push({ variant, isUrgent, resolve, reject });
+      this.orders.push({ variant, haste, resolve, reject });
     })));
     queueMicrotask(() => this.next());
     const surfacesOf = (built: readonly LevelPieces[]) => [...new Set(built.flatMap(({ parts }) => parts.map(({ surface }) => surface)))];
@@ -133,12 +134,17 @@ export class Workshop {
   private next(): void {
     for (const hand of this.hands) {
       if (hand.now || hand.paints) continue;
+      if (this.canPaint(hand) && this.orders.every(({ haste, variant }) => haste === 'calm' && variant.options !== hand.last)) {
+        this.paint(hand);
+        continue;
+      }
       const order = this.pick(hand);
       if (order) this.give(hand, order);
     }
     if (this.orders.length > 0 || this.hands.some(({ now }) => now)) return;
-    for (const hand of this.hands) if (hand.owes > 0 && !hand.paints && this.hands.filter(({ paints }) => paints).length < this.painting) this.paint(hand);
+    for (const hand of this.hands) if (!hand.paints && this.canPaint(hand)) this.paint(hand);
   }
+  private canPaint({ owes }: Hand): boolean { return owes > 0 && this.hands.filter(({ paints }) => paints).length < this.painting; }
   /** All levels of an object go to one worker: it still has the full form, and each level is made from it. */
   private pick(hand: Hand): Order | undefined {
     const { orders, hands } = this;
@@ -190,7 +196,7 @@ export class Workshop {
       void Promise.allSettled(own.map(({ sharp }) => sharp)).then(() => this.painted(hand));
     }
     const hasMore = this.orders.some(({ variant }) => variant.options === order.variant.options);
-    if (order.isUrgent && hand.owes > 0 && !hasMore) this.paint(hand);
+    if (order.haste === 'urgent' && hand.owes > 0 && !hasMore) this.paint(hand);
     this.next();
   }
   private rest(hand: Hand): void {

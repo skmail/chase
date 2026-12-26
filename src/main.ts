@@ -17,10 +17,10 @@ import { START } from './game/chase/entrance-times.ts';
 import { OVERTURE } from './game/overture.ts';
 import type { ObjectId } from './game/objects/catalogue.ts';
 import { NAMES } from './game/objects/names.ts';
-import { ObjectSource } from './game/objects/object-source.ts';
+import { ObjectSource, type Begun } from './game/objects/object-source.ts';
 import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
-import { FILM_NEEDS, FIRST_OBJECTS, needsOf } from './game/world/needs.ts';
+import { FILM_NEEDS, FIRST_OBJECTS, GLADE_OBJECTS, needsOf } from './game/world/needs.ts';
 import { ROUND, staysNow } from './game/world/worlds.ts';
 import type { Jobs } from './jobs/registry.ts';
 
@@ -51,9 +51,18 @@ let renderer: Renderer;
 let files: SceneFiles;
 let objects: ObjectSource | undefined;
 /** The part of a first load after which all shapes are there. The rest is the painting. */
-const SHAPES = 0.55;
+const SHAPES = 0.45;
 /** The objects that came with small pictures. */
 let later: Map<ObjectId, Promise<BakedObject>> = new Map();
+/** What the first world needs and the glade does not. */
+let rest: Promise<Begun> | undefined;
+/** Counts for the bar: each shape of the rest, and each thing of the film that is sharp. */
+const REST_OBJECTS = FIRST_OBJECTS.filter((id) => !GLADE_OBJECTS.includes(id));
+const waits = { made: 0, all: REST_OBJECTS.length, isOpen: false };
+function heard(id: ObjectId): void {
+  waits.made++;
+  if (waits.isOpen) screen.progress(SHAPES + (1 - SHAPES) * (waits.made / waits.all), NAMES[id]);
+}
 /** Each of them on its way to its sharp pictures. */
 let sharpening: Map<ObjectId, Promise<void>>;
 let pipelines: ScenePipelines;
@@ -70,13 +79,23 @@ const loop = new FrameLoop((seconds) => {
   if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
 }, profiler, START);
 
-/** On the first visit the chase begins when all shapes of the first world are there. Its pictures become sharp during the chase, and then come the animals beside the way and the other worlds. */
+/** On the first visit the glade is seen when its shapes are there, and the chase begins when all shapes of the first world are there and the lion is painted. Its pictures become sharp during the chase, and then come the animals beside the way and the other worlds. */
 async function makeObjects(report: (part: number, text: string) => void): Promise<void> {
   const all = [...new Set(SCENE_OBJECTS)];
   objects = await ObjectSource.open(pool, pictures, all);
-  const wanted = objects.isFirstVisit ? FIRST_OBJECTS : all;
+  const wanted = objects.isFirstVisit ? GLADE_OBJECTS : all;
   report(0, 'The forest');
-  ({ objects: files, later } = await objects.begin(wanted, (id, made) => { report(made / wanted.length, NAMES[id]); }));
+  const glade = objects.begin(wanted, 'normal', (id, made) => { report(made / wanted.length, NAMES[id]); });
+  // The workers go on with these without a pause.
+  if (objects.isFirstVisit) rest = objects.begin(REST_OBJECTS, 'calm', heard);
+  rest?.catch(() => undefined);
+  ({ objects: files, later } = await glade);
+  if (!rest || filmWaits()) return;
+  // The lion was painted on another visit, so the film begins at once.
+  const more = await rest;
+  rest = undefined;
+  for (const [id, object] of more.objects) files.set(id, object);
+  for (const [id, whole] of more.later) later.set(id, whole);
 }
 
 /** An object that fails keeps its small pictures for this visit. */
@@ -90,12 +109,16 @@ async function playOverture(): Promise<void> {
   screen.open();
   loop.start();
   const needed = FILM_NEEDS.filter((id) => later.has(id));
-  let made = 0;
-  await Promise.all(needed.map(async (id) => {
+  waits.all += needed.length;
+  waits.isOpen = true;
+  const [more] = await Promise.all([rest!, ...needed.map(async (id) => {
     await sharpening.get(id);
-    screen.progress(SHAPES + (1 - SHAPES) * (++made / needed.length), NAMES[id]);
-  }));
+    heard(id);
+  })]);
   await screen.close();
+  scene.complete(more.objects);
+  sound.meet(scene.chase);
+  for (const [id, whole] of more.later) sharpening.set(id, sharpen(id, whole));
   scene.finishSharpening();
   loop.show(START);
 }

@@ -9,7 +9,7 @@ for (const id of process.argv.slice(2)) console.log(id, await page.evaluate(asyn
   const s = (from) => ((performance.now() - from) / 1000).toFixed(1);
   const start = performance.now();
   const workshop = new Workshop({ hands: 1, painters: 2, packers: 2, painting: 2 });
-  const making = workshop.make(CATALOGUE.find((one) => one.id === wanted), true);
+  const making = workshop.make(CATALOGUE.find((one) => one.id === wanted), 'urgent');
   await making.first;
   const first = s(start);
   const pieces = await making.sharp;

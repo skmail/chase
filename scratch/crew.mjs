@@ -26,7 +26,7 @@ for (const crew of process.argv.slice(2)) {
     const [start, times] = [performance.now(), []];
     const workshop = new Workshop({ hands, painters, packers, painting });
     const ids = FIRST_OBJECTS.filter((id) => !leave.includes(id)).sort((a, b) => isSharp(b) - isSharp(a));
-    await Promise.all(ids.map(async (id) => { const { first, sharp } = workshop.make(CATALOGUE.find((one) => one.id === id), isSharp(id)); await (isSharp(id) ? sharp : first); times.push(`${id} ${((performance.now() - start) / 1000).toFixed(1)}`); }));
+    await Promise.all(ids.map(async (id) => { const { first, sharp } = workshop.make(CATALOGUE.find((one) => one.id === id), isSharp(id) ? 'urgent' : 'normal'); await (isSharp(id) ? sharp : first); times.push(`${id} ${((performance.now() - start) / 1000).toFixed(1)}`); }));
     workshop.close();
     if (log) console.log(times.join(', '));
     return (performance.now() - start) / 1000;

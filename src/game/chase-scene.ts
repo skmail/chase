@@ -71,10 +71,12 @@ export class ChaseScene {
   private readonly given: SceneParts;
   private readonly lion: Actor;
   private readonly gazelle: Actor;
-  private readonly lioness: Actor;
-  private readonly cub: Actor;
+  private lioness!: Actor;
+  private cub!: Actor;
   private readonly animals: Animals;
   private readonly faces: { lion: Face; lioness: Face };
+  /** The runners of the chase, by their number. */
+  private readonly actors: Actor[];
   private readonly mood = calmMood();
   private readonly late = { aside: 0, up: 0 };
   /** The gazelle while it grazes. */
@@ -100,14 +102,15 @@ export class ChaseScene {
     this.loader = new PackedLoader(device, pipelines.packed);
     // A world that is not built yet lets the one before it last.
     setStays(ROUND.slice(1).map((world) => (needsOf(world).every((id) => given.files.has(id)) ? 0 : WAITS)));
-    this.chase = new Chase({ lion: bonesOf(this.file('lion')), lioness: bonesOf(this.file('lioness')), gazelle: bonesOf(this.file('gazelle')), cub: bonesOf(this.file('cub')) }, { wayX, height: heightAt });
+    const bones = bonesOf(this.file('lion'));
+    this.chase = new Chase({ lion: bones, lioness: bones, gazelle: bonesOf(this.file('gazelle')), cub: bones }, { wayX, height: heightAt });
     this.lion = new Actor(this.chase.lion.pose, true);
     this.gazelle = new Actor(this.chase.gazelle.pose, false);
-    this.lioness = new Actor(this.chase.lioness.pose, true);
-    this.cub = new Actor(this.chase.cub.pose, false);
     this.faces = { lion: faceIn(this.chase.lion.pose, { size: 1, mane: 1 }), lioness: faceIn(this.chase.lioness.pose, { size: 0.84, mane: 0 }) };
     this.grazing = new Standing(this.file('gazelle'));
-    this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle, this.lioness, this.cub]);
+    this.actors = [this.lion, this.gazelle];
+    this.meet();
+    this.animals = new Animals(device, pipelines.animals, this.actors);
     this.ring = new ChunkRing(async (number) => {
       const chunk = await makeLand(number);
       if (this.life) this.life.learn(chunk);
@@ -122,6 +125,15 @@ export class ChaseScene {
     return file;
   }
 
+  /** The lioness and the cub get their places, and their own bones when these are there. */
+  private meet(): void {
+    const { chase, given: { files } } = this;
+    if (files.has('lioness') && files.has('cub')) chase.meet({ lioness: bonesOf(this.file('lioness')), cub: bonesOf(this.file('cub')) });
+    this.lioness = this.actors[2] = new Actor(chase.lioness.pose, true);
+    this.cub = this.actors[3] = new Actor(chase.cub.pose, false);
+    this.faces.lioness = faceIn(chase.lioness.pose, { size: 0.84, mane: 0 });
+  }
+
   /** The card has it now, so only its head stays in the memory of the page. */
   private forget(id: ObjectId): void { this.given.files.set(id, { head: this.file(id).head, bytes: new Uint8Array() }); }
 
@@ -129,17 +141,17 @@ export class ChaseScene {
   *load(): Generator<void, void> {
     const { loader, given: { device, renderer, pipelines, files } } = this;
     [this.lion.parts] = yield* loader.load(this.file('lion'), 1);
-    [this.lioness.parts] = yield* loader.load(this.file('lioness'), 1);
-    [this.cub.parts] = yield* loader.load(this.file('cub'), 1);
     [this.gazelle.parts] = yield* loader.load(this.file('gazelle'), 1);
+    if (files.has('lioness')) yield* this.bringFamily();
     const pictures = this.pictures = makeGroundPictures(device);
-    for (const [layer, id] of GROUND_KINDS.entries()) this.soils.set(layer, (yield* loader.load(this.file(id), 1))[0][0]);
+    yield* this.bringSoils([...files.keys()]);
     this.layGround();
     yield;
     const loaded = yield* this.bring(STANDING.filter((id) => files.has(id)), LEVELS);
     this.land = new LandView(device, pipelines.world, { ring: this.ring, pictures, mostThings: MOST_THINGS });
     this.animals.world = this.land.group;
-    this.animals.dress();
+    this.animals.dress(0);
+    if (files.has('lioness')) this.animals.dress(2);
     this.things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
     const beasts = yield* this.bring(LIFE_OBJECTS.filter((id) => files.has(id)), LIFE_LEVELS);
     for (const id of files.keys()) this.forget(id);
@@ -148,6 +160,14 @@ export class ChaseScene {
     this.flecks = new Flecks(device, pipelines.flecks, this.land.group);
     this.falls = new Falls(device, pipelines.falls, this.land.group);
     renderer.add(this.animals, this.things, new Ground(device, pipelines.ground, this.land), this.life, this.falls, this.flecks);
+  }
+
+  private *bringFamily(): Generator<void, void> {
+    [this.lioness.parts] = yield* this.loader.load(this.file('lioness'), 1);
+    [this.cub.parts] = yield* this.loader.load(this.file('cub'), 1);
+  }
+  private *bringSoils(ids: readonly ObjectId[]): Generator<void, void> {
+    for (const [layer, id] of GROUND_KINDS.entries()) if (ids.includes(id)) this.soils.set(layer, (yield* this.loader.load(this.file(id), 1))[0][0]);
   }
 
   private *bring(ids: readonly ObjectId[], most: number): Generator<void, LoadedThing[]> {
@@ -160,6 +180,14 @@ export class ChaseScene {
     return loaded;
   }
 
+  /** All that the glade did not need: the family of the lion, and the rest of the first world. Call it in the dark. */
+  complete(made: ReadonlyMap<ObjectId, BakedObject>): void {
+    for (const [id, object] of made) this.given.files.set(id, object);
+    this.meet();
+    const ids = [...made.keys()];
+    for (const work of [this.bringFamily(), this.bringSoils(ids), this.opening(0, ids)]) while (!work.next().done);
+    this.animals.dress(2);
+  }
   /** During play: the objects of a world are finished. It comes in the order of the round. */
   open(world: number, made: ReadonlyMap<ObjectId, BakedObject>): void {
     for (const [id, object] of made) this.given.files.set(id, object);
