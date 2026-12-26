@@ -196,12 +196,14 @@ export class Renderer {
     device.queue.writeBuffer(this.viewBuffer, 0, view);
   }
 
-  /** The browser reports the exact pixels of the canvas. Rounded CSS sizes can be one pixel off, which blurs the whole picture. */
+  /** The browser reports the exact pixels of the canvas. Rounded CSS sizes can be one pixel off, which blurs the whole picture. Safari knows only the CSS size, and there the pixels of a phone are a whole multiple of it. */
   private followSize(): void {
+    const isExact = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype;
     new ResizeObserver(([entry]) => {
-      const box = entry.devicePixelContentBoxSize[0];
-      this.wanted = [box.inlineSize, box.blockSize];
-    }).observe(this.canvas, { box: 'device-pixel-content-box' });
+      const [box] = isExact ? entry.devicePixelContentBoxSize : entry.contentBoxSize;
+      const scale = isExact ? 1 : devicePixelRatio;
+      this.wanted = [Math.round(box.inlineSize * scale), Math.round(box.blockSize * scale)];
+    }).observe(this.canvas, { box: isExact ? 'device-pixel-content-box' : 'content-box' });
   }
 
   /** Makes the targets again, only when the size of the canvas changed. */

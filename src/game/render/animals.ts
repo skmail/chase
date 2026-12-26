@@ -23,7 +23,7 @@ export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, wo
   const make = (label: string, entryPoint: 'skin' | 'eye' | 'hair', hasPattern: boolean) => device.createRenderPipelineAsync({
     label, layout,
     vertex: { module, entryPoint: entryPoint === 'eye' ? 'eyeCorner' : 'corner' },
-    fragment: { module, entryPoint, constants: { hasPattern: Number(hasPattern) }, targets: [entryPoint === 'hair' ? COVERED : { format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint, ...(entryPoint !== 'hair' && { constants: { hasPattern: Number(hasPattern) } }), targets: [entryPoint === 'hair' ? COVERED : { format: SCENE_FORMAT }] },
     primitive: { cullMode: entryPoint === 'hair' ? 'none' : 'back' },
     depthStencil: SOLID,
     multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: entryPoint === 'hair' },

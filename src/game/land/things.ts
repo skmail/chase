@@ -12,6 +12,8 @@ import { SLOTS } from './world.wgsl.ts';
 
 type Style = 'solid' | 'patterned' | 'leaf' | 'far leaf';
 const STYLES: readonly Style[] = ['solid', 'patterned', 'leaf', 'far leaf'];
+/** Only what the shader of the style reads: Safari cannot build one that is given more. */
+const SETTINGS: Record<Style, Record<string, number>> = { solid: { hasPattern: 0 }, patterned: { hasPattern: 1 }, leaf: { hasRelief: 1 }, 'far leaf': { hasRelief: 0 } };
 interface Choose { count: GPUComputePipeline; order: GPUComputePipeline; place: GPUComputePipeline; group: GPUBindGroupLayout }
 /** What can be between two levels as a solid thing, and is then painted apart. */
 type Melting = 'solid' | 'patterned';
@@ -39,7 +41,7 @@ export async function makeThingPipelines(device: GPUDevice, layouts: { frame: GP
   const layout = device.createPipelineLayout({ label: 'things', bindGroupLayouts: [frame, packed, lists, world] });
   const make = (style: Style, isShadow: boolean) => {
     const isLeaf = style === 'leaf' || style === 'far leaf';
-    const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [isLeaf ? COVERED : { format: SCENE_FORMAT }], ...(!isShadow && { constants: { hasPattern: Number(style === 'patterned'), hasRelief: Number(style === 'leaf') } }) };
+    const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [isLeaf ? COVERED : { format: SCENE_FORMAT }], ...(!isShadow && { constants: SETTINGS[style] }) };
     return device.createRenderPipelineAsync({
       label: `${style} things${isShadow ? ' shadow' : ''}`, layout,
       vertex: { module, entryPoint: isLeaf ? (isShadow ? 'leafCast' : 'leafCorner') : 'solidCorner' },
