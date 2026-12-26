@@ -329,8 +329,10 @@ const TAPS = 14.0;
 fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let here = textureSampleLevel(aired, softly, uv, 0.0);
   let size = vec2f(textureDimensions(aired));
-  let drawn = moveOf(screen, here.a);
-  let soft = softOf(here.a);
+  // In a rush the edge of the picture flies away from its middle.
+  let edge = smoothstep(0.35, 1.3, length(screen));
+  let drawn = moveOf(screen, here.a) + screen * vec2f(0.5, -0.5) * edge * look.night.z * 0.11;
+  let soft = softOf(here.a) + edge * look.night.y * 0.006;
   // Less than a point: nothing to do.
   if (length(drawn * size) < 1.0 && soft * size.y < 0.6) { return here.rgb; }
   var sum = vec4f(here.rgb, 1.0);
@@ -361,7 +363,11 @@ fn haloAt(uv: vec2f) -> vec3f {
   // Light that spreads in the glass: a veil, not a glow.
   let light = mix(onFilm(uv, in.screen, grain), haloAt(uv), 0.03) * look.exposure;
   let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
-  let color = encode(saturate(graded(saturate(neutral(light * corner)))));
+  var film = graded(saturate(neutral(light * corner)));
+  // The eye of a hunter: only the middle stays clear and warm, and the edge gets dark, soft and without colour.
+  let closed = look.night.y * smoothstep(0.3, 1.25, length(in.screen * vec2f(1.0, 1.15)));
+  film = mix(film, vec3f(dot(film, vec3f(0.2126, 0.7152, 0.0722))) * vec3f(0.8, 0.95, 1.12), closed * 0.6) * (1.0 - closed * 0.62);
+  let color = encode(saturate(film));
   // It hides the steps of 8 bits.
   return vec4f(color + (grain - 0.5) / 255.0, 1.0);
 }

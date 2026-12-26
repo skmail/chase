@@ -20,7 +20,7 @@ export const RUNS_FROM: Record<Who, number> = { lion: 72.8, gazelle: GRAZES };
 /** Moments at which the lion was so far: it slips from trunk to trunk, waits behind one, steals on, freezes with the herd near, and gathers itself. */
 const CREEP = [[START, 52.5], [-18, 54.6], [-14.5, 57.8], [-11.5, 60.8], [-8.8, 62.2], [-5.2, 67], [-2.2, 70.6], [-0.9, 71], [1.3, 71.1], [2.4, 72.3], [POUNCE, 72.5]] as const;
 /** The pounce ends here, and it comes nearer by a hand while the two look at each other. */
-const LANDS = POUNCE + 0.86;
+export const LANDS = POUNCE + 0.86;
 const MISSED = { s: 79.2, creeps: 0.35 };
 
 const cubic = (t: number, a: number, b: number, slopeA: number, slopeB: number): number => (2 * t ** 3 - 3 * t * t + 1) * a + (t ** 3 - 2 * t * t + t) * slopeA + (3 * t * t - 2 * t ** 3) * b + (t ** 3 - t * t) * slopeB;
@@ -80,9 +80,13 @@ export const standingAt = (seconds: number): number => {
   return smooth(from + 0.22, from, seconds) + smooth(from + long - 0.4, from + long, seconds) * smooth(FLIGHT + 0.32, FLIGHT, seconds);
 };
 export const looksUpAt = (seconds: number): number => smooth(-1.9, -1.3, seconds) * smooth(1.9, 1.2, seconds) + smooth(POUNCE, POUNCE + 0.25, seconds);
-/** Only the lion is sharp at first. Then the focus goes over to the herd. */
 /** The iris of the lens is wide open in the shade of the wood, and closes when it turns to the light. */
-export const irisAt = (seconds: number): number => 1 + 0.9 * smooth(-9.5, -13.5, seconds) + 0.35 * smooth(-7.5, -9.5, seconds);
+export const irisAt = (seconds: number): number => 1 + 0.45 * smooth(-9.5, -13.5, seconds) + 0.35 * smooth(-7.5, -9.5, seconds);
+/** Morning mist hangs between the trunks, and the sun stands in it in shafts. In the open it is thin. */
+export const mistAt = (seconds: number): number => 1 + 1.2 * smooth(-6, -12, seconds);
+/** The part of the clear air of the wood that the lion has between the trunks: each of them stands paler behind the other. */
+export const clearAt = (seconds: number): number => 1 - 0.78 * smooth(-7, -12.5, seconds);
+/** Only the lion is sharp at first. Then the focus goes over to the herd. */
 export const focusAt = (seconds: number): number => smooth(-9, -5.5, seconds);
 
 /** A walk so low that the shoulder blades stand over the back. The numbers are of the same kind as those of LION. */

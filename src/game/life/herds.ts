@@ -1,3 +1,5 @@
+import { POUNCE } from '../chase/entrance-times.ts';
+import { TWIG } from '../chase/heart.ts';
 import { SPEED } from '../chase/story.ts';
 import { isInWall } from '../world/canyon.ts';
 import { isFirm } from '../world/forms.ts';
@@ -48,6 +50,27 @@ const AT_START: readonly Group[] = ([[-1, 4.4], [-2, -4.6]] as const).map(([cell
   cell, world: 'forest', s: ENTRANCE.s + k * 3, d, fleeS: ENTRANCE.flees * SPEED, alertS: (ENTRANCE.flees - ALERT) * SPEED,
   band: { ...BANDS.forest[0], beside: [4, 5], who: k === 0 ? [['stag', 1, 1], ['hind', 4, 4], ['fawn', 2, 2]] : [['fallow', 3, 3], ['hind', 3, 3], ['fawn', 1, 1]] },
 }));
+
+/** Crows that peck in the grass between the lion and the herd. It leaps into the middle of them, and they burst up on all sides, also past the camera. One leaves when the twig breaks. */
+const FLOCK = { birds: 38, from: 74.6, long: 11, wide: 7, lane: 1, own: 7177 } as const;
+export function flockAtStart(chunk: number, long: number): Member[] {
+  const species = SPECIES.findIndex(({ id }) => id === 'crow');
+  const kind: Species = SPECIES[species];
+  const dice = new Dice(FLOCK.own, 6311);
+  const birds: Member[] = [];
+  for (let i = 0; i < FLOCK.birds; i++) {
+    const side = i % 2 ? 1 : -1;
+    const s = FLOCK.from + dice.next() * FLOCK.long;
+    const d = side * (FLOCK.lane + dice.next() ** 1.4 * FLOCK.wide);
+    const [x, own] = [wayX(s) + d, dice.next()];
+    // Every third one comes towards us, low over the grass.
+    const flight = (i % 3 === 0 ? -1 : 1) * dice.between(0.5, 1.25);
+    const isScout = i === 4;
+    const fleesAt = isScout ? TWIG + 0.2 : POUNCE + 0.02 + (s - FLOCK.from) * 0.05 + dice.next() * 0.5;
+    if (Math.floor(s / long) === chunk) birds.push({ species, kind, on: 'ground', x, s, y: heightAt(x, s), size: dice.between(1.1, 1.35), own, facing: dice.next() * 6.28, flight: side > 0 ? flight : Math.PI - flight, far: 60, calm: kind.calm[i % 3], fleesAt, looks: isScout ? 0.3 : dice.between(0.05, 0.4) });
+  }
+  return birds;
+}
 
 export function groupOf(cell: number): Group | null {
   const group = groupFrom(cell, GROUP_STEP, (world) => BANDS[world]);

@@ -20,7 +20,7 @@ struct Look {
   depth: vec3f, roof: f32,
   sunLight: vec3f, leafLight: f32,
   bounce: vec3f, wind: f32,
-  // 1 when the sun is a full moon.
+  // x: 1 when the sun is a full moon. y: how much the edge of the picture closes around its middle. z: how much it flies past.
   night: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;

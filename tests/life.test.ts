@@ -1,3 +1,4 @@
+import { BEGIN } from '../src/game/chase/entrance-times.ts';
 import { expect, test } from 'bun:test';
 import { fleeSpeedOf, groupOf, GROUP_STEP, isClear, membersOf, skyGroupOf, State, stateOf, type Member, type Moves } from '../src/game/life/herds.ts';
 import { Roster } from '../src/game/life/roster.ts';
@@ -43,7 +44,8 @@ test('the same group is the same each time', () => {
 test('nobody crosses the way or stands in rock, and ducks float', () => {
   const state = new State();
   for (const member of members) {
-    if (member.on === 'air') continue;
+    // The flock of the entrance bursts up on all sides, also over the way: the story does not run yet.
+    if (member.on === 'air' || (member.kind.climb > 0 && member.fleesAt < BEGIN)) continue;
     if (!member.lane) expect(isClear(member, member.flight, { long: 20, body: 0, blocks: [] })).toBe(true);
     if (member.on === 'water') expect(heightAt(member.x, member.s)).toBeLessThan(waterAt(member.x, member.s));
     const side = Math.sign(member.x - wayX(member.s));

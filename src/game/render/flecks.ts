@@ -2,7 +2,8 @@ import type { Camera } from '../../engine/camera/camera.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { LEGS } from '../chase/build.ts';
-import { RUNS_FROM } from '../chase/entrance.ts';
+import { LANDS, RUNS_FROM } from '../chase/entrance.ts';
+import { POUNCE } from '../chase/entrance-times.ts';
 import type { AnimalName, Chase } from '../chase/chase.ts';
 import { SPEED } from '../chase/story.ts';
 import type { Roster } from '../life/roster.ts';
@@ -31,6 +32,8 @@ const LONGEST = 1.55;
 const MOST = 72 + 128;
 /** Metres from the camera at which the dust of a herd is seen, and how strong it is. */
 const HERD = { far: 75, strength: 0.95 };
+/** Where the feet push off for the pounce, and where they come down after it. */
+const POUNCED = [-0.3, 0.05, 0.35].flatMap((d) => [{ at: POUNCE + 0.04, s: 71.9 + d * 0.6, d, strength: 2.3 }, { at: LANDS - 0.02, s: 79.7 - d * 0.5, d: d * 1.4, strength: 2.6 }]);
 const STRENGTH = { lion: 1, lioness: 0.9, gazelle: 0.55 } as const;
 
 /** Earth, dust, leaves and water that the feet throw up, and what drifts in the air. A pure function of the chase, like the feet themselves. */
@@ -57,6 +60,18 @@ export class Flecks implements Drawing {
     this.read(chase, 'lioness', camera);
     this.read(chase, 'gazelle', camera);
     this.readHerds(chase, camera, herds);
+    this.readPounce(chase, camera);
+  }
+
+  /** The leap out of the cover tears up the ground, and the landing throws up a wall of leaves. */
+  private readPounce({ seconds, lion, land }: Chase, { position }: Camera): void {
+    const { numbers } = this;
+    for (const [k, { at, s, d, strength }] of POUNCED.entries()) {
+      const age = seconds - at;
+      if (age < 0 || age > LONGEST || this.count === MOST) continue;
+      const x = lion.wayAt(s) + d;
+      numbers.set([x - position[0], land.height(x, s) - position[1], -s - position[2], age, 0, -1, strength, 401 + k * 13], this.count++ * BURST_FLOATS);
+    }
   }
 
   private readHerds({ s, seconds, land }: Chase, { position }: Camera, herds: Roster): void {

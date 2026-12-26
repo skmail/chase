@@ -5,6 +5,7 @@ import { GAZELLE, LION, LIONESS } from '../chase/build.ts';
 import type { Chase } from '../chase/chase.ts';
 import { CHARGE, POUNCE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
+import { beatAt, beatsAt, HEART, TWIG } from '../chase/heart.ts';
 import type { Runner } from '../chase/runner.ts';
 import { breaksOutAt, LANE, PACE as HERD_PACE, RUN, runAfter, stampedesIn } from '../life/stampede.ts';
 import { hash, smooth } from '../world/noise.ts';
@@ -69,11 +70,8 @@ const PUFF_AT = 2.6;
 
 /** Recordings of a breath that are air and not a thud. */
 const ALIKE: Partial<Record<TakeName, readonly number[]>> = { breath: [2] };
-/** A twig breaks below its paw, and the gazelle looks up. */
-const TWIG = -2.3;
-/** While the gazelle looks, only the heart of the lion is heard: beats a second at the start and just before the pounce, and the rest of the wood goes down to this part. */
-const HEART = { from: TWIG + 0.5, slow: 1.1, fast: 2.3, gain: 0.3, second: 0.24, hush: 0.35 };
-const beatsAt = (seconds: number): number => { const t = seconds - HEART.from; return HEART.slow * t + ((HEART.fast - HEART.slow) * t * t) / (2 * (POUNCE - HEART.from)); };
+/** The heart of the lion, the seconds to its second beat, and the part to which the rest of the wood goes down. */
+const BEAT = { gain: 0.3, second: 0.24, hush: 0.35 };
 
 /** The voices of the entrance, in seconds of the chase. */
 const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; gain: number }[] = [
@@ -176,7 +174,7 @@ export class ChaseSound {
     // Slow gusts, and grass that swishes with each stride and is silent under a leap.
     const gust = 0.75 + 0.25 * Math.sin(this.seconds * 0.37) * Math.sin(this.seconds * 0.23 + 1);
     const stride = (0.65 + 0.35 * Math.cos((lion.phase - LION.beats.leftFront) * Math.PI * 2)) * Math.max(1 - lion.rhythm.high(lion.s) * 2, 0) * this.pace;
-    const hush = 1 - (1 - HEART.hush) * smooth(TWIG, TWIG + 0.4, this.seconds) * smooth(POUNCE + 0.15, POUNCE - 0.05, this.seconds);
+    const hush = 1 - (1 - BEAT.hush) * smooth(TWIG, TWIG + 0.4, this.seconds) * smooth(POUNCE + 0.15, POUNCE - 0.05, this.seconds);
     for (const [name, level] of this.beds) {
       if (name === 'rustle') level.setTargetAtTime(this.level(BED_LEVELS.rustle) * stride, now, FAST);
       else level.setTargetAtTime(this.level(BED_LEVELS[name]) * (name === 'leaves' ? gust : 1) * hush, now, SLOW);
@@ -270,13 +268,11 @@ export class ChaseSound {
   private planHeart(from: number, until: number): void {
     if (until < HEART.from || from > POUNCE) return;
     for (let k = Math.max(Math.ceil(beatsAt(Math.max(from, HEART.from))), 0); k < beatsAt(POUNCE); k++) {
-      // The second of beat k, from the sum above.
-      const grows = (HEART.fast - HEART.slow) / (POUNCE - HEART.from);
-      const at = HEART.from + (Math.sqrt(HEART.slow ** 2 + 2 * grows * k) - HEART.slow) / grows;
+      const at = beatAt(k);
       if (at <= from) continue;
       if (at > until) return;
-      this.play('paw-earth', this.lion.mouth, { gain: HEART.gain, near: 6, echo: 0, rate: 0.6, after: this.wait(at) });
-      this.play('paw-earth', this.lion.mouth, { gain: HEART.gain * 0.6, near: 6, echo: 0, rate: 0.72, after: this.wait(at) + HEART.second });
+      this.play('paw-earth', this.lion.mouth, { gain: BEAT.gain, near: 6, echo: 0, rate: 0.6, after: this.wait(at) });
+      this.play('paw-earth', this.lion.mouth, { gain: BEAT.gain * 0.6, near: 6, echo: 0, rate: 0.72, after: this.wait(at) + BEAT.second });
     }
   }
 

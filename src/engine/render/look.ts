@@ -44,6 +44,12 @@ const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as
 /** Where the exposure lies in the numbers of `writeLook`. */
 export const EXPOSURE = 3;
 const NIGHT = 32;
+/** How much the edge of the picture closes around its middle, and how much it flies past, 0 to 1. */
+export const TUNNEL = 33;
+export const RUSH = 34;
+/** Metres of clear air, and the mist at the ground. */
+export const HAZE = 7;
+export const MIST = 11;
 
 /** Writes the mean of some looks. `parts` say how much of each: their sum is 1. `floor`: height of the ground relative to the camera. */
 export function writeLook(out: Float32Array, looks: readonly Look[], parts: ArrayLike<number>, floor: number): void {

@@ -1,10 +1,11 @@
 import { JOINT } from '../engine/animation/skeleton.ts';
 import type { Camera } from '../engine/camera/camera.ts';
 import type { Renderer } from '../engine/render/renderer.ts';
-import { EXPOSURE, writeLook } from '../engine/render/look.ts';
+import { EXPOSURE, writeLook, HAZE, MIST, RUSH, TUNNEL } from '../engine/render/look.ts';
 import { Chase, type HuntingLion } from './chase/chase.ts';
 import { chaseCar } from './chase/chase-car.ts';
-import { entranceCamera, focusAt, irisAt, looksUpAt, standingAt } from './chase/entrance.ts';
+import { rushAt, tunnelAt } from './chase/heart.ts';
+import { clearAt, entranceCamera, focusAt, irisAt, looksUpAt, mistAt, standingAt } from './chase/entrance.ts';
 import { calmMood, lateAside, lateUp, setMood } from './chase/attention.ts';
 import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
@@ -159,6 +160,10 @@ export class ChaseScene {
     land!.see(camera, chase, chase.seconds);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
     look[EXPOSURE] *= irisAt(chase.seconds);
+    look[MIST] *= mistAt(chase.seconds);
+    look[HAZE] *= clearAt(chase.seconds);
+    look[TUNNEL] = tunnelAt(chase.seconds);
+    look[RUSH] = rushAt(chase.seconds);
   }
 
   private graze(): void {
