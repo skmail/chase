@@ -52,7 +52,7 @@ export class Rhythm {
     done.length = 0;
     done.push(build.flight);
     for (let i = 1; i < leaps.length; i++) done.push(done[i - 1] + Math.max(1, Math.round(this.metres(i - 1) / build.stride)));
-    for (const leg of LEGS) this.steps[leg] = this.stepsOf(build.beats[leg]);
+    for (const leg of LEGS) this.steps[leg] = this.stepsOf(build.beats[leg], build.stance[leg.endsWith('Front') ? 'front' : 'hind']);
     return this;
   }
 
@@ -92,8 +92,8 @@ export class Rhythm {
     return (low + high) / 2;
   }
 
-  private stepsOf(beat: number): Step[] {
-    const { done, build: { stance } } = this;
+  private stepsOf(beat: number, stance: number): Step[] {
+    const { done } = this;
     const steps: Step[] = [];
     for (let k = 1; k + beat < done[done.length - 1]; k++) {
       const s = this.placeOf(k + beat);

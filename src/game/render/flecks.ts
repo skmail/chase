@@ -90,7 +90,7 @@ export class Flecks implements Drawing {
       const hip = leg.endsWith('Front') ? build.nose * 0.45 : -build.rump * 0.7;
       for (let number = rhythm.last(leg, strides); number >= 0 && this.count < MOST; number--) {
         const step = rhythm.step(leg, number);
-        const age = (s - step.s + build.stance) / SPEED;
+        const age = (s - step.s + build.stance[leg.endsWith('Front') ? 'front' : 'hind']) / SPEED;
         if (age > LONGEST || step.s < runsFrom) break;
         const at = step.s + hip;
         const x = runner.wayAt(at) + (leg.startsWith('right') ? 1 : -1) * 0.08;

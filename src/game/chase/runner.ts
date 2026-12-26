@@ -4,7 +4,7 @@ import { keep, multiply, setAngles, turn } from '../../engine/animation/turns.ts
 import { mix, smooth } from '../world/noise.ts';
 import { LEGS, type Build, type LegName } from './build.ts';
 import { Climb } from './dive.ts';
-import { ramp, Rhythm } from './rhythm.ts';
+import { Rhythm } from './rhythm.ts';
 import { headAside, headUp } from './attention.ts';
 import { besideAt, glanceAt, SPEED, type Who } from './story.ts';
 
@@ -37,6 +37,15 @@ export interface Foot {
 const target = new Float64Array(3);
 const footTurn = new Float64Array(4);
 const inWorld = new Float64Array(4);
+
+/** Metres that a foot in the air is ahead of its middle. It leaves the ground and lands at the speed of the ground, stays stretched at both ends, and goes through fast between them. `far`: metres of the body in a swing. */
+function swung(t: number, { stance, far, snatch }: { stance: number; far: number; snatch: number }): number {
+  const end = Math.min(t, 1 - t);
+  const most = stance + (far * snatch) / 2;
+  if (end < snatch) return (stance + far * (end - (end * end) / (2 * snatch))) * (t < 0.5 ? -1 : 1);
+  const x = (t - snatch) / (1 - 2 * snatch);
+  return most * (x * x * x * (x * (x * 6 - 15) + 10) * 2 - 1);
+}
 
 /** An animal that runs: brings body, legs, neck and tail into their pose for a place on the way. A pure function of `s`. */
 export class Runner {
@@ -205,10 +214,10 @@ export class Runner {
       foot.through = 1 + t;
       // Onto a rock and down from it the foot flies with the body, and only at the end it reaches for the ground.
       rock = mix(mix(rock, this.raised(s), smooth(0, 0.35, t)), this.under(next.s + hip), smooth(0.66, 1, t));
-      const { stance, stride, snatch } = build;
+      const { stride, snatch } = build;
+      const stance = build.stance[kind];
       // Beside the body, so that a foot in a long leap waits in its place. Its speed over the ground is 0 at both ends.
-      const swing = stride - stance * 2;
-      way = s - stance + stride * ramp(t, snatch) - swing * t;
+      way = s + swung(t, { stance, far: stride - stance * 2, snatch });
       const start = build.rollOff * smooth(0.55, 1.12, 1) * 1.05;
       pitch = -mix(start, 0, smooth(0.45, 0.95, t)) - (build.curl[kind] - start) * smooth(0.04, 0.42, t) * smooth(0.93, 0.55, t) + 0.25 * smooth(0.6, 0.85, t) * smooth(1, 0.88, t);
       lift = build.lift[kind] * (kind === 'hind' ? 6.75 * t * t * (1 - t) : (4 * t * (1 - t)) ** 1.3) + rhythm.high(s) * smooth(0, 0.08, t) * smooth(1, 0.94, t) * (kind === 'front' ? 1.15 : 1);

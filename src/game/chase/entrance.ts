@@ -61,7 +61,7 @@ export const focusAt = (seconds: number): number => smooth(-5, -1.5, seconds);
 /** A walk so low that the shoulder blades stand over the back. The numbers are of the same kind as those of LION. */
 export function stalkOf(lion: Build): Build {
   return {
-    ...lion, stride: 1.5, stance: 0.48, snatch: 0.2,
+    ...lion, stride: 1.5, stance: { front: 0.48, hind: 0.48 }, snatch: 0.2,
     beats: { leftHind: 0, leftFront: 0.22, rightHind: 0.5, rightFront: 0.72 },
     lift: { front: 0.13, hind: 0.09 }, lead: { front: 0.12, hind: 0.12 }, curl: { front: 0.95, hind: 0.6 }, rollOff: 0.5,
     low: 0.25, bob: 0.008, rock: 0.015, coil: 0.03, stretch: 0,

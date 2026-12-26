@@ -13,8 +13,8 @@ export interface Build {
   /** Metres of one stride. */
   stride: number;
   /** Half of the way of the body over a foot that stands. */
-  stance: number;
-  /** Part of a swing in which the foot gets its speed: the longer, the farther it trails behind and reaches ahead. */
+  stance: { front: number; hind: number };
+  /** Part of a swing in which the foot gets the speed of the body, and loses it again before it lands. The leg stays stretched there. */
   snatch: number;
   /** The middle of the time on the ground of each foot. First the hind feet push, then a flight with a long body, then the front feet catch it. */
   beats: Record<LegName, number>;
@@ -55,35 +55,36 @@ export interface Build {
 /** Heavy: low, with a back that coils like a spring. */
 export const LION: Build = {
   middle: 0, nose: 1.37, rump: 0.85,
-  stride: 4.6, stance: 0.38, snatch: 0.19,
+  stride: 4.6, stance: { front: 0.39, hind: 0.472 }, snatch: 0.063,
   beats: { leftHind: 0.06, rightHind: 0.18, rightFront: 0.52, leftFront: 0.65 }, flight: 0.355,
-  narrow: { front: 0.075, hind: 0.085 }, ahead: { front: -0.02, hind: 0.02 },
-  lift: { front: 0.2, hind: 0.16 }, lead: { front: 0.3, hind: 0.34 }, curl: { front: 1.25, hind: 1 },
+  narrow: { front: 0.075, hind: 0.085 }, ahead: { front: 0.03, hind: -0.06 },
+  lift: { front: 0.334, hind: 0.254 }, lead: { front: 0.023, hind: 0.101 }, curl: { front: 1.25, hind: 1 },
   toe: { ahead: 0.13, down: 0.09 }, rollOff: 0.75,
-  low: 0.13, bob: 0.045, rock: 0.11, coil: 0.45, stretch: 0.012,
+  low: 0.16, bob: 0.035, rock: 0.2, coil: 0.458, stretch: 0.012,
   blade: { slide: 0.07, rise: 0.035 },
   neck: { low: -0.42, head: 0.1 }, tail: { lift: 0.35, wave: 0.16, curve: -0.02 },
   lean: 0.85, mostLean: 0.55, skid: 0.16,
-  legs: { front: { bulge: 1, follow: 0.55, fold: 0.1 }, hind: { bulge: -1, follow: 0.75, fold: 1.6 } },
+  legs: { front: { bulge: 1, follow: 0.55, fold: 1.273 }, hind: { bulge: -1, follow: 0.75, fold: 2.091 } },
 };
 
 /** Smaller and lighter than the male, and faster on her feet. */
 export const LIONESS: Build = {
-  ...LION, nose: 1.2, rump: 0.76, stride: 4.35,
-  narrow: { front: 0.066, hind: 0.075 }, lift: { front: 0.19, hind: 0.15 }, toe: { ahead: 0.115, down: 0.079 }, low: 0.125, bob: 0.045,
+  ...LION, lead: { front: 0.199, hind: 0.136 }, nose: 1.2, rump: 0.76, stride: 4.35,
+  narrow: { front: 0.066, hind: 0.075 }, stance: { front: 0.33, hind: 0.412 }, snatch: 0.06, ahead: { front: 0.02, hind: -0.06 }, lift: { front: 0.333, hind: 0.215 }, toe: { ahead: 0.115, down: 0.079 }, low: 0.16, bob: 0.035, coil: 0.544,
+  legs: { front: { bulge: 1, follow: 0.55, fold: 1.454 }, hind: { bulge: -1, follow: 0.75, fold: 1.65 } },
 };
 
 /** Light: high bounds on thin straight legs, and an even back. */
 export const GAZELLE: Build = {
   middle: -0.3, nose: 1.05, rump: 0.43,
-  stride: 4.7, stance: 0.34, snatch: 0.13,
+  stride: 4.7, stance: { front: 0.344, hind: 0.406 }, snatch: 0.056,
   beats: { leftHind: 0.095, rightHind: 0.185, rightFront: 0.552, leftFront: 0.655 }, flight: 0.355,
-  narrow: { front: 0.035, hind: 0.045 }, ahead: { front: -0.03, hind: 0.02 },
-  lift: { front: 0.2, hind: 0.17 }, lead: { front: 0.26, hind: 0.3 }, curl: { front: 1.5, hind: 1.3 },
+  narrow: { front: 0.035, hind: 0.045 }, ahead: { front: 0.036, hind: -0.013 },
+  lift: { front: 0.266, hind: 0.189 }, lead: { front: 0.185, hind: 0.127 }, curl: { front: 1.5, hind: 1.3 },
   toe: { ahead: 0.06, down: 0.097 }, rollOff: 0.8,
-  low: 0.075, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.006,
+  low: 0.16, bob: 0.035, rock: 0.2, coil: 0.386, stretch: 0.006,
   blade: { slide: 0.03, rise: 0.012 },
   neck: { low: -0.12, head: 0.05 }, tail: { lift: 0.9, wave: 0.2, curve: 0.08 },
   lean: 1, mostLean: 0.75, skid: 0,
-  legs: { front: { bulge: 1, follow: 0.6, fold: 0.5 }, hind: { bulge: -1, follow: 0.75, fold: 1.7 } },
+  legs: { front: { bulge: 1, follow: 0.6, fold: 1.466 }, hind: { bulge: -1, follow: 0.75, fold: 0.896 } },
 };
