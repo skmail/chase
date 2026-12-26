@@ -10,6 +10,7 @@ import { softenGrain } from "./grain.ts";
 import type { MapName, Tuning } from "./layers.ts";
 import { isDrawing } from "./drawing.ts";
 import { hasCard, paintOnCard } from "./drawing/card.ts";
+import type { Sheets } from "./sheets.ts";
 import { UNITS, type Draw, type Pixel, type TextureVars } from "./draw.ts";
 
 export const RESOLUTIONS = [512, 1024, 2048, 4096];
@@ -88,7 +89,7 @@ function fade(ctx: OffscreenCanvasRenderingContext2D, color: string, amount: num
 }
 
 /** Puts a layer on the picture, weaker or stronger than it was made. */
-function layOver(ctx: OffscreenCanvasRenderingContext2D, amount: number, draw: (ctx: OffscreenCanvasRenderingContext2D) => void): void {
+export function layOver(ctx: OffscreenCanvasRenderingContext2D, amount: number, draw: (ctx: OffscreenCanvasRenderingContext2D) => void): void {
   if (amount === 1) return draw(ctx);
   const sheet = newCanvas(ctx.canvas.width);
   draw(sheet);
@@ -111,7 +112,7 @@ function strengthen(ctx: OffscreenCanvasRenderingContext2D, heights: Float32Arra
   for (let i = 0; i < heights.length; i++) heights[i] = Math.min(Math.max(level + (heights[i]! - level) * amount, 0), 255);
 }
 
-function rgbOf(color: string): [number, number, number] {
+export function rgbOf(color: string): [number, number, number] {
   const rgb = parseInt(new MATHS.Color(color).getHexString(), 16);
   return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
 }
@@ -338,6 +339,8 @@ export interface Maps<Picture = OffscreenCanvas> {
   normal: Picture | null;
   /** In the place of `normal`, when somebody asks for it. */
   heights?: Heights;
+  /** When the card of a game paints it: then `color` is empty. */
+  sheets?: Sheets;
 }
 /** The relief as one number for each point, which is half of a normal map. A shader finds the slope in it. */
 export interface Heights {

@@ -105,6 +105,11 @@ export function emptyPicture(device: GPUDevice, size: number, format: GPUTexture
   });
 }
 
+/** The smaller copies of a picture, for far away. */
+export function shrink(device: GPUDevice, encoder: GPUCommandEncoder, texture: GPUTexture): void {
+  for (let level = 1; level < texture.mipLevelCount; level++) drawOver(device, encoder, view(texture, level - 1), view(texture, level), texture.format);
+}
+
 /** Rows of a picture that go to the graphics card in one step. */
 const STRIP = 128;
 
@@ -121,7 +126,7 @@ export function* fillPicture(device: GPUDevice, texture: GPUTexture, source: Ima
   }
   const encoder = device.createCommandEncoder();
   if (isSmall) drawOver(device, encoder, view(target, 0), view(texture, 0), texture.format);
-  for (let level = 1; level < texture.mipLevelCount; level++) drawOver(device, encoder, view(texture, level - 1), view(texture, level), texture.format);
+  shrink(device, encoder, texture);
   device.queue.submit([encoder.finish()]);
   if (isSmall) target.destroy();
 }

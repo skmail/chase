@@ -7,6 +7,7 @@ import { paintersFor } from "./painters.ts";
 import { createRng, hash } from "./rng.ts";
 import { record } from "./strokes.ts";
 import { STYLES, type StyleName } from "./styles.ts";
+import { canStay } from "./sheets.ts";
 import { allKey, bareOf, drawingKey, hasBare, isForCard, joinRows, keepBare, keepsGrain, type Maps, type Rows, type TextureSpec } from "./texture.ts";
 
 type Helper = Worker | MessagePort;
@@ -17,6 +18,8 @@ export interface Sheet {
   size: number;
   /** With heights in the place of normals. */
   fine: boolean;
+  /** As sheets, see sheets.ts. */
+  here: boolean;
 }
 type Asked = Omit<Strip, "ticket"> | Omit<Finishing, "ticket">;
 
@@ -113,14 +116,14 @@ export const areFree = (): boolean => [...load.values()].every((points) => point
  * One helper does the whole way from the drawing to the finished pictures. This worker can build a shape meanwhile. The material comes back too,
  * because another style begins with it. Null when the helper does not know the drawing.
  */
-export async function finishAlone({ made, spec, style, size, fine }: Sheet): Promise<Maps<ImageBitmap> | null> {
+export async function finishAlone({ made, spec, style, size, fine, here }: Sheet): Promise<Maps<ImageBitmap> | null> {
   start();
   const { draw: _draw, relief: _relief, pixel: _pixel, ...texture } = spec.texture;
   const [name, { color }, helper] = [seedOf(spec), spec, leastBusy()];
   load.set(helper, (load.get(helper) ?? 0) + size ** 2);
   try {
     const bare = STYLES[style].texture!.own === 0 ? null : hasBare(name, color, spec.texture, size) ? bareOf(name, color, spec.texture, size) : "yours";
-    const done = await ask(helper, { ...made, parts: partsFor(helper, name, spec.texture), finishing: allKey(spec.texture), name, color, texture, style, size, fine, bare });
+    const done = await ask(helper, { ...made, parts: partsFor(helper, name, spec.texture), finishing: allKey(spec.texture), name, color, texture, style, size, fine, here, bare });
     if (!("maps" in done)) return null;
     if (done.bare) keepBare(name, color, spec.texture, size, joinRows(size, [done.bare], true));
     return done.maps;
@@ -130,7 +133,8 @@ export async function finishAlone({ made, spec, style, size, fine }: Sheet): Pro
 }
 /** All helpers paint the material of a texture together, and one of them finishes it. Null also when nobody wants it any more. */
 export async function finishElsewhere(sheet: Sheet, isWanted: () => boolean): Promise<Maps<ImageBitmap> | null> {
-  await paintTogether(sheet, isWanted);
+  // The card of the game paints the material.
+  if (!sheet.here || !canStay(sheet.spec.texture, STYLES[sheet.style].texture!)) await paintTogether(sheet, isWanted);
   return isWanted() ? finishAlone(sheet) : null;
 }
 

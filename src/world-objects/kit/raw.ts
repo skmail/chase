@@ -14,6 +14,8 @@ export interface RawWish {
   preset?: string;
   /** For a form that is packed afterwards, see src/webgpu/pack: the relief as heights in the place of normals, and the tints without rounding. */
   fine?: boolean;
+  /** Textures come as sheets for the card of the game where that is possible, see sheets.ts. */
+  here?: boolean;
 }
 export interface RawPart {
   name: string;

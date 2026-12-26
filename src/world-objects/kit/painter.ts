@@ -7,6 +7,7 @@ import { findEntry, gather } from "./library.ts";
 import type { SurfaceSpec } from "./describe.ts";
 import { PLAIN } from "./dress.ts";
 import { play, type Strokes } from "./strokes.ts";
+import { canStay, type Sheets, sheetsOf } from "./sheets.ts";
 import { STYLES, type StyleName } from "./styles.ts";
 import { allKey, drawingKey, finishBare, isForCard, joinRows, keepsGrain, paintHeights, paintMaps, paintRowsFast, rowsOf, type Maps, type Rows, type TextureSpec } from "./texture.ts";
 
@@ -45,6 +46,8 @@ export interface Finishing extends Made {
   style: StyleName;
   size: number;
   fine: boolean;
+  /** As sheets when that is possible, see sheets.ts. */
+  here: boolean;
   /** Null when the style shows nothing of it. "yours" when nobody has it yet: the helper paints it too, and sends it back. */
   bare: Rows | "yours" | null;
 }
@@ -125,6 +128,28 @@ function unpack({ drawing, recipe, draw, relief }: Parts): Drawings {
   return { pixel: drawings.get(drawing)!, draw: play(draw), relief: play(relief) };
 }
 
+/** For the card of a game. Whoever gets the sheets can still ask for the same from the processor. False when nobody wants them, or when they cannot say everything. */
+function sendSheets(asker: Asker, wish: Finishing, spec: TextureSpec): boolean {
+  const { ticket, name, color, style, size } = wish;
+  const { wear, texture: look } = STYLES[style];
+  const found = wish.here && canStay(spec, look!) && sheetsOf(name, color, spec, { ...look!, wear }, size);
+  if (!found) return false;
+  const { port1, port2 } = new MessageChannel();
+  port1.addEventListener("message", () => void answer(port1, { ...wish, here: false }), { once: true });
+  port1.start();
+  const sheets: Sheets = { ...found.sheets, plain: port2 };
+  asker.postMessage({ ticket, maps: { ...found, sheets } }, [found.color, sheets.numbers.buffer, sheets.relief.buffer, sheets.strokes.buffer, port2]);
+  return true;
+}
+
+function sendMaps(asker: Asker, wish: Finishing, made: Maps, bare: Rows | null): void {
+  const { color: top, normal, heights } = made;
+  const maps: Maps<ImageBitmap> = { color: top.transferToImageBitmap(), normal: normal && normal.transferToImageBitmap(), ...(heights && { heights }) };
+  const { ticket } = wish;
+  const back = wish.bare === "yours" ? bare : null;
+  asker.postMessage({ ticket, maps, ...(back && { bare: back }) }, [maps.color, ...(maps.normal ? [maps.normal] : []), ...(heights ? [heights.values.buffer] : []), ...(back ? [back.colors.buffer, back.heights.buffer] : [])]);
+}
+
 async function finishFor(asker: Asker, wish: Finishing): Promise<void> {
   const { ticket, finishing, parts, name, color, texture, style, size, fine } = wish;
   if (!parts && !complete.has(finishing)) await learn(wish, () => complete.has(finishing));
@@ -135,14 +160,12 @@ async function finishFor(asker: Asker, wish: Finishing): Promise<void> {
   }
   const spec: TextureSpec = { ...texture, pixel: own.pixel, draw: own.draw, relief: own.relief };
   const { wear, texture: look } = STYLES[style];
+  if (sendSheets(asker, wish, spec)) return;
   const bare = wish.bare === "yours" ? await bareFor(wish, spec) : wish.bare;
   const steps = finishBare({ name, base: color, spec, size }, bare, (fine ? paintHeights : paintMaps)(name, color, spec, wear, look!, size));
   let step = steps.next();
   for (; !step.done; step = steps.next()) await nextTurn();
-  const { color: top, normal, heights } = step.value;
-  const maps: Maps<ImageBitmap> = { color: top.transferToImageBitmap(), normal: normal && normal.transferToImageBitmap(), ...(heights && { heights }) };
-  const back = wish.bare === "yours" ? bare : null;
-  asker.postMessage({ ticket, maps, ...(back && { bare: back }) }, [maps.color, ...(maps.normal ? [maps.normal] : []), ...(heights ? [heights.values.buffer] : []), ...(back ? [back.colors.buffer, back.heights.buffer] : [])]);
+  sendMaps(asker, wish, step.value, bare);
 }
 
 const answer = (asker: Asker, wish: Strip | Finishing): Promise<void> =>

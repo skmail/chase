@@ -12,6 +12,9 @@
  * With `painting: 1` one of the workers makes textures sharp while the others still build, the urgent objects first. What goes to the
  * graphics card takes at most `budget` milliseconds of each frame, 2 without a number. Behind a loading screen `budget: Infinity` is faster.
  *
+ * With `paint: "here"` the card of the game paints the large textures itself, a part in each frame, and they never leave it.
+ * Take it for the packed world or behind a loading screen with `budget: Infinity`. This world with a small budget is sharp sooner without it.
+ *
  * The generators run in a worker, so the game never stops. Another seed or setting is another object: build it, draw it, and
  * call `destroy()` on the old one. Objects share their textures by themselves.
  *
@@ -28,6 +31,7 @@ import type { RawPart } from "./kit/raw.ts";
 import type { SentMaps } from "./kit/worker.ts";
 import { emptyPicture, fillPicture, surfaceNumbers, type Drawable, type ObjectPart, type Skeleton } from "./draw.ts";
 import { openWorld, Store, type Shapes, type Wish, type World as AnyWorld, type WorldOptions } from "./orders.ts";
+import { fromWorker, isSheeted, paintFlat } from "./paint/card.ts";
 import { bufferOf, Pace, pointsInto, type Steps } from "./pace.ts";
 
 export type { Wish, WorldOptions };
@@ -72,12 +76,29 @@ function* fillBoth(device: GPUDevice, picture: Pictures, { color, normal }: Sent
   }
 }
 
+/** Paints it on the card of the game, or fills in what the processor painted when the card cannot do it. */
+async function fillAny(device: GPUDevice, pace: Pace, { picture, maps, isLate }: { picture: Pictures; maps: SentMaps["maps"]; isLate: boolean }): Promise<void> {
+  if (!isSheeted(maps)) return pace.run(fillBoth(device, picture, maps), isLate);
+  const painting = await paintFlat(device, maps, picture);
+  if (!painting) return pace.run(fillBoth(device, picture, await fromWorker(maps)), isLate);
+  maps.sheets.plain.close();
+  return pace.run((function* () {
+    while (!picture.isGone) {
+      const step = painting.steps.next();
+      if (step.done) return;
+      yield step.value;
+    }
+    painting.steps.return();
+    painting.drop();
+  })(), isLate);
+}
+
 const storeOf = (device: GPUDevice, pace: Pace): Store<Pictures> => new Store<Pictures>({
   fill({ surface: { mapsKey }, maps }, known) {
     // The key begins with the size that the picture has in the end.
     const size = parseInt(mapsKey, 10);
-    const picture = known ?? { color: emptyPicture(device, size, "rgba8unorm-srgb"), normal: emptyPicture(device, maps.normal ? size : 1, "rgba8unorm"), isGone: false };
-    return { picture, ready: pace.run(fillBoth(device, picture, maps), known !== null) };
+    const picture = known ?? { color: emptyPicture(device, size, "rgba8unorm-srgb"), normal: emptyPicture(device, maps.normal || maps.sheets ? size : 1, "rgba8unorm"), isGone: false };
+    return { picture, ready: fillAny(device, pace, { picture, maps, isLate: known !== null }) };
   },
   free(picture) {
     picture.isGone = true;

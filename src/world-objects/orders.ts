@@ -33,6 +33,11 @@ export interface WorldOptions extends Partial<Omit<BuildOptions, "seed">> {
   painting?: number;
   /** The most milliseconds of each frame for copies to the graphics card, 2 without a number. `Infinity` copies everything at once, for a loading screen. */
   budget?: number;
+  /**
+   * The card of the game paints the large textures itself, and they never leave it: `paint: "here"`. It does a small part in each frame, within `budget`.
+   * What it cannot paint comes from the workers, as without it.
+   */
+  paint?: "here" | "workers";
 }
 export interface World<Built> {
   build(wish: Wish): Promise<Built>;
@@ -192,7 +197,7 @@ function isRested(hand: Pick<Hand<unknown>, "owes" | "isUrgent" | "paints">, id:
   return isFree;
 }
 
-export function openWorld<Picture, Built>({ store, fine, finish, close }: Maker<Picture, Built>, { resolution = 1024, density, triangles, style = "realistic", theme = "none", workers = 1, painting = 0 }: WorldOptions): World<Built> {
+export function openWorld<Picture, Built>({ store, fine, finish, close }: Maker<Picture, Built>, { resolution = 1024, density, triangles, style = "realistic", theme = "none", workers = 1, painting = 0, paint: painter }: WorldOptions): World<Built> {
   const orders: Order<Built>[] = [];
   const crew = createCrew<Built>(workers);
   const { hands, paint } = crew;
@@ -209,7 +214,7 @@ export function openWorld<Picture, Built>({ store, fine, finish, close }: Maker<
     hand.isUrgent ||= Boolean(order.wish.urgent);
     const request: Request = {
       id, have, kinds: [], more: hand.waits,
-      variants: [{ object, values: settings, options: { seed, style, theme, resolution, ...(density !== undefined && { density }) }, places, textures, ...(moves && { moves }), ...(most !== undefined && { triangles: most }), raw: { preset, fine } }],
+      variants: [{ object, values: settings, options: { seed, style, theme, resolution, ...(density !== undefined && { density }) }, places, textures, ...(moves && { moves }), ...(most !== undefined && { triangles: most }), raw: { preset, fine, here: painter === "here" } }],
     };
     hand.worker.postMessage(request, []);
   };

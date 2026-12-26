@@ -1,7 +1,7 @@
 /** Copies to the graphics card in small steps, so that a game which already runs keeps its frames while more objects arrive. */
 
-/** Work that stops after each small step. */
-export type Steps<Result = void> = Generator<void, Result>;
+/** Work that stops after each small step. A number says for how many milliseconds the step keeps the graphics card busy, which counts as the work of the frame too. */
+export type Steps<Result = void> = Generator<number | void, Result>;
 
 interface Work {
   steps: Steps;
@@ -53,13 +53,17 @@ export class Pace {
 
   /** At least one step, or it would never end. */
   private work(most: number): void {
-    const end = performance.now() + most;
+    let end = performance.now() + most;
     do {
       const list = this.first.length > 0 ? this.first : this.later;
       const work = list[0];
       if (!work) return;
       try {
-        if (!work.steps.next().done) continue;
+        const step = work.steps.next();
+        if (!step.done) {
+          end -= step.value ?? 0;
+          continue;
+        }
         work.resolve();
       } catch (error) {
         work.reject(error);

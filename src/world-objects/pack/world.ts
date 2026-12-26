@@ -14,8 +14,10 @@
 import { buffersOf } from "../kit/buffers.ts";
 import type { RawObject, RawPart } from "../kit/raw.ts";
 import type { Heights } from "../kit/texture.ts";
+import type { SentMaps } from "../kit/worker.ts";
 import { surfaceNumbers } from "../draw.ts";
 import { openWorld, Store, type Shapes, type World, type WorldOptions } from "../orders.ts";
+import { fromWorker, isSheeted, paintBlocks } from "../paint/card.ts";
 import { bufferOf, Pace, pointsInto, type Steps } from "../pace.ts";
 import type { BuiltObject, Lists } from "../world.ts";
 import type { Blocks, PackedMaps } from "./pictures.ts";
@@ -108,14 +110,24 @@ function freeLater(device: GPUDevice, { first, second, palette, cover, how }: Pa
 }
 
 function storeOf(device: GPUDevice, packers: Packers, pace: Pace): Store<Holder> {
+  /** Packed by a worker, or painted and packed on the card of the game when `paint` says so. */
+  const picturesFor = async (maps: SentMaps["maps"], hasHoles: boolean): Promise<{ steps: Steps<PackedPicture>; drop?: () => void }> => {
+    const painting = isSheeted(maps) ? await paintBlocks(device, maps) : null;
+    if (painting && maps.sheets) {
+      maps.sheets.plain.close();
+      return painting;
+    }
+    const { color, heights } = isSheeted(maps) ? await fromWorker(maps) : maps;
+    return { steps: toPicture(device, await packers.maps({ color, heights: heights!, hasHoles })) };
+  };
   return new Store<Holder>({
-    fill({ surface: { strands }, maps: { color, heights }, final }, known) {
+    fill({ surface: { strands }, maps, final }, known) {
       const picture = known ?? { now: null, begun: Promise.resolve(), isSharp: false, isGone: false };
-      const ready = packers.maps({ color, heights: heights!, hasHoles: strands !== false }).then((maps) => pace.run((function* () {
+      const ready = picturesFor(maps, strands !== false).then(({ steps, drop }) => pace.run((function* () {
         // The sharp one can be ready before the small one.
         const isLate = () => picture.isGone || (picture.isSharp && !final);
-        if (isLate()) return;
-        const made = yield* toPicture(device, maps);
+        if (isLate()) return drop?.();
+        const made = yield* steps;
         const old = isLate() ? made : picture.now;
         if (old !== made) [picture.now, picture.isSharp] = [made, final];
         if (old) freeLater(device, old);

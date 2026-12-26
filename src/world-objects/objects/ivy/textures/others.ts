@@ -1,10 +1,7 @@
-import type { Pixel } from "../../../kit/draw.ts";
-import { masonry } from "../../../kit/masonry.ts";
 import type { TextureSpec } from "../../../kit/texture.ts";
-import { drawing, noise, num, type Num } from "../../../kit/drawing.ts";
+import { drawing, noise, num, type Num, stonesOf } from "../../../kit/drawing.ts";
 
 const nothing = () => {};
-const limit = (value: number) => Math.min(Math.max(value, 0), 1);
 
 /** Old climbers have stringy bark that comes off in long strips. */
 const barkPixel = drawing(({ x, y, base }) => {
@@ -34,14 +31,14 @@ const flowerPixel = drawing(({ x, y, base }) => {
 });
 export const flowerTexture = (): TextureSpec => ({ metres: 0.2, reliefDepth: 0.003, pixel: flowerPixel, draw: nothing, relief: nothing });
 
-const wallPixel: Pixel = (x, y, noise, base, vars) => {
-  const stone = masonry(x, y, noise, { courses: 9, across: 6, irregular: 0.55, joint: 0.055, layout: Number(vars.layout) });
+const wallPixel = drawing(({ x, y, base, setting }) => {
+  const stone = stonesOf(x, y, { courses: 9, across: 6, irregular: 0.55, joint: 0.055, layout: setting("layout") });
   const patch = noise.fbm(x, y, { across: 3, up: 3, octaves: 4 });
   const grain = noise.fbm(stone.x, stone.y, { across: 110, up: 110, octaves: 3 });
-  const light = 0.86 + (stone.id - 0.5) * 0.2 * stone.stone + patch * 0.18 + grain * 0.12;
-  const tone = (from: number, joint: number) => (from * stone.stone + joint * (1 - stone.stone)) * light;
-  return [tone(base[0], 172), tone(base[1], 164), tone(base[2], 150), limit(stone.height * 0.34 + grain * 0.04 + 0.48)];
-};
+  const light = stone.id.minus(0.5).times(0.2).times(stone.stone).plus(0.86).plus(patch.times(0.18)).plus(grain.times(0.12));
+  const tone = (from: Num, joint: number) => from.times(stone.stone).plus(num(1).minus(stone.stone).times(joint)).times(light);
+  return [tone(base[0], 172), tone(base[1], 164), tone(base[2], 150), stone.height.times(0.34).plus(grain.times(0.04)).plus(0.48).clamp()];
+});
 export const wallTexture = (layout: number): TextureSpec => ({ metres: 1.7, reliefDepth: 0.02, vars: { layout }, pixel: wallPixel, draw: nothing, relief: nothing });
 
 const metalPixel = drawing(({ x, y, base }) => {

@@ -20,9 +20,9 @@ export interface Strip {
 type Vars = Order["vars"];
 interface Program {
   pipeline: GPUComputePipeline;
-  numbers: Float32Array<ArrayBuffer>;
-  walls: ((vars: Vars) => number[][]) | null;
+  walls: Laid;
 }
+type Laid = ((vars: Vars) => number[][]) | null;
 /** A game draws at the same time. No single piece of work takes the card for longer than so many points need. */
 const POINTS = 1 << 19;
 /** Where the points of a group are, see `workgroup_size`. */
@@ -67,25 +67,25 @@ export function silence(error: unknown): void {
   if (error instanceof Silent) card = Promise.resolve(null);
 }
 
-async function programFor(device: GPUDevice, { card: code, tables, starts, length, walls }: Recipe): Promise<Program | null> {
-  const numbers = new Float32Array(length);
-  tables.forEach((values, i) => numbers.set(values, starts[i]));
+const laidBy = ({ walls }: Recipe): Laid => (walls === null ? null : (new Function("vars", walls) as Laid));
+async function programFor(device: GPUDevice, recipe: Recipe): Promise<Program | null> {
+  const { card: code } = recipe;
   const module = device.createShaderModule({ code });
   try {
-    return { pipeline: await answered(device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "main" } })), numbers, walls: walls === null ? null : (new Function("vars", walls) as (vars: Vars) => number[][]) };
+    return { pipeline: await answered(device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "main" } })), walls: laidBy(recipe) };
   } catch {
     return null;
   }
 }
 
 /** Everything that a drawing reads on the card: the colour, the settings, its tables and its stones. */
-function numbersOf({ numbers, walls }: Program, { recipe, base, vars }: Order): Float32Array<ArrayBuffer> {
+export function numbersOf({ recipe, base, vars }: Pick<Order, "recipe" | "base" | "vars">, walls = laidBy(recipe)): Float32Array<ArrayBuffer> {
   const laid = walls?.(vars).map((all) => Object.fromEntries(SPEC.map((name, i) => [name, all[i]!])) as unknown as Masonry) ?? [];
   const stones = laid.map(stoneNumbers);
-  const own = new Float32Array(numbers.length + stones.reduce((sum, { length }) => sum + length, 0));
-  own.set(numbers);
+  const own = new Float32Array(recipe.length + stones.reduce((sum, { length }) => sum + length, 0));
+  recipe.tables.forEach((values, i) => own.set(values, recipe.starts[i]));
   own.set([...base, ...recipe.settings.map(([name, otherwise]) => Number(vars[name] ?? otherwise))]);
-  let start = numbers.length;
+  let start = recipe.length;
   stones.forEach((one, i) => {
     const { courses, across, irregular } = laid[i]!;
     own.set([start, courses, across, irregular], recipe.wallsAt + i * HEADER);
@@ -104,7 +104,7 @@ export async function paintOnCard(order: Order): Promise<Strip | null> {
   const program = await known;
   if (!program) return null;
   const { pipeline } = program;
-  const numbers = numbersOf(program, order);
+  const numbers = numbersOf(order, program.walls);
   const rows = to - from;
   const strip: Strip = { colors: new Uint8ClampedArray(size * rows * 4), heights: new Float32Array(size * rows) };
   const most = Math.min(Math.max(Math.floor(POINTS / size), 1), rows);

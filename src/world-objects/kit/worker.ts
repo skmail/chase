@@ -261,7 +261,7 @@ function* paint({ spec, options, raw }: Surface, size: number) {
 function toSend({ info, options }: Surface, maps: Maps<ImageBitmap>, final: boolean): SentMaps {
   return { surface: { ...info, mapsKey: info.mapsKey! }, crisp: STYLES[options.style].texture!.crisp, maps, final };
 }
-const picturesIn = ({ maps }: SentMaps) => [maps.color, ...(maps.normal ? [maps.normal] : []), ...(maps.heights ? [maps.heights.values.buffer] : [])];
+const picturesIn = ({ maps }: SentMaps) => [maps.color, ...(maps.sheets ? [maps.sheets.numbers.buffer, maps.sheets.relief.buffer, maps.sheets.strokes.buffer, maps.sheets.plain] : []), ...(maps.normal ? [maps.normal] : []), ...(maps.heights ? [maps.heights.values.buffer] : [])];
 
 /** The textures of the newest shapes on the page. */
 interface Job {
@@ -279,7 +279,7 @@ let isBuilding = false;
 const sizeOf = ({ options, spec }: Surface) => mapsSize(STYLES[options.style].texture!, options, spec.texture);
 
 /** Null when it is not wanted any more. */
-const sheetOf = ({ object, values, options, places, spec, raw }: Surface, size: number): Sheet => ({ made: { object, values, options, places }, spec, style: options.style, size, fine: raw?.fine === true });
+const sheetOf = ({ object, values, options, places, spec, raw }: Surface, size: number): Sheet => ({ made: { object, values, options, places }, spec, style: options.style, size, fine: raw?.fine === true, here: raw?.here === true });
 
 async function painted(surface: Surface, size: number, isWanted: () => boolean): Promise<Maps<ImageBitmap> | null> {
   const early = takeEarly(surface.info.mapsKey!, size);
