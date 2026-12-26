@@ -16,8 +16,8 @@ function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
   return device.createBindGroupLayout({
     label: 'frame', entries: [
       { binding: 0, visibility, buffer: {} }, { binding: 1, visibility, buffer: {} },
-      { binding: 2, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
-      { binding: 3, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, sampler: { type: 'comparison' } },
+      { binding: 2, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+      { binding: 3, visibility, sampler: { type: 'comparison' } },
     ],
   });
 }

@@ -3,7 +3,8 @@ import { CHUNK, COLUMNS, distanceOf, heightBeside, waySlope, wayX, WATER } from 
 import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
 import { clamp, Dice, noise, smooth } from './noise.ts';
-import { obstacleOf, OBSTACLE_STEP } from './obstacles.ts';
+import { obstacleOf, OBSTACLE_STEP, sideOf } from './obstacles.ts';
+import { hasPerch, perchOf, PERCH_SINK } from './perches.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
 import { sharesAt, WORLDS } from './worlds.ts';
 
@@ -153,11 +154,19 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
   }
 }
 
+/** The form lies along x, and its high end is at -x. */
+const PERCH_TURN = -Math.PI / 2;
+
 function plantObstacles(planter: Planter, chunk: number): void {
   const near = Math.floor((chunk * CHUNK) / OBSTACLE_STEP);
   for (let index = near - 2; index <= near + 2; index++) {
     const { s, d, id, scale, turn } = obstacleOf(index);
-    if (s < chunk * CHUNK - 6 || s > (chunk + 1) * CHUNK + 6) continue;
+    if (hasPerch(index)) {
+      const perch = perchOf(index, sideOf(index) === 1 ? -1 : 1);
+      planter.take(perch.s, perch.d, 3);
+      // Its long side goes along the way, with the high end ahead.
+      planter.put({ ...perch, size: 1, turn: PERCH_TURN, sink: PERCH_SINK, lies: false, shade: 2.4, own: 0.5 });
+    }
     planter.take(s, d, 3);
     // A trunk lies along +x of its form: across the way.
     planter.put({ s, d, id, size: scale, turn, sink: 0.06, lies: true, shade: 1.6, own: 0.5 });

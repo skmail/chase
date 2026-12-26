@@ -3,6 +3,7 @@ import { JOINT, Pose, type Bone } from '../../engine/animation/skeleton.ts';
 import { keep, multiply, setAngles, turn } from '../../engine/animation/turns.ts';
 import { mix, smooth } from '../world/noise.ts';
 import { LEGS, type Build, type LegName } from './build.ts';
+import { Climb } from './dive.ts';
 import { ramp, Rhythm } from './rhythm.ts';
 import { besideAt, glanceAt, SPEED, type Who } from './story.ts';
 
@@ -54,6 +55,8 @@ export class Runner {
   readonly build: Build;
   private readonly who: Who;
   private readonly land: Land;
+  /** Only the lion jumps on rocks. */
+  private readonly climb: Climb | null;
   private readonly legs: Record<LegName, Leg>;
   private readonly spine: { pelvis: number; back: number; chest: number; neck: number[]; head: number; tail: number[]; mane: number };
 
@@ -61,6 +64,7 @@ export class Runner {
     this.who = who;
     this.build = build;
     this.land = land;
+    this.climb = who === 'lion' ? new Climb(land) : null;
     this.pose = new Pose(bones);
     this.rhythm = new Rhythm(who, build);
     const { pose } = this;
@@ -76,6 +80,17 @@ export class Runner {
 
   /** Where the middle of the animal is over the ground, when it is at `s`. */
   wayAt(s: number): number { return this.land.wayX(s) + besideAt(this.who, s); }
+
+  /** Metres that the body is over the land, because it goes up on a rock or dives from it. */
+  raised(s: number): number {
+    const { climb } = this;
+    if (!climb) return 0;
+    climb.at(s).stand(this.wayAt(climb.middle));
+    return climb.body(s);
+  }
+
+  /** The same for a foot that stands at a place of its way. */
+  private under(way: number): number { return this.climb?.under(this.wayAt(way), way) ?? 0; }
 
   private headingAt(s: number): number { return Math.atan2(1, (this.wayAt(s + 0.35) - this.wayAt(s - 0.35)) / 0.7); }
 
@@ -94,7 +109,7 @@ export class Runner {
     const strides = rhythm.strides(s);
     this.phase = strides - Math.floor(strides);
     this.x = this.wayAt(s);
-    this.y = this.land.height(this.x, s);
+    this.y = this.land.height(this.x, s) + this.raised(s);
     this.yaw = this.headingAt(s);
     // It leans into a turn a little before it: the body falls to the inside, and the feet follow.
     this.lean = (this.leanAt(s - 0.4) + this.leanAt(s + 0.9) * 2) / 3;
@@ -117,7 +132,7 @@ export class Runner {
     const beat = (at: number, times = 1) => Math.cos((phase - at) * TURN * times);
     const { height } = this.land;
     const slope = Math.atan((height(this.wayAt(s + 0.55), s + 0.55) - height(this.wayAt(s - 0.55), s - 0.55)) / 1.1);
-    const climb = (this.rhythm.high(s + 0.3) - this.rhythm.high(s - 0.3)) / 0.6;
+    const climb = (this.rhythm.high(s + 0.3) - this.rhythm.high(s - 0.3) + (this.raised(s + 0.3) - this.raised(s - 0.3)) * 0.8) / 0.6;
     // The hind feet push the front up, and the front feet catch it: the body rocks once in a stride.
     const rock = build.rock * beat(build.flight - 0.2) + climb * 0.75 + slope - lunge * 0.05;
     // The back is long in one flight and round in the other one.
@@ -159,12 +174,15 @@ export class Runner {
     let lift = 0;
     let reach = 0;
     let lead = 0;
+    let rock = this.under(now.s + hip);
     if (stands) {
       foot.through = (strides - now.down) / (now.up - now.down);
       pitch = -build.rollOff * smooth(0.55, 1.12, foot.through) * 1.05;
     } else {
       const t = (strides - now.up) / (next.down - now.up);
       foot.through = 1 + t;
+      // Onto a rock and down from it the foot flies with the body, and only at the end it reaches for the ground.
+      rock = mix(mix(rock, this.raised(s), smooth(0, 0.35, t)), this.under(next.s + hip), smooth(0.66, 1, t));
       const { stance, stride, snatch } = build;
       // Beside the body, so that a foot in a long leap waits in its place. Its speed over the ground is 0 at both ends.
       const swing = stride - stance * 2;
@@ -183,7 +201,7 @@ export class Runner {
     foot.step = number;
     this.place(foot, { side, kind, way: way + hip + reach * 0.45, stands });
     foot.high = lift + reach * 0.5;
-    foot.y += foot.high;
+    foot.y += foot.high + rock;
     pitch += reach * 0.7;
 
     // The toes stay on the ground while the heel comes up, so the joint goes around them.

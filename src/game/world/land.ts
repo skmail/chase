@@ -20,7 +20,7 @@ function marshHeight(s: number, d: number): number {
   const pools = layers(s / 7.5, d / 7.5, SEED + 5, 3) * 0.34 + noise(s / 26, d / 26, SEED + 6) * 0.2;
   // The animals run through long pools, with firm ground between them.
   const ford = smooth(4.5, 1, Math.abs(noise(s / 38, 3, SEED + 7) * 2.2 - d)) * smooth(-0.25, 0.1, noise(s / 19, 9, SEED + 15)) * 0.24;
-  return clamp(pools - 0.02 - ford, -0.42, 0.4) + smooth(110, 380, Math.abs(d)) * (9 + layers(s / 90, d / 90, SEED + 8, 2) * 7);
+  return clamp(pools - 0.02 - ford, mix(-0.42, -0.24, smooth(7, 3.5, Math.abs(d))), 0.4) + smooth(110, 380, Math.abs(d)) * (9 + layers(s / 90, d / 90, SEED + 8, 2) * 7);
 }
 
 /** Metres of the way in one piece of land, with a row of corners for each metre. */

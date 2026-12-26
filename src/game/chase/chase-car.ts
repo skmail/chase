@@ -71,6 +71,9 @@ const AHEAD_UP = 0.75;
 const CALM = { drive: 10, look: 7, late: 1.8 };
 const TAPS = 6;
 
+/** When the lion climbs on a rock, the camera goes up with it, looks higher and gives it room: so much for each metre. */
+const CLIMB = { up: 0.55, look: 0.6, far: 0.5, calm: 12 };
+
 const target: Vec3 = [0, 0, 0];
 const shares: Shares = [0, 0, 0, 0, 0];
 
@@ -118,18 +121,19 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const look = glide(seconds, 'look');
   const [, golden] = sharesAt(s, shares);
   const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * Math.PI * 2;
-  const far = glide(seconds, 'far') + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2;
+  const climbed = calm((at) => lion.raised(at), lion.s, CLIMB.calm);
+  const far = glide(seconds, 'far') + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2 + climbed * CLIMB.far;
   const middle = s + (lion.s + (gazelle.s - lion.s) * about - s) * ALONG;
   const own = middle - Math.cos(angle) * far;
   const between = (at: number) => lion.wayAt(at) + (gazelle.wayAt(at) - lion.wayAt(at)) * 0.5;
   const x = calm(between, own, CALM.drive) + Math.sin(angle) * far;
   camera.position[0] = x;
-  camera.position[1] = calmGround(chase, own, x - land.wayX(own)) + glide(seconds, 'high') + overPlants(own);
+  camera.position[1] = calmGround(chase, own, x - land.wayX(own)) + glide(seconds, 'high') + overPlants(own) + climbed * CLIMB.up;
   camera.position[2] = -own;
   const seen = lion.s + (gazelle.s - lion.s) * look;
   const follow = (at: number) => lion.wayAt(at) + (gazelle.wayAt(at) - lion.wayAt(at)) * look;
   target[0] = calm(follow, seen - CALM.late, CALM.look);
-  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP;
+  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP + climbed * CLIMB.look;
   target[2] = -seen;
   camera.lookAt(target);
   // The car leans a little into a bend of the way.

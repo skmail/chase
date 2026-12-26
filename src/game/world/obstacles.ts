@@ -19,6 +19,9 @@ const KINDS = [
 /** Each object that can lie across the way, once. */
 export const OBSTACLE_KINDS = [...new Set(KINDS.map(({ id }) => id))];
 
+/** The side to which the gazelle cuts before an obstacle: 1 is to the right. */
+export const sideOf = (index: number): 1 | -1 => (hash(index, 4, 5) > 0.5 ? 1 : -1);
+
 export function obstacleOf(index: number): Obstacle {
   const s = index * OBSTACLE_STEP + 62 + (hash(index, 1, 5) - 0.5) * 30;
   const shares = sharesAt(s);

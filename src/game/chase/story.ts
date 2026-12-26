@@ -1,5 +1,6 @@
 import { hash, mix, smooth } from '../world/noise.ts';
-import { obstacleOf, type Obstacle } from '../world/obstacles.ts';
+import { hasPerch, PERCH_OUT, SIDE } from '../world/perches.ts';
+import { obstacleOf, sideOf, type Obstacle } from '../world/obstacles.ts';
 
 /** Metres each second of the chase: a hunt at full speed. */
 export const SPEED = 12;
@@ -15,17 +16,12 @@ const LUNGE = 27;
 const GLANCE = { from: 56, to: 40 };
 /** The lion is heavier: it cuts later, slower, and comes too far to the outside. */
 const CUTS = { gazelle: { from: 24, to: 11 }, lion: { from: 22, to: 5.5 } } as const;
-/** Metres to the side in a cut. */
-const SIDE = 2.5;
 /** Free metres after an obstacle, and before the next story begins. */
 const REST = 24;
 /** Metres from the nose to the rump: at so many metres before (-) or after an obstacle. */
 const GAPS = [[-60, 2.5], [-42, 1.25], [-LUNGE, 0.42], [-13, 2.2], [0, 3.6], [20, 6.4], [30, 6.2]] as const;
 
 export type Who = keyof typeof CUTS;
-
-/** The side to which the gazelle cuts before an obstacle: 1 is to the right. */
-export const sideOf = (index: number): 1 | -1 => (hash(index, 4, 5) > 0.5 ? 1 : -1);
 
 /** The two obstacles around a place: only made again when the place comes to the next ones. */
 class Between {
@@ -82,7 +78,9 @@ export function besideAt(who: Who, s: number): number {
   const start = to.d - sideOf(to.index) * SIDE;
   const drift = mix(from.d, start, soft(from.s + REST, to.s - GLANCE.to, s));
   const over = who === 'lion' ? -sideOf(to.index) * 0.7 * bump((s - (to.s - cut.from + 1)) / 9) : 0;
-  return mix(drift, to.d, soft(to.s - cut.from, to.s - cut.to, s)) + over;
+  // It swings out to the rock, over it, and in again to the gazelle.
+  const out = who === 'lion' && hasPerch(to.index) ? -sideOf(to.index) * PERCH_OUT * bump((s - to.s + 31) / 16) : 0;
+  return mix(drift, to.d, soft(to.s - cut.from, to.s - cut.to, s)) + over + out;
 }
 
 /** From 0 to 1 with an even start and end, also in the turn itself. */
@@ -99,9 +97,19 @@ export function glanceAt(s: number): number {
   return smooth(GLANCE.from, GLANCE.from - 6, before) * smooth(GLANCE.to, GLANCE.to + 6, before) * -sideOf(to.index);
 }
 
+/** The two leaps of the attack from the rock, before an obstacle at `s`: one stride lies between them, with all four feet on the rock. */
+export function diveOf(s: number): { onto: Leap; dive: Leap } {
+  const dive = { s: s - LUNGE + 0.6, extra: 4.4, high: 0.34, lunge: true };
+  return { onto: { s: dive.s - 4.6 - (2.2 + dive.extra) / 2, extra: 2.2, high: 0.26, lunge: false }, dive };
+}
+
 /** All leaps between one obstacle and the next one, with the leap over the first of them. */
 export function leapsOf(who: Who, index: number): Leap[] {
   const [here, next] = [obstacleOf(index), obstacleOf(index + 1)];
+  if (who === 'lion' && hasPerch(next.index)) {
+    const { onto, dive } = diveOf(next.s);
+    return [{ s: here.s, extra: 4.4, high: here.height * 0.74, lunge: false }, onto, dive];
+  }
   if (who === 'lion') return [
     { s: here.s, extra: 4.4, high: here.height * 0.74, lunge: false },
     // The lunge begins when the gap is smallest: the lion is then behind the middle of the chase.

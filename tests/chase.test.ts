@@ -7,6 +7,7 @@ import { Camera } from '../src/engine/camera/camera.ts';
 import { LEGS } from '../src/game/chase/build.ts';
 import { Chase } from '../src/game/chase/chase.ts';
 import { chaseCar } from '../src/game/chase/chase-car.ts';
+import { Climb } from '../src/game/chase/dive.ts';
 import type { Runner } from '../src/game/chase/runner.ts';
 import { obstacleOf } from '../src/game/world/obstacles.ts';
 import { heightAt, wayX } from '../src/game/world/land.ts';
@@ -33,6 +34,7 @@ for (const who of ['lion', 'gazelle'] as const) {
   const runner = chase[who];
   const out = new Float32Array(runner.pose.bones.length * BONE_FLOATS);
   const { ahead, down } = runner.build.toe;
+  const rock = new Climb(chase.land);
 
   test(`the toes of the ${who} stay where they are while they stand, on the ground, and nothing goes under it`, () => {
     for (const from of FROM) for (const leg of LEGS) {
@@ -42,8 +44,11 @@ for (const who of ['lion', 'gazelle'] as const) {
       for (let t = from; t < from + 24; t += STEP) {
         chase.at(t);
         runner.pose.write(out, 0);
-        const [x, y, z] = spot(runner, out, bone, [ahead, -down]);
+        const [x, over, z] = spot(runner, out, bone, [ahead, -down]);
         const s = runner.s - z;
+        // On a rock its top is the ground.
+        const foot = runner.feet[leg];
+        const y = over - (who === 'lion' && foot.through <= 1 ? rock.at(foot.s).under(foot.x, foot.s) : 0);
         assert.ok(y > -0.012, `${leg} is ${(y * 100).toFixed(1)} cm high at ${t.toFixed(2)} s`);
         if (runner.feet[leg].through > 1) { first = null; continue; }
         if (!first) { first = [x, s]; steps++; }
@@ -106,7 +111,8 @@ test('the lion never touches the gazelle, comes near, and falls back, at the spe
     last = chase.lion.s;
   }
   assert.ok(least > 0.3 && least < 0.6 && most > 6 && most < 7, `${least} to ${most} m`);
-  assert.ok(slow > 10 && fast < 14, `${slow} to ${fast} m/s`);
+  // It is slow only while it dives from a rock.
+  assert.ok(slow > 4.5 && fast < 14, `${slow} to ${fast} m/s`);
 });
 
 test('the chase car drives without a jump, stays behind the lion, and never comes into an animal or the ground', () => {

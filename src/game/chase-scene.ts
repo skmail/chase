@@ -16,29 +16,32 @@ import { LOOKS } from './look.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
+import { Flecks, makeFleckPipelines, type FleckPipelines } from './render/flecks.ts';
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
 import { MOST_THINGS, type Chunk } from './world/chunk-job.ts';
 import { WALL_KINDS } from './world/canyon.ts';
 import { heightAt, WATER, wayX } from './world/land.ts';
+import { PERCH_KINDS } from './world/perches.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
 import { ROUND, sharesAt } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
-const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
+const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
 export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'gazelle', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
 
 export type SceneFiles = ReadonlyMap<ObjectId, BakedObject>;
-export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; life: LifePipelines }
+export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; flecks: FleckPipelines; life: LifePipelines }
 export interface SceneParts { device: GPUDevice; renderer: Renderer; files: SceneFiles; pipelines: ScenePipelines; makeLand: (chunk: number) => Promise<Chunk> }
 
 export async function makeScenePipelines(device: GPUDevice, frame: GPUBindGroupLayout): Promise<ScenePipelines> {
   const packed = packedLayout(device);
   const world = worldLayout(device);
-  const [animals, flat, ground, things, life] = await Promise.all([
+  const [animals, flat, ground, things, life, flecks] = await Promise.all([
     makeAnimalPipelines(device, { frame, packed, world }), makeFlatPipeline(device, frame, packed), makeGroundPipelines(device, frame, world), makeThingPipelines(device, { frame, packed, world }), makeLifePipelines(device, { frame, packed, world }),
+    makeFleckPipelines(device, frame, world),
   ]);
-  return { packed, world, animals, flat, ground, things, life };
+  return { packed, world, animals, flat, ground, things, life, flecks };
 }
 
 function bonesOf({ head }: BakedObject) {
@@ -58,6 +61,7 @@ export class ChaseScene {
   private readonly ring: ChunkRing;
   private land: LandView | undefined;
   private life: Life | undefined;
+  private flecks: Flecks | undefined;
   /** Pieces of land that came before the life was loaded. */
   private readonly early: Chunk[] = [];
 
@@ -105,7 +109,8 @@ export class ChaseScene {
     for (const id of LIFE_OBJECTS) beasts.push({ object: this.file(id), levels: yield* loader.load(this.file(id), LIFE_LEVELS) });
     this.life = new Life(device, pipelines.life, { world: this.land.group, loaded: beasts });
     for (const chunk of this.early.splice(0)) this.life.learn(chunk);
-    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land), this.life);
+    this.flecks = new Flecks(device, pipelines.flecks, this.land.group);
+    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land), this.life, this.flecks);
   }
 
   /** Load work, and for a jump in time: all land that is seen at this moment. */
@@ -124,9 +129,10 @@ export class ChaseScene {
     this.watch(camera, chase);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
-    this.life!.at(seconds, camera);
+    this.life!.at(chase.seconds, camera);
+    this.flecks!.at(chase, camera);
     this.focus(camera);
-    land!.see(camera, chase, seconds);
+    land!.see(camera, chase, chase.seconds);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
   }
 

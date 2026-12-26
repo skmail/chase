@@ -201,7 +201,7 @@ fn moveOf(screen: vec2f, ahead: f32) -> vec2f {
 fn softOf(ahead: f32) -> f32 {
   let before = saturate(1.0 - ahead / lens.near);
   let behind = saturate(1.0 - lens.far / ahead);
-  return before * 0.009 + behind * behind * 0.0021;
+  return before * 0.006 + behind * behind * 0.0021;
 }
 
 // Khronos PBR Neutral: colours below the shoulder stay as they were authored, and only highlights are compressed.

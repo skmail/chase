@@ -46,7 +46,7 @@ let sound: ChaseSound;
 let speakers: AudioContext;
 const loop = new FrameLoop((seconds) => {
   scene.at(seconds, camera, renderer.look);
-  renderer.draw(camera, seconds);
+  renderer.draw(camera, scene.chase.seconds);
   // Before the first click or key there is no sound, and nothing waits to be heard later.
   if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
 }, profiler);

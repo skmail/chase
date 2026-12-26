@@ -6,7 +6,7 @@ const HALOS = 4;
 const MOVERS = 2;
 const FLOATS = 16 + 4 + 4 + MOVERS * 8;
 /** Seconds that the film is open for one picture. */
-const OPEN = 1 / 90;
+const OPEN = 1 / 150;
 /** A longer time between two pictures is a cut: nothing is drawn out over it. */
 const CUT = 0.3;
 

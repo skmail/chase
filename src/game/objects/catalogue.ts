@@ -28,6 +28,8 @@ const ROCK = { levels: [6000, 1500, 400], density: 512, resolution: 1024 } as co
 const GROUND = { levels: [400], density: 512, resolution: 1024 } as const;
 const HERD = { levels: [14000, 5000, 1600], density: 1024, resolution: 1024 } as const;
 const SMALL = { levels: [9000, 3000, 1000], density: 2048, resolution: 512 } as const;
+/** The lion jumps on it: as long as all four feet need, and flat on top. The same form in each world, so that the feet know it. */
+const PERCH = { width: 4.7, height: 1.15, depth: 2.3, flatTop: 1, irregular: 0.35, taper: 0.12, undercut: 0.25, ledges: 2, rubble: 5, basin: 0 } as const;
 const RED = { rock: 'red sandstone', moss: 0, crust: 0.1, damp: 0, stains: 0.6, fallen: 0, grass: 0, strong: 0.85, ground: 'clay', footGround: 'clay' } as const;
 
 export const CATALOGUE = [
@@ -52,6 +54,9 @@ export const CATALOGUE = [
   { id: 'gold-grass', object: 'grass-clump', preset: 'dry', settings: { height: 0.95, heads: 26, head: 'panicle', headHeight: 1.45, tillers: 90, leaf: '#b3924c', straw: '#cfae6c' }, ...PLANT },
   { id: 'field-rock', object: 'boulder', preset: 'slab', settings: { rock: 'sandstone', moss: 0, lichen: 0.4 }, ...ROCK },
 
+  { id: 'perch-moss', object: 'boulder', preset: 'slab', settings: { ...PERCH, moss: 0.5, lichen: 0.5 }, ...ROCK, levels: [9000, 2200, 500] },
+  { id: 'perch-gold', object: 'boulder', preset: 'slab', settings: { ...PERCH, rock: 'sandstone', moss: 0, lichen: 0.45 }, ...ROCK, levels: [9000, 2200, 500] },
+  { id: 'perch-red', object: 'boulder', preset: 'slab', settings: { ...PERCH, rock: 'sandstone', stone: '#b5633f', layerColor: '#8f4a30', layers: 0.7, moss: 0, lichen: 0.05, damp: 0 }, ...ROCK, levels: [9000, 2200, 500] },
   { id: 'red-wall', object: 'cliff', preset: 'sandstone wall', settings: { ...RED, length: 18, height: 14, depth: 6, leftHeight: 14, rightHeight: 14, gullies: 3, ledges: 3, uneven: 0.7 }, levels: [14000, 4000, 1200], density: 256, resolution: 1024 },
   { id: 'red-wall-wild', object: 'cliff', preset: 'gorge wall', settings: { ...RED, piece: 'stands alone', length: 18, height: 14, depth: 6, leftHeight: 14, rightHeight: 14, gullies: 5, ledges: 2, uneven: 1, undercut: 0.3 }, seed: 7, levels: [14000, 4000, 1200], density: 256, resolution: 1024 },
   { id: 'red-stack', object: 'cliff', preset: 'rock stack', settings: { ...RED, height: 12 }, levels: [9000, 3000, 900], density: 256, resolution: 1024 },

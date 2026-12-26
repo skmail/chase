@@ -3,7 +3,7 @@ import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
 import { READER } from '../../world-objects/pack/reader.ts';
 import { COMMON } from '../../world-objects/shader.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
-import { worldWgsl } from './world.wgsl.ts';
+import { BODIES, worldWgsl } from './world.wgsl.ts';
 
 /** Pictures in which things are drawn: the camera and three shadows. */
 export const VIEWS = 4;
@@ -144,6 +144,23 @@ fn windAt(place: vec2f, own: f32) -> vec2f {
   return vec2f(0.75, 0.66) * (0.55 + 0.45 * wave) + vec2f(-0.66, 0.75) * small * 0.16;
 }
 
+/** A small plant bends away from an animal that runs through it, and swings for a moment after it. The first two balls of each animal are its trunk. */
+fn brushed(place: vec3f, up: f32) -> vec3f {
+  var pushed = vec3f(0.0);
+  for (var i = 0u; i < ${BODIES}u; i += ${BODIES / 2}u) {
+    let body = (world.bodies[i].xyz + world.bodies[i + 1u].xyz) * 0.5;
+    let off = place.xz - body.xz;
+    if (abs(off.x) > 1.6 || off.y < -1.8 || off.y > 14.0) { continue; }
+    let side = select(-1.0, 1.0, off.x > 0.0);
+    let beside = exp(-off.x * off.x * 1.6);
+    // The seconds since the middle of the animal was here.
+    let after = off.y / 12.0;
+    let open = smoothstep(-1.8, -0.5, off.y) * exp(-max(after, 0.0) * 3.2) * select(1.0, cos(after * 13.0), after > 0.0);
+    pushed += vec3f(side * 0.62, -0.34 * abs(open), -0.5) * open * beside * world.bodies[i].w * 3.0;
+  }
+  return pushed * up;
+}
+
 fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
   let number = listed & 0x1ffffu;
   let share = f32((listed >> 17u) & 127u) / 127.0;
@@ -164,6 +181,7 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
   spot.y += dot(spot.xz, thing.turn.yz);
   let bend = windAt(place.xz, own) * look.wind * kind.box.w * up * up * size * kind.box.y;
   spot += vec3f(bend.x, -dot(bend, bend) * 0.5 / max(kind.box.y * size, 0.1), bend.y);
+  if (kind.box.y < 2.6 && length(place) < 26.0) { spot += brushed(place, up) * min(kind.box.y * size, 0.9); }
   if (isLeaf) {
     // Each spray trembles by itself.
     let own_ = dot(found.position, vec3f(7.1, 5.3, 9.7));

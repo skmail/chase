@@ -75,7 +75,7 @@ export const GAZELLE: Build = {
   narrow: { front: 0.035, hind: 0.045 }, ahead: { front: -0.03, hind: 0.02 },
   lift: { front: 0.2, hind: 0.17 }, lead: { front: 0.26, hind: 0.3 }, curl: { front: 1.5, hind: 1.3 },
   toe: { ahead: 0.06, down: 0.097 }, rollOff: 0.8,
-  low: 0.06, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.006,
+  low: 0.075, bob: 0.07, rock: 0.12, coil: 0.15, stretch: 0.006,
   blade: { slide: 0.03, rise: 0.012 },
   neck: { low: -0.12, head: 0.05 }, tail: { lift: 0.9, wave: 0.2, curve: 0.08 },
   lean: 1, mostLean: 0.75, skid: 0,
