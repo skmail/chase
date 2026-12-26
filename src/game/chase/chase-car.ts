@@ -15,6 +15,8 @@ const WIDE = { from: 0.9, share: 0.85 };
 const OVER = { grassland: 0.95, marsh: 0.6 };
 /** There it also looks higher, over them to the hills: the grass must not fill the whole picture. */
 const AHEAD_UP = 0.75;
+/** In the twilight it looks up to the moon over the lake. */
+const MOON_UP = 0.85;
 
 /**
  * The camera follows a calm line and not the animals themselves: the mean of so many metres around a place. The picture turns so many metres
@@ -71,7 +73,7 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const { seconds, lion, lead, gazelle, s, land } = chase;
   const about = glide(seconds, 'about');
   const look = glide(seconds, 'look');
-  const [, golden] = sharesAt(s, shares);
+  const [, golden, , , night] = sharesAt(s, shares);
   const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * Math.PI * 2;
   const climbed = calm((at) => lion.raised(at), lead, CLIMB.calm);
   const relay = relayView(lead);
@@ -87,7 +89,7 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const seen = lead + (gazelle.s - lead) * look;
   const follow = (at: number) => lion.lineAt(at) + (gazelle.lineAt(at) - lion.lineAt(at)) * look;
   target[0] = calm(follow, seen - CALM.late, CALM.look) + relay * RELAY.aside;
-  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP + climbed * CLIMB.look;
+  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP + night * MOON_UP + climbed * CLIMB.look;
   target[2] = -seen;
   camera.lookAt(target);
   // The car leans a little into a bend of the way.

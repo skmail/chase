@@ -32,15 +32,18 @@ export interface Look {
   /** 0 is still, 1 a strong wind. */
   wind: number;
   exposure: number;
+  /** 1 when the sun is a full moon: a wide disc, stars, and a path of light on water. */
+  night: number;
 }
 
-/** Floats of the `Look` struct in WGSL: eight vec4. */
-export const LOOK_FLOATS = 32;
+/** Floats of the `Look` struct in WGSL: nine vec4. */
+export const LOOK_FLOATS = 36;
 const THIRDS = ['zenith', 'horizon', 'sunHaze', 'sun', 'depth', 'sunLight', 'bounce'] as const;
 const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as const;
 
 /** Where the exposure lies in the numbers of `writeLook`. */
 export const EXPOSURE = 3;
+const NIGHT = 32;
 
 /** Writes the mean of some looks. `parts` say how much of each: their sum is 1. `floor`: height of the ground relative to the camera. */
 export function writeLook(out: Float32Array, looks: readonly Look[], parts: ArrayLike<number>, floor: number): void {
@@ -55,6 +58,7 @@ export function writeLook(out: Float32Array, looks: readonly Look[], parts: Arra
     out[1] += Math.sin(look.sunPitch) * part;
     out[2] -= Math.cos(look.sunYaw) * flat * part;
     out[EXPOSURE] += look.exposure * part;
+    out[NIGHT] += look.night * part;
     for (let k = 0; k < THIRDS.length; k++) {
       const color = look[THIRDS[k]];
       const o = 4 + k * 4;

@@ -57,6 +57,21 @@ fn foamAt(place: vec3f, beside: f32) -> f32 {
   return found * found * smoothstep(32.0, 26.0, abs(beside));
 }
 
+/** The path of the moon on the water: each small wave shows a piece of it, wide and torn near to us, and one calm band far away. */
+fn moonPath(place: vec3f, mirrored: vec3f, far: f32) -> vec3f {
+  if (look.night.x < 0.01) { return vec3f(0.0); }
+  let to = look.sunDirection;
+  let side = dot(normalize(mirrored.xz), normalize(vec2f(-to.z, to.x)));
+  let ahead = dot(mirrored.xz, to.xz);
+  if (ahead < 0.0) { return vec3f(0.0); }
+  let band = exp(-side * side / 0.0065) * exp(-pow((mirrored.y - to.y) / 0.42, 2.0));
+  let slow = vec2f(world.eye.w * 0.35, world.eye.w * 0.22);
+  // The pieces lie flat: long across the view and short along it.
+  let torn = patches(vec2f(place.x * 0.5, place.z * 1.6) + slow, 0.75) * 0.6 + patches(vec2f(place.x * 0.7, place.z * 2.2) - slow * 1.4, 0.375) * 0.4;
+  let pieces = mix(smoothstep(0.5, 0.68, torn), 0.36, smoothstep(14.0, 70.0, far));
+  return look.sun * band * pieces * 1.5 * look.night.x;
+}
+
 /** Water: it shows the sky, the bed through its shallow edge, and its own dark depth. A river runs, and breaks white at stones and over its fords. */
 @fragment fn water(in: Ground) -> @location(0) vec4f {
   let spot = landAt(in.place.xz);
@@ -95,6 +110,7 @@ fn foamAt(place: vec3f, beside: f32) -> f32 {
   let clear = mix(vec3f(0.045, 0.075, 0.06), vec3f(0.012, 0.026, 0.028), smoothstep(0.12, 0.8, deep));
   let murk = mix(clear, vec3f(0.06, 0.09, 0.084) * 0.33, marsh) * (lit * 0.3 + around) * 3.0;
   var light = mix(murk, sky * mix(0.45, 1.0, open), shine);
+  light += moonPath(in.place, mirrored, far) * open;
   let white = vec3f(0.4, 0.43, 0.43) * (lit * 0.3 + around);
   light = mix(light, white, broken * 0.8);
   // At its edge the water is thin: the bed shows through it.

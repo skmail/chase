@@ -44,10 +44,23 @@ fn swing(still: Found, actor: u32) -> vec3f {
   return free * (blown + vec3f(0.0, -ahead[1].x * ${STEP}, 0.0)) + way;
 }
 
-/** How much hair a card loses at its two long sides and towards its end: the low hairs go first, so no card shows a straight edge and each lock ends in a point. */
+/** One of the thin locks into which the hair of a card parts on its way to the end. */
+struct Wisp { /** From -1 to 1 over it. */ across: f32, /** From 0 to 1, where it ends. */ down: f32, own: f32 }
+fn wispOf(lock: Lock) -> Wisp {
+  // They bend over each other a little, so no two borders are parallel.
+  let bent = (lock.across * 0.5 + 0.5) * WISPS + sin(lock.down * 4.7 + lock.own * 2.4) * 0.45 * lock.down;
+  let number = floor(bent);
+  let own = fract(sin(number * 12.9898 + lock.own * 78.233) * 43758.5453);
+  return Wisp(fract(bent) * 2.0 - 1.0, lock.down / mix(0.66, 1.0, own), own);
+}
+const WISPS = 4.0;
+
+/** How much hair a card loses at its two long sides, between its wisps and towards their ends: the low hairs go first, so no card shows a straight edge and each wisp ends in a point of its own. */
 fn frayed(lock: Lock) -> f32 {
-  let end = smoothstep(0.5, 1.0, lock.down);
-  return 0.5 * smoothstep(0.35, 1.0, abs(lock.across) + 1.1 * end) + 0.34 * end * end;
+  let wisp = wispOf(lock);
+  let end = smoothstep(0.45, 1.0, wisp.down);
+  let parted = smoothstep(0.22, 0.62, lock.down);
+  return 0.42 * smoothstep(0.4, 1.0, abs(lock.across) + 0.8 * end) + 0.5 * parted * smoothstep(0.45, 1.0, abs(wisp.across) + 0.9 * end) + 0.4 * end * end;
 }
 
 struct Strand { @location(0) color: vec4f, @builtin(frag_depth) depth: f32 }
@@ -70,7 +83,10 @@ fn strandWay(place: vec3f, uv: vec2f) -> vec3f {
 /** Deep between the strands it is dark, and at the roots too. The ends are bleached. */
 fn strandColor(seen: vec3f, lock: Lock) -> vec3f {
   let deep = smoothstep(0.3, 0.85, brightness(seen));
-  return seen * mix(0.45, 1.2, deep) * mix(0.6, 1.15, smoothstep(0.1, 0.85, lock.down));
+  // Each wisp has a tone of its own, and it is round: darker at its sides.
+  let wisp = wispOf(lock);
+  let tone = mix(0.78, 1.22, wisp.own) * mix(1.08, 0.72, wisp.across * wisp.across * smoothstep(0.1, 0.5, lock.down));
+  return seen * tone * mix(0.45, 1.2, deep) * mix(0.6, 1.15, smoothstep(0.1, 0.85, lock.down));
 }
 
 /** Light along a strand, as wide as \`narrow\` lets it be. shift: how far it lies to the end of the hair. */

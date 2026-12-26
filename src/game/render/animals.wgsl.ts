@@ -70,14 +70,16 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
 @fragment fn hair(in: Corner) -> Strand {
   let seen = pictureAt(in.uv);
   let lock = lockAt(in.uv);
-  let cover = strandCover(seen.color.a, in.uv) - frayed(lock);
+  // At the face the first hairs of a lock come out of the short fur one by one: a root is never an edge.
+  let root = in.state.w * smoothstep(-0.62, -0.3, in.rest.x) * smoothstep(0.34, 0.02, lock.down) * 0.6;
+  let cover = strandCover(seen.color.a, in.uv) - frayed(lock) - root;
   let edge = max(fwidth(cover), 0.0001);
   let along = strandWay(in.world, in.uv);
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   // Around the face the mane has the gold of the coat, so there is no border between the two.
-  let gold = in.state.w * smoothstep(-0.4, -0.24, in.rest.x);
+  let gold = in.state.w * smoothstep(-0.62, -0.26, in.rest.x);
   let strand = strandColor(seen.color.rgb, lock) * in.color;
-  let color = graded(mix(strand, vec3f(0.3, 0.185, 0.085) * (0.45 + 1.1 * brightness(seen.color.rgb)), gold * 0.7), part.surface);
+  let color = graded(mix(strand, vec3f(0.31, 0.162, 0.058) * (0.3 + 0.95 * brightness(seen.color.rgb)) * mix(0.8, 1.2, wispOf(lock).own), gold * 0.95), part.surface);
   let light = strandLight(normal, along, in.world, lock) + glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor);
   if (cover <= 0.5) { discard; }
   return Strand(vec4f(hazed(color * light, in.world), saturate((cover - 0.5) / edge)), depthOf(in.clip, seen.color.a, lock));

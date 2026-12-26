@@ -20,6 +20,8 @@ struct Look {
   depth: vec3f, roof: f32,
   sunLight: vec3f, leafLight: f32,
   bounce: vec3f, wind: f32,
+  // 1 when the sun is a full moon.
+  night: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> look: Look;
