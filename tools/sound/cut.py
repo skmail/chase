@@ -7,7 +7,7 @@ from scipy.ndimage import gaussian_filter1d, maximum_filter1d, uniform_filter1d
 from scipy.signal import butter, istft, sosfiltfilt, stft
 RATE = 48000
 ROOT = Path(__file__).resolve().parents[2]
-# name: take, where each sound starts, seconds of a slot, low and high end in Hz
+# name: take, where each sound starts, seconds of a slot, low and high end in Hz. A sound from more than one take has (take, start) in its list.
 CUTS = {
     'splash': ('splash', [2.16, 2.58, 2.78, 3.02, 3.23, 3.67], 0.21, 90, 4500),
     'landing': ('landing', [0.60], 0.55, 40, 5000),
@@ -15,7 +15,17 @@ CUTS = {
     'twigs': ('twigs', [1.59, 1.97, 2.69, 3.77, 4.00], 0.11, 300, 7000),
     'plunge': ('plunge', [0.33, 1.18], 0.85, 60, 4500),
     'snort': ('snort', [1.25, 4.38], 0.65, 70, 6500),
-    'wings': ('wings', [0.87], 1.3, 120, 6000),
+    'wings': ('wings', [0.87, ('wings-2', 1.50), ('wings-3', 0.72)], 1.3, 120, 6000),
+    'bark': ('deer-bark-1', [0.38, 1.83, 3.48, 4.73, 6.93, 8.78, 10.48, *(('deer-bark-2', at) for at in (0.18, 3.03, 4.03, 5.78, 6.48, 8.78))], 0.5, 200, 5000),
+    'bleat': ('fawn', [2.12, 3.62, 9.42], 0.7, 400, 5000),
+    'bray': ('zebra-2', [0.47, 3.32, 6.72, 8.57, ('zebra-1', 1.22), ('zebra-1', 2.57), ('zebra-1', 6.22)], 1.0, 250, 5500),
+    'caw': ('crow', [2.27, 2.97, 3.82, 4.57, 5.27], 0.65, 500, 5500),
+    'quack': ('duck', [7.17, 7.87, 8.67], 0.6, 300, 5000),
+    'nicker': ('herd-1', [0.02, 3.22, 9.07, *(('herd-2', at) for at in (0.57, 7.37, 10.37))], 1.0, 90, 4500),
+    'songbird': ('songbird-1', [1.32, 5.12, 2.92, ('songbird-2', 7.67)], 1.25, 1800, 7000),
+    'curlew': ('curlew', [6.87], 1.3, 900, 5500),
+    'moorhen': ('moorhen', [7.30, 7.72], 0.8, 700, 4500),
+    'nightbird': ('night-1', [9.67], 0.65, 1000, 5000),
     'stones': ('stones', [0.58], 1.6, 150, 6500),
     'blackbird': ('blackbird', [0.72, 11.78], 1.95, 1000, 5000),
     'pigeon': ('pigeon', [0.76, 2.25], 2.05, 120, 2500),
@@ -31,17 +41,34 @@ STEPS = {
     'paw-mud': ([0.425, 1.245, 2.010, 3.615, 5.210, 5.625, 6.460, 6.910, 7.335, 8.915], 0.26, [(60, 4), (300, 3), (900, 0), (1800, -12), (4000, -24), (6500, -40)]),
     'hoof-earth': ([0.445, 1.250, 2.040, 3.695, 4.475, 5.460, 6.035, 6.775, 8.320, 9.185], 0.16, [(60, 0), (1200, 0), (3000, -6), (6000, -24)]),
     'hoof-sand': ([0.510, 1.150, 3.205, 3.845, 4.565, 5.280, 6.045, 6.775, 8.120, 8.915], 0.17, [(60, 4), (800, 2), (2000, -4), (4000, -9), (6500, -26)]),
+    'paw-rock': ([4.740, 0.000] * 4, 0.24, [(45, -8), (250, -3), (700, 5), (1500, 11), (3500, 7), (7000, -20)]),
+    'hoof-rock': ([0.63, 0.94, 1.24, 1.54, 1.86, 4.94, 7.30, 9.42, 11.47], 0.16, [(60, 8), (300, 6), (1000, 2), (2500, -6), (5000, -22)]),
+    'paw-grass': ([1.47, 4.07, 6.34, 7.69, 10.03, 11.12, 12.42, 5.19], 0.24, [(45, -10), (250, -3), (1200, 4), (3000, 0), (6000, -24)]),
+    'hoof-grass': ([1.47, 4.07, 6.34, 7.69, 10.03, 11.12, 12.42, 5.19], 0.18, [(60, -10), (250, -3), (1200, 4), (3000, 0), (6000, -24)]),
     'hoof-mud': ([1.470, 1.975, 2.535, 3.390, 5.285, 5.880, 6.500, 7.665, 8.795, 9.360], 0.18, [(60, 5), (400, 3), (1000, 0), (2000, -9), (4000, -20), (6500, -40)]),
 }
+# Where the walk of a ground lies, when its file has another name.
+WALKS = {'paw-rock': 'rock-paw', 'hoof-rock': 'rock-hoof', 'paw-grass': 'grass-step', 'hoof-grass': 'grass-step'}
+# The body of a step: the weight of a lion on its pads, and the hollow knock of a small hoof. Where each one is loudest, and its tone. The walk above lies over it
+# as the touch of the ground, so many dB softer. A lion has few recordings, so each one also comes a little lower and higher, like another leg.
+LION = [('lion-earth-1', 0.19), ('lion-earth-1', 7.38), ('lion-earth-2', 1.41), ('lion-earth-2', 9.67), ('lion-sand', 4.35), ('lion-sand', 8.19), ('lion-sand', 11.56)]
+DEER = [('deer-earth-2', at) for at in (1.38, 1.88, 2.84, 3.39, 3.89, 5.57, 8.00, 10.44, 12.40)] + [('deer-earth-1', 5.30), ('deer-earth-1', 5.72)]
+# Small loudspeakers give nothing back below 120 Hz, so the second and third tone of the thud carry it there.
+PAW = [(45, -3), (90, 0), (160, 5), (300, 8), (700, 8), (1500, 2), (3000, -14), (6000, -40)]
+HOOF = [(60, -8), (110, -3), (200, 2), (500, 7), (1200, 8), (2200, 2), (4000, -12), (7000, -40)]
+BODIES = {
+    'paw-earth': (LION, PAW, 9, 1), 'paw-sand': (LION, PAW, 6, 0.94), 'paw-mud': (LION, PAW, 3, 0.9), 'paw-grass': (LION, PAW, 1, 0.97), 'paw-rock': (LION, PAW, -6, 1.12),
+    'hoof-earth': (DEER, HOOF, 10, 1), 'hoof-sand': (DEER, HOOF, 6, 0.94), 'hoof-mud': (DEER, HOOF, 3, 0.88), 'hoof-grass': (DEER, HOOF, 1, 0.97), 'hoof-rock': (DEER, HOOF, -3, 1.1),
+}
 # Parts of one long soft brush through grass. A swish swells and goes, and has nothing low in it, or it would sound like a foot.
-SWISHES = ([1.60, 2.15, 2.70, 3.15, 5.90, 7.00], 0.62, [(500, -40), (1000, 0), (2000, 0), (3000, -6), (4500, -14), (6500, -30)])
+SWISHES = ([1.60, 2.15, 2.70, 3.15, 5.90, 7.00], 0.62, [(500, -44), (950, 0), (1500, 0), (2200, -7), (3500, -22), (5500, -45)])
 # A bed is around the listener: its take, the part of a steady noise in dB that is taken away between the voices, the dB of its slow tide, and its tone.
 BEDS = {
-    'forest': ('far-forest', 14, 0, [(60, -24), (150, -8), (400, 0), (4500, 0), (8000, -18)]),
-    'grassland': ('far-grassland', 12, 0, [(60, -24), (150, -8), (400, 0), (1500, -3), (5000, -6), (8000, -24)]),
+    'forest': ('far-forest', 14, 0, [(60, -24), (150, -8), (400, 0), (1500, -4), (4500, -11), (8000, -34)]),
+    'grassland': ('far-grassland', 12, 0, [(60, -24), (150, -8), (400, 0), (1500, -7), (5000, -15), (8000, -36)]),
     'canyon': ('far-canyon', 0, 3, [(50, -12), (120, 0), (600, 0), (1500, -8), (4000, -24)]),
-    'marsh': ('far-marsh', 12, 0, [(60, -24), (150, -3), (900, 0), (2500, -8), (5000, -16), (8000, -30)]),
-    'twilight': ('far-twilight', 12, 0, [(60, -20), (150, 0), (1500, 0), (3000, -8), (6000, -16), (8000, -30)]),
+    'marsh': ('far-marsh', 12, 0, [(60, -24), (150, -3), (900, 0), (2000, -10), (5000, -22), (8000, -40)]),
+    'twilight': ('far-twilight', 12, 0, [(60, -20), (150, 0), (1500, -2), (3000, -12), (6000, -22), (8000, -40)]),
     'trees': ('trees', 0, 1, [(50, -12), (120, 0), (700, 0), (1500, -8), (3000, -20), (6000, -40)]),
     'air': ('air', 0, 0, [(45, -9), (90, 0), (400, 0), (1200, -18), (3000, -50)]),
 }
@@ -111,6 +138,16 @@ def loop(x, much):
     loud = maximum_filter1d(np.abs(x).max(1), RATE // 50, mode='wrap')
     return x * gaussian_filter1d(np.minimum(1, 0.35 / np.maximum(loud, 1e-9)), RATE // 200, mode='wrap')[:, None]
 
+def body(name, number, seconds):
+    hits, points, _, low = BODIES[name]
+    take, top = hits[number % len(hits)]
+    # Another round of the same recordings is another leg.
+    pace = low * [1, 1.09, 0.92][number // len(hits) % 3]
+    x = tone(read(take), points)
+    x = np.interp(np.arange(0, len(x), pace), np.arange(len(x)), x)
+    cut = slot(x, top / pace - 0.018, seconds, 0.012 if name.startswith('paw') else 0.005)
+    return cut / np.sqrt(np.max(uniform_filter1d(cut ** 2, RATE // 20)))
+
 failed, sounds = [], {}
 def rule(holds, text):
     if not holds: failed.append(text)
@@ -122,11 +159,12 @@ def keep(name, slots, seconds):
     sounds[name] = {'count': len(slots), 'seconds': seconds}
 
 for name, (take, starts, seconds, low, high) in CUTS.items():
-    x = band(read(take), low, high)
-    slots = [slot(x, start, seconds) for start in starts]
+    places = [start if isinstance(start, tuple) else (take, start) for start in starts]
+    whole = {one: band(read(one), low, high) for one, _ in places}
+    slots = [slot(whole[one], start, seconds) for one, start in places]
     keep(name, [cut * 0.5 / np.abs(cut).max() for cut in slots], seconds)
 for name, (starts, seconds, points) in STEPS.items():
-    x = tone(read(name), points)
+    x = tone(read(WALKS.get(name, name)), points)
     power = uniform_filter1d(x ** 2, RATE // 200)
     slots = []
     for start in starts:
@@ -134,7 +172,8 @@ for name, (starts, seconds, points) in STEPS.items():
         top = int(start * RATE) + int(np.argmax(power[int(start * RATE):][:int(0.16 * RATE)]))
         cut = slot(x, top / RATE - 0.018, seconds, 0.012 if name.startswith('paw') else 0.006)
         # All steps of a walk weigh the same to the ear.
-        slots.append(cut / np.sqrt(np.max(uniform_filter1d(cut ** 2, RATE // 20))))
+        cut /= np.sqrt(np.max(uniform_filter1d(cut ** 2, RATE // 20)))
+        slots.append(body(name, len(slots), seconds) + cut * 10 ** (-BODIES[name][2] / 20))
     most = max(np.abs(cut).max() for cut in slots)
     keep(name, [cut * 0.5 / most for cut in slots], seconds)
     whole = np.concatenate(slots)
@@ -168,11 +207,11 @@ for name, (take, less, tide, points) in {**BEDS, **WATERS}.items():
     write(name, x)
 # Music: the first piece plays once. The two others are loops of whole bars, on the same beat, so that one can go over into the other one.
 write('music-stalk', np.clip(read('music-stalk', 2)[:25 * RATE] * 0.8, -1, 1))
-for name, (bpm, first) in {'music-chase': (155.05, 0.278), 'music-night': (156.05, 0.375)}.items():
+for name, (bpm, first) in {'music-chase': (156.00, 0.332), 'music-night': (156.10, 0.056)}.items():
     x = read(name, 2)
     beat = 60 / bpm
-    # From the first beat of the third bar on, 48 bars and the time of the seam.
-    start, long, over = first + 8 * beat, 192 * beat, beat
+    # From the ninth bar on, when all instruments are there: 48 bars and the time of the seam.
+    start, long, over = first + 32 * beat, 192 * beat, beat
     x = x[int(start * RATE):][:int((long + over) * RATE)].copy()
     n, k = int(long * RATE), int(over * RATE)
     t = np.linspace(0, np.pi / 2, k)[:, None]

@@ -29,6 +29,8 @@ const GLIDE = 0.03;
 const CLOSE = { from: 1.5, steep: 1.6 };
 /** Air and grass take the bright part of a sound: the highest tone in Hz beside the ear, and the metres in which half of it is lost. */
 const CLEAR = { most: 18000, half: 5, least: 1500 };
+/** The same for a voice or a wing: it is heard over the land, and only far away it is dull. */
+const WIDE = { most: 18000, half: 42, least: 1200 };
 
 interface Voice { panner: PannerNode; dull: BiquadFilterNode; isClose: boolean; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number; /** How loud it was at the ear when it was planned. */ loud: number }
 
@@ -183,8 +185,8 @@ export class AudioOut {
   /** A step beside the camera is bright, and one far ahead is only a dull thud. */
   private clear({ dull, isClose, place }: Voice, glide: number): void {
     const { context: { currentTime: now } } = this;
-    const far = isClose ? this.away(place) : 0;
-    const tone = Math.max(CLEAR.most * 0.5 ** (far / CLEAR.half), CLEAR.least);
+    const { most, half, least } = isClose ? CLEAR : WIDE;
+    const tone = Math.max(most * 0.5 ** (this.away(place) / half), least);
     if (glide > 0) dull.frequency.setTargetAtTime(tone, now, glide);
     else dull.frequency.cancelScheduledValues(now).setValueAtTime(tone, now);
   }

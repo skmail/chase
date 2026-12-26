@@ -5,8 +5,8 @@ import { smooth } from '../world/noise.ts';
 import type { Shares } from '../world/worlds.ts';
 import type { MusicName } from './takes.ts';
 
-/** The levels stay below the feet and the voices: the music tells what the lion feels, and the wood is still heard. */
-const LEVELS: Record<MusicName, number> = { 'music-stalk': 0.15, 'music-chase': 0.25, 'music-night': 0.25 };
+/** The levels stay below the feet and the voices: the music tells what the lion feels, and nature is always louder. */
+const LEVELS: Record<MusicName, number> = { 'music-stalk': 0.12, 'music-chase': 0.09, 'music-night': 0.09 };
 /** Seconds in which a level follows, and the longest step of the clock that is no jump. */
 const FOLLOWS = 0.12;
 const JUMP = 0.3;

@@ -5,10 +5,12 @@ import { makeEcho } from '../src/engine/audio/echo.ts';
 import { GAZELLE, LION, LIONESS } from '../src/game/chase/build.ts';
 import { placeOf } from '../src/game/chase/chase.ts';
 import { Rhythm } from '../src/game/chase/rhythm.ts';
+import { SPEED } from '../src/game/chase/story.ts';
 import { CALL_STEP, callerOf } from '../src/game/sound/callers.ts';
 import { ECHOES } from '../src/game/sound/chase-sound.ts';
 import { Footfalls, type Footfall } from '../src/game/sound/footfalls.ts';
 import { BEDS, TAKES, type TakeName } from '../src/game/sound/takes.ts';
+import { callsBetween } from '../src/game/sound/voices.ts';
 import { ROUND_LENGTH } from '../src/game/world/worlds.ts';
 
 test('each sound of the game has its file', () => {
@@ -23,7 +25,7 @@ test('each world has its callers, the same ones each time, and they are sparse',
     assert.deepEqual(caller, callerOf(cell));
     if (caller) heard.set(caller.take, (heard.get(caller.take) ?? 0) + 1);
   }
-  for (const take of ['blackbird', 'pigeon', 'cricket', 'eagle', 'frog', 'owl', 'stones'] as const) assert.ok((heard.get(take) ?? 0) >= 10, `${take}: ${heard.get(take)}`);
+  for (const take of ['blackbird', 'pigeon', 'cricket', 'eagle', 'frog', 'owl', 'stones', 'songbird', 'moorhen', 'curlew', 'nightbird', 'nicker', 'caw'] as const) assert.ok((heard.get(take) ?? 0) >= 10, `${take}: ${heard.get(take)}`);
   assert.ok([...heard.values()].reduce((a, b) => a + b) < cells * 0.65);
 });
 
@@ -61,4 +63,17 @@ test('each step is planned for the moment when the foot comes down, once, howeve
     }
     assert.ok(even.filter(({ leapt }) => leapt > 0).length >= 2, `${who} leaps`);
   }
+});
+
+test('the animals call when they flee, each call once, and never all at the same time', () => {
+  const heard = new Map<TakeName, number>();
+  const moments: number[] = [];
+  for (let at = 8; at < (ROUND_LENGTH * 3) / SPEED; at += 0.1) for (const call of callsBetween(at * SPEED, at, at + 0.1)) {
+    heard.set(call.take, (heard.get(call.take) ?? 0) + 1);
+    moments.push(call.at);
+    assert.ok(Math.abs(call.place.s - at * SPEED) < 130, `${call.take} is ${call.place.s - at * SPEED} m away`);
+  }
+  for (const take of ['bark', 'bleat', 'bray', 'caw', 'nicker'] as const) assert.ok((heard.get(take) ?? 0) >= 1, `no ${take}`);
+  moments.sort((a, b) => a - b);
+  for (let k = 4; k < moments.length; k++) assert.ok(moments[k] - moments[k - 4] > 0.3, `five calls at ${moments[k]}`);
 });
