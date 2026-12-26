@@ -82,7 +82,7 @@ One line for each system, in its final form. **Build a system only when its box 
     - Cost: water 1 to 4 ms. The dust of steps and herds is inside the noise of the measurement.
   - [x] 5. The other four worlds, one at a time, with the blend between them.
     - New: grassland with herds and a lake, canyon with a river, marsh with lagoons, twilight wood with glowing plants and deer. Light, soil, plants, animals and sound blend together.
-    - Weak: the marsh waits for its large birds (`heron`, requested from the library on 2026-12-26). The valley below the cliff edge is hazy.
+    - Weak: the valley below the cliff edge is hazy.
     - Cost: grassland 75 ms, canyon 31 ms, marsh 42 ms, twilight 36 ms, measured as in box 3. The grassland is far below 30 fps: layers of grass cards one behind the other.
   - The measure for each box: a high quality film with the best techniques of computer graphics. A real lens (depth of
     field, motion blur, soft halo), light beams in the mist, reflections in water, contact shadows, light through leaves, hair and ears, a film grade.
@@ -121,12 +121,12 @@ Rules: final code quality, but only what the current box needs. Do not import or
 - Box 3: the light that straw and red rock throw back is strong (`bounce` in `look.ts`): shade is warm and shows its forms, and no clump is a dark dot.
 - Box 4: alpha 1 in the scene picture means land or sky, and less means water. Hair and leaves use `COVERED`, which never writes it. Else the lens mirrors in them.
 - Box 5: herds run beside the chase and are not only scared away. The camera sees them for about 12 s.
-- Box 5: the library lion has no jaw and no face bones yet. When it has them, they replace `face.wgsl.ts` and `mouth.wgsl.ts`.
+- Box 5: lion 1.2.1 of the library was compared on 2026-12-26 and not taken. It has bones for jaw, ears, eyes and lids, but its mane has a hard dark patch with light stripes, and its mouth shows the teeth. Our 1.0.1 with `face.wgsl.ts`, `mouth.wgsl.ts` and `fur.wgsl.ts` stays. The new one has 42 bones, and an actor here has room for 36.
 - Box 2: the movements of the library have no caller any more. The skeleton of the library stays.
 
 **After box 5: moon, mane, free lane.**
 New: a full moon with stars and its path of light over the lake in the twilight; a mane that ends in fine wisps; branches, brushwood and drifts of leaves in the wood; `carLane` keeps crowns, reeds and stones out of the way of the camera, and `tests/camera-way.test.ts` checks it for two rounds.
-Weak: the marsh still waits for the heron of the library; the crown of the mane is thin from the front.
+Weak: the crown of the mane is thin from the front.
 Cost: about 30 to 37 ms at the lake (2560 x 1440, busy machine).
 
 **After box 5: more real, and friendly.**
@@ -135,6 +135,10 @@ New: a rebuilt gallop (`scratch/gait/search.ts` found its numbers); natural colo
 Weak: the stretch of the gallop and very near views do not look like a photo yet; the banks of mist are faint.
 Cost: 47 to 62 ms, and 84 ms in the yellow grass (2560 x 1440, busy machine). 30 fps is not met. The look comes first, then the same look is made fast.
 
+**The run is felt.**
+New: animals leave a track in the grass that rises slowly, and herds bend it too (`pressed` in `things.wgsl.ts`); full dust in the colour of the ground; flocks of herons in the shallows of the marsh; wings are heard at the flock that flies up (`planFlocks`); at a relay the tired lion goes aside only when the next one is out, so a lion stays in the picture; levels of detail melt into each other, and come earlier at full run (`HASTE`).
+Cost: track and dust 1 to 3 ms in the scene pass (2560 x 1440, busy machine). Levels that come earlier saved 4 ms at 44 s.
+
 ## Handoff after box 5
 
 - Control: `hand.ts` writes the way of the player down along `s`, 3.2 m ahead of the lion, so that no planted foot moves; `Rhythm.leapSoon` puts a leap into the stride; `keys.ts` has the keys. Without a wish all is the pure film. `scratch/play.mjs` plays with real keys, `tests/hand.test.ts` holds the rules.
@@ -142,7 +146,7 @@ Cost: 47 to 62 ms, and 84 ms in the yellow grass (2560 x 1440, busy machine). 30
 
 - Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.
 - Story: `relay.ts` (hunters in turns), `story.ts`, `drive.ts` and `chase-car.ts` (camera), `entrance.ts`. Life: `herds.ts`, `kinds.ts`, `stampede.ts`.
-- When `heron` is in the library: `get_object`, an entry in `catalogue.ts`, a species in `kinds.ts`, and flocks of 20 to 40 in `BANDS.marsh`.
+- `tools/bake/bake.mjs` adds a function that the heron 1.0.0 needs and the library does not have (reported as `heron-13abcec4`). Remove it when the library has it.
 - Speed: what costs time in the grass is the number of card layers, not their light (5 ms) and not their corners. Measured on 2026-12-26 with parts of the shader taken out.
 - `scratch/errors.mjs` shows two rounds of the worlds and prints each error. `scratch/film.mjs` makes a film with sound.
 - `scratch/gait/slides.ts` and `ends.ts` use an old form of `Chase` and do not run.
