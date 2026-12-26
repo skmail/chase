@@ -22,10 +22,12 @@ export interface ClaySkin {
 /** A place where the first grid has shorter cells, so that a small opening in a large form is not lost. */
 export interface Focus {
   at: { readonly x: number; readonly y: number; readonly z: number };
-  /** How far it goes on all sides, in metres. */
-  reach: number;
+  /** How far it goes on all sides, in metres, or along each axis. The lines run through the whole form, so an axis without need gets none: -Infinity. */
+  reach: number | { readonly x: number; readonly y: number; readonly z: number };
   /** The length of a cell there. */
   size: number;
+  /** Another such place. */
+  also?: Focus | undefined;
 }
 
 /** Cells of one room along an edge. */
@@ -55,7 +57,7 @@ class Grid<Room> {
     this.origin = low.map((value) => value - size * 1.5);
     const ends = high.map((value) => value + size * 2.5);
     this.count = ends.map((end, d) => Math.ceil((end - this.origin[d]!) / size / ROOM));
-    this.lines = (["x", "y", "z"] as const).map((d, i) => linesOf(this.origin[i]!, ends[i]!, size, focus && { ...focus, at: focus.at[d] }));
+    this.lines = (["x", "y", "z"] as const).map((d, i) => linesOf(this.origin[i]!, ends[i]!, size, placesOf(focus).map(({ at, reach, size: cell }) => ({ at: at[d], reach: typeof reach === "number" ? reach : reach[d], size: cell }))));
     this.n = this.lines.map((line) => line.length - 1);
     this.values = new Float32Array(this.n[0]! * this.n[1]! * this.n[2]!);
     const [a, b, c] = this.n as [number, number, number];
@@ -129,14 +131,15 @@ class Grid<Room> {
   }
 }
 
+const placesOf = (focus: Focus | undefined): readonly Focus[] => (focus ? [focus, ...placesOf(focus.also)] : []);
 /** Lines of the grid along one axis: `size` apart, and closer around a focus. The change goes little by little. */
-function linesOf(from: number, to: number, size: number, focus?: { at: number; reach: number; size: number }): Float64Array {
+function linesOf(from: number, to: number, size: number, places: readonly { at: number; reach: number; size: number }[]): Float64Array {
   const lines = [from];
   while (lines.at(-1)! < to || (lines.length - 1) % ROOM !== 0) {
     const at = lines.at(-1)!;
-    const step = focus ? Math.min(focus.size + 0.3 * Math.max(Math.abs(at - focus.at) - focus.reach, 0), size) : size;
+    const step = Math.min(size, ...places.map((own) => own.size + 0.3 * Math.max(Math.abs(at - own.at) - own.reach, 0)));
     // Without a focus a line is a whole number of cells from the start, so no error adds up.
-    lines.push(focus ? at + step : from + lines.length * size);
+    lines.push(places.length > 0 ? at + step : from + lines.length * size);
   }
   return new Float64Array(lines);
 }
@@ -373,12 +376,13 @@ function unfold(at: Float32Array, normal: Float32Array, faces: readonly number[]
   }
 }
 
+const wider = (focus: Focus, size: number): Focus => ({ ...focus, size: Math.min(focus.size * 1.7, size), also: focus.also && wider(focus.also, size) });
 export function skinOf<Room>(field: Field<Room>, size: number, fine?: (x: number, y: number, z: number) => number, focus?: Focus, most = Infinity): ClaySkin {
   let grid = new Grid(field, size, focus);
   let { points, faces: first } = coarse(grid);
   // The lines of a focus go through the whole form. On a large one they alone can be more than enough.
   for (let near = focus, turn = 0; near && first.length / 3 > most && turn < 3; turn++) {
-    near = { ...near, size: Math.min(near.size * 1.7, size) };
+    near = wider(near, size);
     grid = new Grid(field, size, near);
     ({ points, faces: first } = coarse(grid));
   }

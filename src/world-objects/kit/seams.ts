@@ -72,3 +72,40 @@ export function bodyOf(meshes: readonly Welded[]): Body {
   for (let i = 0; i < count; i++) if (seam[i]) onSeam[place[i]!] = 1;
   return { mesh: { index, corners, place, places, source }, starts, seam: seam.map((_, i) => onSeam[place[i]!]!) };
 }
+
+/** The triangles of one surface: three corners each. A `stray` is a place in this list whose corner must lie where a corner of another surface lies. */
+export interface Share {
+  corners: number[];
+  strays: { at: number; place: number }[];
+}
+
+/**
+ * Gives each surface of a body its triangles. At a border the simplifier can join corners of two surfaces in one triangle, and it goes as a whole
+ * to the surface that has more of it: its foreign corner becomes the own one at the same place, or takes only its place from the foreign one.
+ */
+export function shareOut(index: ArrayLike<number>, { place }: Welded, starts: readonly number[]): Share[] {
+  const shares = starts.slice(1).map((): Share => ({ corners: [], strays: [] }));
+  const sideOf = (corner: number) => starts.findIndex((start, k) => k > 0 && corner < start) - 1;
+  const twins = new Map<number, number>();
+  const twinOf = (side: number, corner: number): number | undefined => {
+    if (twins.size === 0) for (let i = 0; i < place.length; i++) twins.set(place[i]! * shares.length + sideOf(i), i);
+    return twins.get(place[corner]! * shares.length + side);
+  };
+  for (let i = 0; i < index.length; i += 3) {
+    const three = [index[i]!, index[i + 1]!, index[i + 2]!];
+    const [a, b, c] = three.map(sideOf) as [number, number, number];
+    const side = b === c ? b : a;
+    const { corners, strays } = shares[side]!;
+    if (a === b && b === c) {
+      corners.push(...three);
+      continue;
+    }
+    const own = three.find((corner) => sideOf(corner) === side)!;
+    for (const corner of three) {
+      const twin = sideOf(corner) === side ? corner : twinOf(side, corner);
+      if (twin === undefined) strays.push({ at: corners.length, place: corner });
+      corners.push(twin ?? own);
+    }
+  }
+  return shares;
+}

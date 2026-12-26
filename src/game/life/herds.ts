@@ -169,6 +169,9 @@ export function membersOf(group: Group, blocks: readonly Block[]): Member[] {
   return members;
 }
 
+/** Metres of water in which a heron stands: its legs come out, and its feet are wet or near the edge. */
+const isShallow = (deep: number): boolean => deep > -0.12 && deep < 0.34;
+
 function placeIn({ band, s, d }: Group, given: { kind: Species; dice: Dice; wish: number; blocks: readonly Block[]; members: readonly Member[] }): { x: number; s: number; flight: number; far: number } | null {
   const { kind, dice, wish, blocks, members } = given;
   if (band.on === 'air') return { x: wayX(s) + d, s: s + members.length * 7, flight: wish, far: RUN };
@@ -180,6 +183,7 @@ function placeIn({ band, s, d }: Group, given: { kind: Species; dice: Dice; wish
     const place = { x: wayX(at) + beside, s: at };
     if (members.some((one) => (one.x - place.x) ** 2 + (one.s - at) ** 2 < Math.max(one.kind.apart, kind.apart) ** 2)) continue;
     if (band.on === 'water' && heightAt(place.x, at) > waterAt(place.x, at) - 0.05) continue;
+    if (band.on === 'shallows' && !isShallow(waterAt(place.x, at) - heightAt(place.x, at))) continue;
     if (band.on === 'ground' && !isFirm(at, beside)) continue;
     const flight = flightFrom(place, wish + dice.between(-0.12, 0.12), kind.body, blocks);
     if (flight) return { ...place, ...flight };

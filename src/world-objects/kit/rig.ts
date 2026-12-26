@@ -34,10 +34,10 @@ export interface Rig {
   names?: readonly string[];
 }
 
-/** A movement by its name. Of a step a game can also say how fast it goes, in metres a second, and how long both steps take. */
+/** A movement by its name. Of a step a game can also say how fast it goes, in metres a second, and how long one round of all its feet takes. A walk, a run and the gallop of an animal are such steps. */
 export interface MoveOrder {
   name: string;
-  /** The feet are true to it. For a high speed the steps grow, and both feet leave the ground. */
+  /** The feet are true to it. For a high speed the steps grow, and all feet leave the ground. */
   speed?: number;
   /** When the legs are too short for this speed in this time, the steps are quicker. */
   seconds?: number;

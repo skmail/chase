@@ -1,6 +1,6 @@
 /** From the numbers of an animal to its coat, and from all its parts to one object that stands on the ground and moves. */
 import * as MATHS from "../../maths/index.ts";
-import { setRig } from "../rig.ts";
+import { type Clip, type MoveOrder, setRig } from "../rig.ts";
 import type { Skin } from "../shape.ts";
 import { musclesOf } from "./muscles.ts";
 import { type Dye, growSkin, mix, type Place, smooth, type V3 } from "./skin.ts";
@@ -58,15 +58,25 @@ export function growCoat(coat: Skin | Cover, animal: Animal, legs: readonly Leg[
   });
 }
 
+/** The movements that somebody wants, each at its speed and in its time. */
+function clipsFor(animal: Animal, legs: readonly Leg[], bones: Bones): Record<string, Clip> {
+  const { species: { moves }, plays = "usual" } = animal;
+  const orders: readonly MoveOrder[] = typeof plays === "string" ? Object.keys(moves).map((name) => ({ name })) : plays;
+  return Object.fromEntries(orders.flatMap(({ name, as = name, speed, seconds }) => {
+    const clip = moves[name]?.(animal, legs, bones, speed === undefined && seconds === undefined ? undefined : { speed, seconds });
+    if (!clip) return [];
+    return [[as, seconds !== undefined && clip.speed === 0 ? { ...clip, seconds } : clip]];
+  }));
+}
+
 /** Puts the parts on the ground, in the middle, with the bones in them. `things` are other objects that the animal carries. */
 export function standUp(parts: readonly (readonly [skin: Skin, material: MATHS.Material])[], things: readonly MATHS.Object3D[], animal: Animal, legs: readonly Leg[], bones: Bones): MATHS.Group {
   const body = new MATHS.Group();
-  const [box, solid] = [new MATHS.Box3(), new MATHS.Box3()];
+  const solid = new MATHS.Box3();
   const hairs: MATHS.BufferAttribute[] = [];
   for (const [skin, material] of parts) {
     if (skin.triangles === 0) continue;
     const mesh = new MATHS.Mesh(skin.geometry(), material);
-    box.expandByObject(mesh);
     if (skin.isHair) hairs.push(mesh.geometry.getAttribute("position") as MATHS.BufferAttribute);
     else solid.expandByObject(mesh);
     body.add(mesh);
@@ -74,14 +84,16 @@ export function standUp(parts: readonly (readonly [skin: Skin, material: MATHS.M
   // It stands on its soles. Hair that hangs lower than them lies on the ground.
   for (const hair of hairs) for (let i = 0; i < hair.count; i++) hair.setY(i, Math.max(hair.getY(i), solid.min.y));
   for (const thing of things) body.add(thing);
-  const middle = box.getCenter(new MATHS.Vector3());
-  body.position.set(-middle.x, -solid.min.y, -middle.z);
+  // Between its left and its right legs, wherever the head, the tail and the hair go. Hair does not count for its length either.
+  const { x: ahead } = solid.getCenter(new MATHS.Vector3());
+  body.position.set(-ahead, -solid.min.y, -bones.pivots.reduce((sum, { z }) => sum + z, 0) / bones.pivots.length);
   const group = new MATHS.Group();
   group.add(body);
   const { x, y, z } = body.position;
   setRig(group, {
     bones: bones.list.map((bone) => ({ ...bone, at: [bone.at[0] + x, bone.at[1] + y, bone.at[2] + z] })),
-    clips: Object.fromEntries(Object.entries(animal.species.moves).map(([name, move]) => [name, move(animal, legs, bones)])),
+    clips: clipsFor(animal, legs, bones),
+    names: Object.keys(animal.species.moves),
   });
   return group;
 }

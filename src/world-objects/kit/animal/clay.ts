@@ -4,6 +4,7 @@ import { type Clay, type Focus, type Slice } from "../clay.ts";
 import { type Hold, strongest } from "../rig.ts";
 import type { Skin, Tint } from "../shape.ts";
 import { clamp, mix, type Place, type Spine, type V3, vec } from "./skin.ts";
+import { cutOpen, joined, type RimPoint, type Slit } from "./slit.ts";
 import type { Animal, Bones, Leg } from "./species.ts";
 import { Pairs } from "../clay/pairs.ts";
 
@@ -70,6 +71,10 @@ export interface ClayCoat {
   stiff: number;
   /** The skin gives way far around each limb and along the whole neck, for bodies with any proportions. */
   soft?: boolean;
+  /** A mouth that opens. */
+  slit?: Slit;
+  /** Small bones that carry a place too: ears and lids. */
+  moving?: (at: V3) => readonly (readonly [bone: number, share: number])[];
   /** Drawing of the hair at a point: metres across it and along it. `chart` is one for a whole face. */
   chart: (spot: Spot) => number;
   hair: (spot: Spot, chart: number) => readonly [number, number];
@@ -189,6 +194,15 @@ function laidFlat([a, b, c]: Corners<V3>, uv: Corners<readonly [number, number]>
   return [uv[0], lay(p), lay(q)];
 }
 
+/** A new point on the edge from one to the other. */
+function spotBetween(p: Spot, q: Spot, t: number): Spot {
+  let turn = q.around;
+  if (turn - p.around > Math.PI) turn -= Math.PI * 2;
+  else if (p.around - turn > Math.PI) turn += Math.PI * 2;
+  const to = p.part === q.part ? q : p;
+  return { at: p.at.clone().lerp(q.at, t), normal: p.normal.clone().lerp(q.normal, t).normalize(), part: p.part, limb: p.limb, around: p.part === q.part ? mix(p.around, turn, t) : p.around, key: mix(p.key, to.key, t), level: mix(p.level, to.level, t), along: mix(p.along, to.along, t) };
+}
+
 /** Cuts the edges on which the colour changes in the middle, again and again. New points are added to `spots` and `paints`. */
 function sharpen(first: Uint32Array, spots: Spot[], paints: Paint[], paint: (spot: Spot) => Paint, { least, room }: { least: number; room: number }, made: (a: number, b: number) => void): readonly number[] {
   const middles = new Pairs(first.length / 2);
@@ -199,11 +213,7 @@ function sharpen(first: Uint32Array, spots: Spot[], paints: Paint[], paint: (spo
     const [p, q] = [spots[a]!, spots[b]!];
     let own = -1;
     if (spots.length < room && p.at.distanceTo(q.at) > least * 1.4 && change(paints[a]!, paints[b]!) > 0.24) {
-      let turn = q.around;
-      if (turn - p.around > Math.PI) turn -= Math.PI * 2;
-      else if (p.around - turn > Math.PI) turn += Math.PI * 2;
-      const to = p.part === q.part ? q : p;
-      const spot: Spot = { at: p.at.clone().lerp(q.at, 0.5), normal: p.normal.clone().add(q.normal).normalize(), part: p.part, limb: p.limb, around: p.part === q.part ? mix(p.around, turn, 0.5) : p.around, key: mix(p.key, to.key, 0.5), level: mix(p.level, to.level, 0.5), along: mix(p.along, to.along, 0.5) };
+      const spot = spotBetween(p, q, 0.5);
       own = spots.length;
       spots.push(spot);
       paints.push(paint(spot));
@@ -235,8 +245,8 @@ function sharpen(first: Uint32Array, spots: Spot[], paints: Paint[], paint: (spo
   return faces;
 }
 
-/** Makes the skin of the clay and puts it into the skins, with colours and bones. */
-export function growClay({ skins, clay, size, fine, focus, paint, hold, turn: turnOf, stiff, soft = false, chart, hair, before, sharp, most = Infinity }: ClayCoat, { spine, keys: { withers } }: Animal, legs: readonly Leg[], bones: Bones): void {
+/** Makes the skin of the clay and puts it into the skins, with colours and bones. With a slit it says where the edge of both lips is. */
+export function growClay({ skins, clay, size, fine, focus, paint, hold, turn: turnOf, stiff, soft = false, chart, hair, before, sharp, slit, moving, most = Infinity }: ClayCoat, { spine, keys: { withers } }: Animal, legs: readonly Leg[], bones: Bones): readonly RimPoint[] {
   const { at, normal, faces, part } = clay.skin(size, fine, focus, most * 0.93);
   const count = bones.list.length;
   const spots = Array.from(part, (own, i): Spot => {
@@ -262,13 +272,22 @@ export function growClay({ skins, clay, size, fine, focus, paint, hold, turn: tu
   });
   flow(weights, count, seam, isFree, soft ? 60 : 14);
   const holds = spots.map((_, i) => strongest(weights.subarray(i * count, (i + 1) * count)));
+  if (moving) spots.forEach((spot, i) => { if (spot.part === 0 && spot.key >= stiff) for (const [bone, share] of moving(spot.at)) holds[i] = joined(holds[i]!, bone, share); });
   before?.(spots);
   const paints = spots.map(paint);
-  const all = sharp ? sharpen(faces, spots, paints, paint, { least: sharp, room: most / 2 }, (a, b) => {
+  const whole = sharp ? sharpen(faces, spots, paints, paint, { least: sharp, room: most / 2 }, (a, b) => {
     const own = new Float32Array(count);
     for (const id of [a, b]) for (const [bone, weight] of holds[id]!) own[bone]! += weight / 2;
     holds.push(strongest(own));
-  }) : faces;
+  }) : Array.from(faces);
+  const { faces: all, rim } = slit ? cutOpen(whole, spots, holds, slit, (a, b, t) => {
+    const own = new Float32Array(count);
+    for (const [id, share] of [[a, 1 - t], [b, t]] as const) for (const [bone, weight] of holds[id]!) own[bone]! += weight * share;
+    const spot = spotBetween(spots[a]!, spots[b]!, t);
+    paints.push(paint(spot));
+    holds.push(strongest(own));
+    return spots.push(spot) - 1;
+  }) : { faces: whole, rim: [] };
   for (let f = 0; f < all.length; f += 3) {
     const ids = [all[f]!, all[f + 1]!, all[f + 2]!] as const;
     const [a, b, c] = [paints[ids[0]]!, paints[ids[1]]!, paints[ids[2]]!];
@@ -289,4 +308,5 @@ export function growClay({ skins, clay, size, fine, focus, paint, hold, turn: tu
       holds: ids.map((id) => holds[id]!),
     });
   }
+  return rim;
 }

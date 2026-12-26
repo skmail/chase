@@ -21,6 +21,7 @@ export interface Species {
 }
 
 const DEER = { calm: ['Graze', 'Graze', 'Look around', 'Walk'], walk: 'Walk', alert: 'Look around', flee: 'Leap', apart: 2.1, body: 0.45, climb: 0 } as const;
+const WADER = { calm: ['Strike', 'Idle', 'Look around'], walk: null, alert: 'Look around', flee: 'Fly', apart: 1.3, body: 0.3 } as const;
 const ZEBRA = { ...DEER, flee: 'Gallop', apart: 2.3, body: 0.5 } as const;
 
 export const SPECIES = [
@@ -35,6 +36,8 @@ export const SPECIES = [
   { id: 'zebra-foal', ...ZEBRA, pace: 1.5, apart: 1.4, body: 0.3 },
   { id: 'eagle', calm: ['Soar'], walk: null, alert: 'Soar', flee: 'Soar', pace: 1, apart: 6, body: 1, climb: 0 },
   { id: 'duck', calm: ['Swim', 'Swim', 'Dabble', 'Look around'], walk: null, alert: 'Look around', flee: 'Flap', pace: 1, apart: 0.8, body: 0.2, climb: 0.42, stride: 9 },
+  { id: 'egret', ...WADER, pace: 0.95, climb: 0.2 },
+  { id: 'heron', ...WADER, pace: 0.88, climb: 0.17 },
   { id: 'frog', calm: ['Idle'], walk: null, alert: 'Idle', flee: 'Hop', pace: 1.8, apart: 0.5, body: 0.1, climb: 0 },
 ] as const satisfies readonly Species[];
 
@@ -50,8 +53,8 @@ export interface Band {
   /** Metres of the way before the group at which it flees. */
   shy: number;
   size: readonly [number, number];
-  /** `water` floats on pools, `air` circles so many metres over the ground. */
-  on: 'ground' | 'water' | 'air';
+  /** `water` floats on pools, `shallows` stands in them, `air` circles so many metres over the ground. */
+  on: 'ground' | 'water' | 'shallows' | 'air';
   high?: number;
 }
 
@@ -70,8 +73,9 @@ export const BANDS: Record<WorldName, readonly Band[]> = {
   ],
   canyon: [{ ...HARES, chance: 0.4, who: [['hare', 3, 5]], beside: [6.5, 8] }, { ...CROWS, chance: 0.6, beside: [7, 9] }],
   marsh: [
-    { name: 'ducks', chance: 0.7, who: [['duck', 14, 24]], beside: [6.5, 12], shy: 20, size: [1.25, 1.5], on: 'water' },
-    { name: 'frogs', chance: 0.3, who: [['frog', 3, 5]], beside: [6, 8], shy: 14, size: [1, 1.3], on: 'ground' },
+    { name: 'herons', chance: 0.45, who: [['egret', 16, 24], ['heron', 2, 4]], beside: [5.5, 8.5], shy: 17, size: [1.15, 1.4], on: 'shallows' },
+    { name: 'ducks', chance: 0.4, who: [['duck', 14, 24]], beside: [6.5, 12], shy: 20, size: [1.25, 1.5], on: 'water' },
+    { name: 'frogs', chance: 0.15, who: [['frog', 3, 5]], beside: [6, 8], shy: 14, size: [1, 1.3], on: 'ground' },
   ],
   twilight: [{ ...MIXED, chance: 0.4 }, { ...HINDS, chance: 0.25 }, { ...FOX, chance: 0.25 }],
 };

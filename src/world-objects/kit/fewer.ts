@@ -7,7 +7,7 @@ import { FAR, fewestPieces, spread } from "./far.ts";
 import { boundsOf, type Part } from "./mesh.ts";
 import { hasPattern, isCut, MOST_PATCHED, patchesOf, Pattern } from "./patches.ts";
 import { type Scraps, scrapsOf } from "./scraps.ts";
-import { bodiesOf, bodyOf } from "./seams.ts";
+import { bodiesOf, bodyOf, shareOut, type Share } from "./seams.ts";
 import { areaOf, isThin, simplifierOf, type Simplifier } from "./simplify.ts";
 import type { Look } from "./slim.ts";
 import { CORNER, weld, type Welded } from "./weld.ts";
@@ -20,6 +20,8 @@ const MOST_GROWN = 1.7;
 const LARGE = 0.1;
 /** How far each piece may change, in parts of the size of a middle one. */
 const SIMPLER = [0.01, 0.03, 0.06, 0.12];
+/** So much of its width a piece may change. */
+const NARROW = 0.45;
 /** The same for far away, and the largest share of the triangles that stems may have there. */
 const [SIMPLEST, STEMS] = [[0.2, 0.35], 0.4];
 /** Rather a third of the leaves in a good form than all of them without one. */
@@ -73,6 +75,16 @@ function picked<P extends Part>(part: P, corners: Uint32Array): P {
   return { ...part, ...made };
 }
 
+/** The part with its share of the triangles of a body. */
+function sideWith<P extends Part>(part: P, { source, corners: known }: Welded, { corners, strays }: Share): P {
+  const made = picked(part, Uint32Array.from(corners, (corner) => source[corner]!));
+  for (const { at, place } of strays) for (let k = 0; k < 3; k++) {
+    made.position[at * 3 + k] = known[place * CORNER + k]!;
+    made.normal[at * 3 + k] = known[place * CORNER + 3 + k]!;
+  }
+  return made;
+}
+
 /** Takes small pieces away and makes the others a little larger, so that together they cover nearly as much. Large ones stay as they are. */
 function thinOut<P extends Part>(part: P, { place, source }: Welded, index: Uint32Array, { of, rank, size, count }: Scraps, share: number, large: number): P {
   const pieceOf = (at: number) => of[place[index[at]!]!]!;
@@ -118,12 +130,15 @@ interface Form {
   mesh: Welded;
   simplifier: Simplifier;
   groups: Group[];
+  /** Where the corners of each surface begin, and the end. */
+  starts: number[];
+  seam: Uint8Array | null;
 }
-/** One surface of a form: which of its corners belong to it. */
+/** One surface of a form. */
 interface Side {
   form: Form;
-  from: number;
-  to: number;
+  /** Its number among them. */
+  side: number;
   /** Corners of all its triangles. */
   all: number;
   /** Its tint has one that goes into a picture. */
@@ -138,11 +153,13 @@ interface Pieces {
 
 const piecesIn = (index: Uint32Array, { place }: Welded, { of }: Scraps): number => new Set(Array.from(index, (corner) => of[place[corner]!]!)).size;
 
-function simplerPieces(mesh: Welded, { size }: Scraps, errors: readonly number[] = SIMPLER): Uint32Array[] {
+function simplerPieces(mesh: Welded, { size }: Scraps, errors: readonly number[] = SIMPLER, thin = NARROW): Uint32Array[] {
   const simplifier = simplifierOf(mesh);
   const middle = [...size].toSorted((a, b) => a - b)[size.length >> 1]!;
+  // Both edges of a narrow lock of hair would fall together, and its drawing would turn.
+  const wide = areaOf(mesh.index, mesh.corners) / (size.reduce((sum, own) => sum + own, 0) || 1);
   const forms = [mesh.index];
-  for (const error of errors) forms.push(simplifier.to(forms.at(-1)!, middle * error));
+  for (const error of errors) forms.push(simplifier.to(forms.at(-1)!, Math.min(middle * error, wide * thin)));
   return forms;
 }
 
@@ -233,15 +250,15 @@ export class Fewer {
       if ((kind && "form" in kind) || looks[i]!.isSolid || looks[i]!.isGlass || part.position.length === 0) return null;
       const mesh = kind?.mesh ?? weld(part);
       const scraps = kind?.scraps ?? scrapsOf(mesh);
-      return { mesh, scraps, forms: simplerPieces(mesh, scraps, [...SIMPLER, ...SIMPLEST]) };
+      return { mesh, scraps, forms: simplerPieces(mesh, scraps, [...SIMPLER, ...SIMPLEST], Infinity) };
     }));
     for (const together of bodiesOf(solid.map(({ mesh }) => mesh))) {
       const sides = together.map((i) => solid[i]!);
       const { mesh, starts, seam } = bodyOf(sides.map((side) => side.mesh));
-      const form = { mesh, simplifier: simplifierOf(mesh, sides.some(({ isPatched }) => !isPatched), seam), groups: groupsOf(mesh, this.size) };
+      const form = { mesh, simplifier: simplifierOf(mesh, sides.some(({ isPatched }) => !isPatched), seam), groups: groupsOf(mesh, this.size), starts, seam };
       this.forms.push(form);
       for (const [k, side] of sides.entries()) {
-        this.kinds[side.part] = { form, from: starts[k]!, to: starts[k + 1]!, all: side.mesh.index.length, pattern: side.isPatched ? new Pattern(side.mesh) : null };
+        this.kinds[side.part] = { form, side: k, all: side.mesh.index.length, pattern: side.isPatched ? new Pattern(side.mesh) : null };
       }
     }
   }
@@ -281,11 +298,11 @@ export class Fewer {
     const isStem = (i: number) => Boolean(this.kinds[i] && "form" in this.kinds[i]!);
     const [stems, whole, all] = [facesIn(this.parts, isStem), facesIn(near, (i) => !isStem(i) && !leaves[i]), facesIn(this.parts, (i) => Boolean(leaves[i]))];
     const room = Math.max(most - whole, 0);
-    const lighter = new Map(this.forms.map((form) => [form, this.barest(form, Math.min((all > 0 ? room * STEMS : room) / Math.max(stems, 1), 1))]));
+    const lighter = new Map(this.forms.map((form) => [form, shareOut(this.barest(form, Math.min((all > 0 ? room * STEMS : room) / Math.max(stems, 1), 1)), form.mesh, form.starts)]));
     const made = this.parts.map((part, i) => {
       const kind = this.kinds[i];
       if (!kind || !("form" in kind)) return near[i]!;
-      return picked(part, Uint32Array.from(lighter.get(kind.form)!.filter((corner) => corner >= kind.from && corner < kind.to), (corner) => kind.form.mesh.source[corner]!));
+      return sideWith(part, kind.form.mesh, lighter.get(kind.form)![kind.side]!);
     });
     const forLeaves = most - whole - facesIn(made, isStem);
     return made.map((part, i) => {
@@ -295,7 +312,7 @@ export class Fewer {
   }
 
   /** Each stalk and twig as simple as it can be, and the smallest ones go. */
-  private barest({ groups, simplifier, mesh }: Form, share: number): Uint32Array {
+  private barest({ groups, simplifier, mesh, seam }: Form, share: number): Uint32Array {
     let made = Uint32Array.from(groups.flatMap(({ levels }) => [...levels[0]!]));
     const most = Math.floor((made.length / 3) * share);
     for (const more of LOOSER) {
@@ -303,6 +320,8 @@ export class Fewer {
       const next = simplifier.to(made, this.size * LAST * more, most, 0, true);
       if (next.length < made.length) made = Uint32Array.from(next);
     }
+    // A border between two surfaces is held, and a rock with a long one stays too heavy. From far away it may move a little: with more, a house gets a waist.
+    if (seam && made.length / 3 > most) made = Uint32Array.from(simplifierOf(mesh, false).to(made, this.size * LAST * LOOSER[1]!, most, 0, true));
     // Then the pieces of which one sees the least go.
     const { of, count } = scrapsOf(mesh);
     const pieceOf = (at: number) => of[mesh.place[made[at]!]!]!;
@@ -343,7 +362,7 @@ export class Fewer {
     // Between two levels: as many as are wanted, and not a jump.
     const [more, less] = [level > 0 ? facesAt(level - 1) : 0, facesAt(level)];
     const part = more > less && this.errorOf(level) > idle ? Math.min(Math.max((wanted - less) / (more - less), 0), 1) : 0;
-    const lighter = new Map(this.forms.map((form) => [form, this.between(form, level, part)]));
+    const lighter = new Map(this.forms.map((form) => [form, shareOut(this.between(form, level, part), form.mesh, form.starts)]));
     return this.parts.map((whole, i) => {
       const kind = this.kinds[i];
       if (!kind) return picked(whole, Uint32Array.from({ length: whole.position.length / 3 }, (_, k) => k));
@@ -354,9 +373,7 @@ export class Fewer {
         const form = allowed.find((index) => index.length <= most) ?? allowed.at(-1)!;
         return thinOut(whole, mesh, form, scraps, Math.min(most / form.length, 1), this.size * LARGE);
       }
-      const { form, from, to } = kind;
-      const own = lighter.get(form)!.filter((corner) => corner >= from && corner < to);
-      return picked(whole, Uint32Array.from(own, (corner) => form.mesh.source[corner]!));
+      return sideWith(whole, kind.form.mesh, lighter.get(kind.form)![kind.side]!);
     });
   }
 

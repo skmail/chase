@@ -99,6 +99,8 @@ export const CATALOGUE = [
   { id: 'zebra-foal', object: 'zebra', preset: 'foal', settings: { headTurn: 0 }, ...HERD, moves: ['Walk', 'Trot', 'Gallop', 'Graze', 'Look around'] },
   { id: 'eagle', object: 'eagle', preset: 'golden', ...SMALL, moves: ['Soar', 'Flap'] },
   { id: 'duck', object: 'duck', preset: 'swimming', ...SMALL },
+  { id: 'egret', object: 'heron', preset: 'whiteEgret', ...SMALL, moves: ['Idle', 'Look around', 'Strike', 'Fly'] },
+  { id: 'heron', object: 'heron', preset: 'greyHeron', ...SMALL, moves: ['Idle', 'Look around', 'Strike', 'Fly'] },
   { id: 'frog', object: 'frog', preset: 'bullfrog', settings: { length: 0.2 }, ...SMALL, moves: ['Idle', 'Hop'] },
 
   // Only their two pictures are used, as the materials of the land.

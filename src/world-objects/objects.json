@@ -630,6 +630,46 @@
     }
   },
   {
+    "name": "heron",
+    "version": "1.0.0",
+    "family": "animals/birds",
+    "meta": {
+      "title": "Heron",
+      "description": "A tall wading bird with long thin legs, an S-shaped neck, a dagger bill and wide wings: egret, heron, stork, crane or flamingo; it stalks, strikes at fish, takes off, flies and glides.",
+      "tags": [
+        "egret",
+        "stork",
+        "crane",
+        "flamingo",
+        "ibis",
+        "wading-bird",
+        "flying",
+        "wetland"
+      ],
+      "where": [
+        "river",
+        "swamp",
+        "field",
+        "harbour"
+      ],
+      "era": [
+        "any"
+      ],
+      "role": [
+        "animal"
+      ],
+      "on": [
+        "ground",
+        "water"
+      ],
+      "size": {
+        "width": 0.67,
+        "height": 1.03,
+        "depth": 0.2
+      }
+    }
+  },
+  {
     "name": "ivy",
     "version": "1.0.0",
     "family": "nature/plants",

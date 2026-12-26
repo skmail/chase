@@ -7,6 +7,8 @@ import { CHARGE, POUNCE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
 import { beatAt, beatsAt, HEART, TWIG } from '../chase/heart.ts';
 import type { Runner } from '../chase/runner.ts';
+import { GROUP_STEP, groupOf } from '../life/herds.ts';
+import { SPECIES } from '../life/kinds.ts';
 import { breaksOutAt, LANE, PACE as HERD_PACE, RUN, runAfter, stampedesIn } from '../life/stampede.ts';
 import { hash, smooth } from '../world/noise.ts';
 import { fallOf, riverNear } from '../world/forms.ts';
@@ -74,6 +76,8 @@ const PUFF_AT = 2.6;
 
 /** Recordings of a breath that are air and not a thud. */
 const ALIKE: Partial<Record<TakeName, readonly number[]>> = { breath: [2] };
+/** Wings that are heard of one flock, the seconds between them, and how fast they beat: herons slowly, crows and ducks faster. */
+const FLOCK = { most: 5, apart: 0.13, gain: 0.26, beat: { ground: 0.95, water: 1.1, shallows: 0.68, air: 1 } } as const;
 /** The heart of the lion, the seconds to its second beat, and the part to which the rest of the wood goes down. */
 const BEAT = { gain: 0.3, second: 0.24, hush: 0.35 };
 
@@ -253,6 +257,7 @@ export class ChaseSound {
     const strike = this.hunter.falls;
     if (from < CHARGE + 4) this.planEntrance(from, until);
     this.planHerd(from, until);
+    this.planFlocks(from, until);
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
     this.play('breath', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4, after: this.wait(at) });
@@ -305,6 +310,23 @@ export class ChaseSound {
       if (at > until) return;
       this.play('paw-earth', this.lion.mouth, { gain: BEAT.gain, near: 6, echo: 0, rate: 0.6, after: this.wait(at) });
       this.play('paw-earth', this.lion.mouth, { gain: BEAT.gain * 0.6, near: 6, echo: 0, rate: 0.72, after: this.wait(at) + BEAT.second });
+    }
+  }
+
+  /** The wings of each flock at the moment when it flies up: a few birds near the way stand for all of them, and large ones beat lower. */
+  private planFlocks(from: number, until: number): void {
+    const { runner, height } = this.gazelle;
+    for (let cell = Math.floor(runner.s / GROUP_STEP) - 2; cell <= runner.s / GROUP_STEP + 3; cell++) {
+      const group = groupOf(cell);
+      const [id, birds] = group?.band.who[0] ?? [];
+      if (!group || !birds || !SPECIES.some((one) => one.id === id && one.climb > 0)) continue;
+      for (let one = 0; one < Math.min(birds / 3, FLOCK.most); one++) {
+        const at = group.fleeS / SPEED + 0.05 + one * FLOCK.apart + hash(one, cell, 47) * 0.08;
+        if (at <= from || at > until) continue;
+        const s = group.s + (hash(one, cell, 53) - 0.2) * 9;
+        const x = wayX(s) + group.d;
+        this.play('wings', { x, y: height(x, s) + 1.2, s }, { gain: FLOCK.gain, near: 7, echo: 0.5, rate: FLOCK.beat[group.band.on] + 0.12 * hash(one, cell, 59), after: this.wait(at) });
+      }
     }
   }
 

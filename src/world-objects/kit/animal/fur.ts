@@ -28,14 +28,29 @@ export interface Tress {
   sparse?: { point: number; root: Tint; begins?: number };
   /** The size of the drawing: 0.4 for the fine hair of a small animal. Its surface then has `metres: FUR_TILE * 0.4`. */
   size?: number;
+  /** Hair draws together to its end by this part of the width, and it begins in a point. 0.6 is much, and 0.9 is a sharp point. */
+  point?: number;
+  /** The colour of its end. */
+  tip?: Tint;
   strands: boolean;
+}
+
+/** Which piece of the drawing a tress of this length and width shows. */
+function bundleOf(long: number, width: number, size: number, isSparse: boolean, rng: Rng) {
+  // As it would be on a large animal.
+  const [far, area] = [long / size, (long * width) / size ** 2];
+  if (isSparse) return { isShort: false, shown: clamp(area * 230, 0.3, clamp(far / 0.24, 0.62, 0.985)), tile: SPARSE_TILE * size, wide: BUNDLES.width, tall: 1, left: rng.int(0, BUNDLES.long - 1) * BUNDLES.width, top: 0 };
+  // Short hair has its own bundles. Of the long ones it shows only the lower part, or the hairs would be pressed together.
+  const { long: count, width: wide, short } = BUNDLES;
+  if (area >= 0.0058) return { isShort: false, shown: clamp(far / 0.2, 0.62, 0.985), tile: FUR_TILE * size, wide, tall: 1, left: rng.int(0, count - 1) * wide, top: 0 };
+  return { isShort: true, shown: 0.96, tile: FUR_TILE * size, wide: short, tall: short, left: count * wide + rng.int(0, 1) * short, top: rng.int(0, 1 / short - 1) * short };
 }
 
 /**
  * A tress along a path. `out` is the normal of the body under each point. The tress lies flat on it and takes its light from there, so
  * many tresses together look like one soft form.
  */
-export function tress(hair: Skin, path: readonly V3[], out: readonly V3[], { width: wanted, thick, roll, tint = [1, 1, 1], lean, sparse, mottle = 1, size = 1, strands }: Tress, rng: Rng): void {
+export function tress(hair: Skin, path: readonly V3[], out: readonly V3[], { width: wanted, thick, roll, tint = [1, 1, 1], lean, sparse, mottle = 1, size = 1, point = 0, tip = tint, strands }: Tress, rng: Rng): void {
   hair.isHair = true;
   if (!strands) return lock(hair, path, out, [wanted, thick], rng, { roll, tint });
   // Wider than this, single hairs would be as thick as string.
@@ -44,15 +59,8 @@ export function tress(hair: Skin, path: readonly V3[], out: readonly V3[], { wid
   const way = path.map(() => 0);
   for (let i = 1; i <= last; i++) way[i] = way[i - 1]! + path[i]!.distanceTo(path[i - 1]!);
   const long = way[last]!;
-  // As it would be on a large animal.
-  const [far, area] = [long / size, (long * width) / size ** 2];
-  // Short hair has its own bundles. Of the long ones it shows only the lower part, or the hairs would be pressed together.
-  const isShort = !sparse && area < 0.0058;
-  const shown = isShort ? 0.96 : sparse ? clamp(area * 230, 0.3, clamp(far / 0.24, 0.62, 0.985)) : clamp(far / 0.2, 0.62, 0.985);
-  const tile = (sparse ? SPARSE_TILE : FUR_TILE) * size;
-  const [wide, tall] = isShort ? [BUNDLES.short, BUNDLES.short] : [BUNDLES.width, 1];
-  const left = isShort ? BUNDLES.long * BUNDLES.width + rng.int(0, 1) * wide : rng.int(0, BUNDLES.long - 1) * wide;
-  const top = isShort ? rng.int(0, 1 / tall - 1) * tall : 0;
+  const { isShort, shown, tile, wide, tall, left, top } = bundleOf(long, width, size, sparse !== undefined, rng);
+  const fits = point > 0 ? clamp((width / (wide * tile)) * 1.75) : 1;
   const turned = rng.chance(0.5);
   const shade = 1 + rng.range(-0.07, 0.07) * mottle;
   const begins = sparse?.begins ?? 0;
@@ -62,13 +70,16 @@ export function tress(hair: Skin, path: readonly V3[], out: readonly V3[], { wid
     const side = out[i]!.clone().cross(along);
     if (side.lengthSq() < 1e-6) side.set(along.y, along.z, along.x).cross(along);
     side.normalize().applyAxisAngle(along, roll);
-    const half = (width / 2) * (1 - (sparse?.point ?? 0) * t * t);
-    const [red, green, blue] = sparse ? sparse.root.map((skin, k) => mix(skin, tint[k]!, smooth(begins, begins + 0.6, t))) as [number, number, number] : tint;
+    const share = (1 - (sparse?.point ?? point) * t * t) * mix(1 - Math.min(point, 0.6) * 1.6, 1, smooth(0, 0.35, t));
+    const half = (width / 2) * share;
+    // Long hairs draw together. Short ones are too small for that: a narrow place shows fewer of them, as a narrow lock does.
+    const shows = 0.488 * (isShort ? share : fits);
+    const [red, green, blue] = sparse ? sparse.root.map((skin, k) => mix(skin, tint[k]!, smooth(begins, begins + 0.6, t))) as [number, number, number] : (tint.map((value, k) => mix(value, tip[k]!, smooth(0.25, 0.95, t))) as [number, number, number]);
     const dark = shade * mix(1 - (isShort || sparse ? 0.04 : 0.14) * mottle, 1, smooth(0, 0.5, t));
     return [1, -1].map((edge) => ({
       at: at.clone().addScaledVector(side, edge * half),
       normal: out[i]!.clone().addScaledVector(side, edge * 0.16).add(lean ?? NONE).normalize(),
-      uv: [(left + (edge > 0 === turned ? 0.012 : 0.988) * wide) * tile, (1 - top - mix(0.99 - shown, 0.99, t) * tall) * tile] as const,
+      uv: [(left + (0.5 + (edge > 0 === turned ? -shows : shows)) * wide) * tile, (1 - top - mix(0.99 - shown, 0.99, t) * tall) * tile] as const,
       tint: [red * dark, green * dark, blue * dark] as Tint,
     }));
   });

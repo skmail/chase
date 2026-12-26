@@ -3,6 +3,7 @@ import * as MATHS from "../../maths/index.ts";
 import { clipOf, type Pose } from "../rig.ts";
 import { LEGS } from "./bones.ts";
 import { down } from "./legs.ts";
+import { neckOf } from "./moves.ts";
 import { clamp, mix, smooth, type V3, vec } from "./skin.ts";
 import type { Bones, Leg, Move } from "./species.ts";
 
@@ -16,12 +17,14 @@ export interface Rest {
   thigh: number;
   /** 1 when the front legs lie on the ground from the elbow. */
   flat: number;
+  /** The height of the neck while it rests, as the setting of an animal has it: a low head that watches slowly from side to side. */
+  head?: number;
 }
 const AXIS = vec(0, 0, 1);
 const turnedBy = (angle: number) => new MATHS.Quaternion().setFromAxisAngle(AXIS, angle);
 
 /** The front leg: its foot stays in its place, or slides to the front on the ground until the lower leg lies down. */
-function frontLeg({ joints, turns, lengths: [a, b], shape: { foot } }: Leg, root: V3, flat: number, scale: number): readonly [number, number, number] {
+export function frontLeg({ joints, turns, lengths: [a, b], shape: { foot } }: Leg, root: V3, flat: number, scale: number): readonly [number, number, number] {
   const stands = joints[2].clone().divideScalar(scale);
   const reach = Math.sqrt(Math.max((a + b) ** 2 * 0.998 - (root.y - foot.fetlock) ** 2, 0));
   const way = vec(mix(stands.x - root.x, Math.max(reach, stands.x - root.x), flat), stands.y - root.y);
@@ -62,7 +65,7 @@ function tailOnGround({ list, tails }: Bones, root: V3, share: number, turn: num
   return pose;
 }
 
-export const rest = ({ seconds, pitch, sink, thigh, flat }: Rest): Move => (animal, legs, bones) => {
+export const rest = ({ seconds, pitch, sink, thigh, flat, head }: Rest): Move => (animal, legs, bones) => {
   const { species: { elbow, tail }, build: { legLength }, scale } = animal;
   const thick = tail.thick ?? 0.035;
   const pivots = bones.pivots.map((pivot) => pivot.clone().setZ(0));
@@ -93,6 +96,11 @@ export const rest = ({ seconds, pitch, sink, thigh, flat }: Rest): Move => (anim
     for (const name of ["pelvis", "back", "chest"]) pose[name] = { at: carry(restOf(name)), turn: body };
     // The neck takes the turn of the body back, so the animal still looks ahead.
     bones.neck.forEach(({ name }, i) => (pose[name] = { turn: turnedBy(angle * (1 - (0.94 * (i + 1)) / bones.neck.length)) }));
+    if (head !== undefined) {
+      const { neckRaise, headTurn } = animal.build;
+      const watched = Math.sin((t - 0.24) * Math.PI * 4) * 0.22;
+      Object.assign(pose, neckOf(animal, bones, { neckRaise: mix(neckRaise, Math.min(head, neckRaise), share), headTurn: mix(headTurn, watched, share) }, carry, body, t));
+    }
     for (const [i, leg] of legs.entries()) {
       const swing = leg.isFront ? angle * 0.35 : fold * share;
       const pivot = carry(pivots[i]!);

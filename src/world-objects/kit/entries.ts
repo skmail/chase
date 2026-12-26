@@ -93,6 +93,10 @@ export const LIBRARY: Entry[] = [
     load: async () => ({ ...((await import("../objects/ground/generator.ts")) as { default: AnyGenerator }).default, name: "ground", meta: {"title":"Ground","description":"A piece of ground with up to four of 28 kinds, from meadow and snow to cobbles, as a patch under one object or as tiles that join without an end.","tags":["earth","grass","sand","gravel","snow","terrain","floor","tile"],"where":["field","forest","desert","snow","garden"],"era":["any"],"role":["floor"],"on":["ground"],"size":{"width":4,"height":0.18,"depth":4}} }),
   },
   {
+    name: "heron", family: "animals/birds",
+    load: async () => ({ ...((await import("../objects/heron/generator.ts")) as { default: AnyGenerator }).default, name: "heron", meta: {"title":"Heron","description":"A tall wading bird with long thin legs, an S-shaped neck, a dagger bill and wide wings: egret, heron, stork, crane or flamingo; it stalks, strikes at fish, takes off, flies and glides.","tags":["egret","stork","crane","flamingo","ibis","wading-bird","flying","wetland"],"where":["river","swamp","field","harbour"],"era":["any"],"role":["animal"],"on":["ground","water"],"size":{"width":0.67,"height":1.03,"depth":0.2}} }),
+  },
+  {
     name: "ivy", family: "nature/plants",
     load: async () => ({ ...((await import("../objects/ivy/generator.ts")) as { default: AnyGenerator }).default, name: "ivy", meta: {"title":"Ivy and other climbers","description":"A climbing plant for any wall: ivy, vine, rose, wisteria or beans, with woody stems, layered leaves and hanging shoots.","tags":["climber","vine","wisteria","rose","creeper","wall","leaves"],"where":["garden","village","castle","forest"],"era":["any"],"role":["plant"],"on":["wall"],"size":{"width":2.81,"height":3.04,"depth":0.591}} }),
   },

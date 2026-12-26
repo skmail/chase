@@ -5,11 +5,12 @@ import { middleOf, shapeAnimal } from "./body.ts";
 import { LEGS } from "./bones.ts";
 import { down, fetlockOver } from "./legs.ts";
 import { clamp, mix, type Section, smooth, type V3, vec } from "./skin.ts";
+import { atPace } from "./pace.ts";
 import type { Animal, Bones, Build, Leg, Move, Pair } from "./species.ts";
 
 const AXIS = vec(0, 0, 1);
 const turnedBy = (angle: number) => new MATHS.Quaternion().setFromAxisAngle(AXIS, angle);
-const still = (point: V3) => point;
+export const still = (point: V3) => point;
 const wrap = (t: number) => t - Math.floor(t);
 
 export interface Gait {
@@ -37,14 +38,19 @@ export interface Gait {
   swing: readonly [front: number, hind: number];
   /** The neck: how far it goes to its height in this movement, that height, and how much it nods. */
   neck: readonly [to: number, height: number, nod: number];
+  /** How far the neck may go below its own height: the skin of a soft throat gives way only so far. Not given: as far as `neck` says. */
+  sinks?: number;
   /** The tail lifts in the wind. */
   tail: number;
   /** How far the foot rolls over its toe before it leaves the ground, 0.6 when nothing is said. A leg without room to fold rolls less. */
   roll?: number;
   /** The back bends in a gallop: how far the hips turn against the chest, in radians, and when they are furthest under the body. */
   flex?: Pair;
+  /** How much lower the body goes than it stands, in parts of the height. A leg that cannot fold further holds it up. */
+  crouch?: number;
 }
-const FRAMES = 32;
+/** Moments of one step. A foot that stands only for a short time needs more of them. */
+const framesOf = ({ stands }: Gait) => Math.max(32, Math.ceil(5 / stands / 4) * 4);
 /** The smallest angle between the two long bones of a leg. */
 const FOLDED = 1.15;
 /** From the root of a leg to its fetlock when it is folded. */
@@ -75,7 +81,8 @@ function footAt(gait: Gait, { isFront, shape, neutral: rest }: Leg, long: number
   // The foot leaves and comes down with the speed of the ground.
   const slope = -(ahead + behind) * Math.min((1 - stands) / stands, gait.fling);
   const x = (2 * u ** 3 - 3 * u * u + 1) * -behind + (u ** 3 - 2 * u * u + u) * slope + (-2 * u ** 3 + 3 * u * u) * ahead + (u ** 3 - u * u) * slope;
-  const high = gait.lift[n]! * long * Math.sin(Math.PI * u ** 0.8) ** 1.4;
+  // In a fast step the foot comes down steeply, or it would brush over the ground before it stands.
+  const high = gait.lift[n]! * long * Math.sin(Math.PI * u ** 0.8) ** mix(0.9, 1.4, smooth(0.1, 0.2, stands));
   const start = -roll * smooth(0.72, 1.12, 1);
   const tip = mix(start, -gait.tip[n]!, smooth(0, 0.34, u)) * (1 - smooth(0.4, 0.92, u)) + 0.12 * Math.sin(Math.PI * clamp((u - 0.7) / 0.3));
   return { fetlock: fetlockOver(vec(rest.x + x, ground + high), shape.foot, tip), tip, stands: false };
@@ -99,6 +106,7 @@ class Walker {
   private readonly legs: readonly Leg[];
   private readonly pivots: V3[];
   private readonly gait: Gait;
+  private readonly frames: number;
   /** The place in the back where it bends. */
   private readonly waist: V3;
   private readonly heights: { front: number[]; hind: number[] };
@@ -107,19 +115,20 @@ class Walker {
     this.animal = animal;
     this.legs = legs;
     this.gait = gait;
+    this.frames = framesOf(gait);
     this.waist = waist.clone().divideScalar(animal.scale);
     this.pivots = pivots.map((pivot) => pivot.clone().divideScalar(animal.scale));
     const heightsOf = (isFront: boolean) => {
-      const free = Array.from({ length: FRAMES }, (_, f) => {
-        const t = f / FRAMES;
+      const free = Array.from({ length: this.frames }, (_, f) => {
+        const t = f / this.frames;
         const rooms = legs.flatMap((leg, i) => (leg.isFront === isFront ? [this.roomOver(i, t)] : []));
         // The legs are springs: they give way under the body and then throw it up.
         const bounce = gait.bounce * -Math.cos((t - gait.lowest[isFront ? 0 : 1]) * Math.PI * 2 * gait.beats);
-        return Math.min(animal.drop + bounce, ...rooms);
+        return Math.min(animal.drop + bounce - (gait.crouch ?? 0), ...rooms);
       });
       // A leg that cannot fold any further holds the body up.
-      const held = free.map((_, f) => Math.max(...legs.flatMap((leg, i) => (leg.isFront === isFront ? [this.floorOver(i, f / FRAMES)] : []))));
-      return under(free, 2).map((rise, f) => Math.min(Math.max(rise, held[f]!), free[f]! + gait.bounce));
+      const held = free.map((_, f) => Math.max(...legs.flatMap((leg, i) => (leg.isFront === isFront ? [this.floorOver(i, f / this.frames)] : []))));
+      return under(free, 2).map((rise, f) => Math.min(Math.max(rise, held[f]!), free[f]! + gait.bounce + (gait.crouch ?? 0)));
     };
     this.heights = { front: heightsOf(true), hind: heightsOf(false) };
   }
@@ -163,7 +172,7 @@ class Walker {
 
   /** Rise of the body over the front and the hind legs. */
   risesAt(t: number): { front: number; hind: number } {
-    const at = ({ length, ...list }: number[]) => list[Math.round(wrap(t) * FRAMES) % length]!;
+    const at = ({ length, ...list }: number[]) => list[Math.round(wrap(t) * this.frames) % length]!;
     return { front: at(this.heights.front), hind: at(this.heights.hind) };
   }
 
@@ -198,7 +207,7 @@ const basisOf = ({ top, bottom, side }: Section): MATHS.Quaternion => {
 };
 
 /** Neck and head as the form itself has them: raised or in the grass, straight or turned to a side. */
-function neckOf(animal: Animal, bones: Bones, build: Partial<Build>, carry: (point: V3) => V3, turn: MATHS.Quaternion, t: number): Pose {
+export function neckOf(animal: Animal, bones: Bones, build: Partial<Build>, carry: (point: V3) => V3, turn: MATHS.Quaternion, t: number): Pose {
   const other = shapeAnimal(animal.species, { ...animal.build, ...build });
   const pose: Pose = Object.fromEntries(
     bones.neck.map(({ name, key }) => {
@@ -210,7 +219,7 @@ function neckOf(animal: Animal, bones: Bones, build: Partial<Build>, carry: (poi
 }
 
 /** The tail swings from its root, and its end comes later. */
-function tailOf({ tails }: Bones, swing: (late: number) => number, lift: number): Pose {
+export function tailOf({ tails }: Bones, swing: (late: number) => number, lift: number): Pose {
   return Object.fromEntries(
     tails.map((name, n) => {
       // However many bones it has, the whole tail moves the same.
@@ -220,16 +229,17 @@ function tailOf({ tails }: Bones, swing: (late: number) => number, lift: number)
   );
 }
 
-export const gait = (gait: Gait): Move => (animal, legs, bones) => {
+export const gait = (usual: Gait): Move => (animal, legs, bones, pace) => {
   const { build, scale } = animal;
+  // A larger animal takes slower steps.
+  const slower = usual.seconds * Math.sqrt((build.height * build.legLength) / usual.height);
+  const speedOf = (own: Gait, seconds: number) => ((own.front[0] + own.front[1]) * build.legLength * scale) / (own.stands * seconds);
+  const { gait, seconds } = pace ? atPace(usual, { speed: speedOf(usual, slower), seconds: slower }, pace) : { gait: usual, seconds: slower };
   const placeOf = (name: string) => vec(...bones.list.find((bone) => bone.name === name)!.at);
   const waist = placeOf("back");
   const walker = new Walker(animal, legs, bones.pivots, waist, gait);
   const [hip, breast] = [bones.pivots[2]!, bones.pivots[0]!];
-  // A larger animal takes slower steps.
-  const seconds = gait.seconds * Math.sqrt((build.height * build.legLength) / gait.height);
-  const speed = ((gait.front[0] + gait.front[1]) * build.legLength * scale) / (gait.stands * seconds);
-  return clipOf(bones.list, { seconds, frames: FRAMES, speed }, (t) => {
+  return clipOf(bones.list, { seconds, frames: framesOf(gait), speed: speedOf(gait, seconds) }, (t) => {
     const { front, hind } = walker.risesAt(t);
     const pitch = Math.atan2((front - hind) * scale, breast.x - hip.x);
     const body = turnedBy(pitch);
@@ -240,7 +250,9 @@ export const gait = (gait: Gait): Move => (animal, legs, bones) => {
     };
     const [to, high, nod] = gait.neck;
     // The head goes down when a front leg takes the weight. No animal runs with its nose in the grass.
-    const neckRaise = mix(Math.max(build.neckRaise, 0.4), high, to) - Math.cos((t - gait.lands[0] - gait.stands / 2) * Math.PI * 2 * gait.beats) * nod;
+    // The skin of the throat gives way only so far: a high head sinks a part of the way.
+    const own = Math.max(build.neckRaise, 0.4);
+    const neckRaise = Math.max(mix(own, high, to), own - (gait.sinks ?? 1)) - Math.cos((t - gait.lands[0] - gait.stands / 2) * Math.PI * 2 * gait.beats) * nod;
     const pose: Pose = {
       ...neckOf(animal, bones, { neckRaise: clamp(neckRaise), headTurn: build.headTurn * 0.4 }, carry, body, t),
       ...tailOf(bones, (late) => Math.sin((t - late) * Math.PI * 2) * 0.1, gait.tail),

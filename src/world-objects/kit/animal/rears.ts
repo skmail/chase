@@ -20,7 +20,7 @@ const AXIS = vec(0, 0, 1);
 const turnedBy = (angle: number) => new MATHS.Quaternion().setFromAxisAngle(AXIS, angle);
 
 /** Hip, hock and foot of a leg that stands still while the body moves. */
-function standing({ joints, turns, lengths: [a, b] }: Leg, root: V3, scale: number): readonly [number, number, number] {
+export function standing({ joints, turns, lengths: [a, b] }: Leg, root: V3, scale: number): readonly [number, number, number] {
   const way = joints[2].clone().divideScalar(scale).sub(root).setZ(0);
   const far = clamp(way.length(), Math.abs(a - b) + 0.01, (a + b) * 0.9998);
   const upper = Math.atan2(way.x, -way.y) - Math.acos(clamp((a * a + far * far - b * b) / (2 * a * far), -1, 1));

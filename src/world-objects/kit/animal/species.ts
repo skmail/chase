@@ -4,10 +4,11 @@
  * (-1 the belly line, 1 the back line). docs/animals.md says how to measure them.
  */
 import type * as MATHS from "../../maths/index.ts";
-import type { Bone, Clip, Hold, Pose } from "../rig.ts";
+import type { Bone, Clip, Hold, Plays, Pose } from "../rig.ts";
 import type { Tint } from "../shape.ts";
 import type { Limb, Place, Spine, V3 } from "./skin.ts";
 import type { SkullForm } from "./skull.ts";
+import type { Pace } from "./pace.ts";
 
 /** Two numbers that belong together. */
 export type Pair = readonly [number, number];
@@ -244,6 +245,8 @@ export interface Animal {
   keys: { withers: number; chest: number; poll: number; nose: number };
   /** A place on the head: how far along it, from poll (0) to nose (1), as a section number. */
   headKey: (along: number) => number;
+  /** The movements that somebody asked for. Without it the animal has all of its species. */
+  plays?: Plays;
 }
 
 export interface Leg extends Limb {
@@ -279,4 +282,5 @@ export interface Bones {
   hanging?: (t: number, turn: MATHS.Quaternion) => Pose;
 }
 
-export type Move = (animal: Animal, legs: readonly Leg[], bones: Bones) => Clip;
+/** `pace` is only for steps. What stays in its place just takes another time. */
+export type Move = (animal: Animal, legs: readonly Leg[], bones: Bones, pace?: Pace) => Clip;
