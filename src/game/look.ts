@@ -36,7 +36,7 @@ const MARSH: Look = {
 const TWILIGHT: Look = {
   sunYaw: 0.1, sunPitch: 0.45,
   zenith: [0.035, 0.07, 0.18], horizon: [0.09, 0.17, 0.33], sunHaze: [0.2, 0.26, 0.42], sun: [0.7, 0.75, 0.9], depth: [0.03, 0.05, 0.1],
-  sunLight: [0.42, 0.62, 1.15], bounce: [0.03, 0.05, 0.08],
+  sunLight: [0.75, 1.05, 1.8], bounce: [0.09, 0.14, 0.22],
   haze: 150, mist: 1.4, mistHigh: 2.4, roof: 0.9, leafLight: 0.8, wind: 0.2, exposure: 1.35,
 };
 
