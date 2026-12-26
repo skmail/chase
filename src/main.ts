@@ -12,7 +12,7 @@ import { FrameLoop } from './engine/loop/frame-loop.ts';
 import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
 import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
-import { START } from './game/chase/entrance.ts';
+import { START } from './game/chase/entrance-times.ts';
 import type { Manifest } from './game/objects/baked-file.ts';
 import { ChaseSound, ECHOES, readSounds } from './game/sound/chase-sound.ts';
 import type { Jobs } from './jobs/registry.ts';

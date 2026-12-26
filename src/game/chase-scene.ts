@@ -1,15 +1,16 @@
 import { JOINT } from '../engine/animation/skeleton.ts';
 import type { Camera } from '../engine/camera/camera.ts';
 import type { Renderer } from '../engine/render/renderer.ts';
-import { writeLook } from '../engine/render/look.ts';
+import { EXPOSURE, writeLook } from '../engine/render/look.ts';
 import { Chase } from './chase/chase.ts';
 import { chaseCar } from './chase/chase-car.ts';
-import { entranceCamera, focusAt, looksUpAt, standingAt } from './chase/entrance.ts';
+import { creepingAt, entranceCamera, focusAt, irisAt, looksUpAt, standingAt } from './chase/entrance.ts';
+import { calmMood, lateAside, lateUp, setMood } from './chase/attention.ts';
 import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
 import { drawGroundPictures, GROUND_KINDS, makeFlatPipeline } from './land/ground-pictures.ts';
-import { Ground, makeGroundPipelines, type GroundPipelines } from './land/ground.ts';
 import { Falls, makeFallPipelines, type FallPipelines } from './land/falls.ts';
+import { Ground, makeGroundPipelines, type GroundPipelines } from './land/ground.ts';
 import { LandView, worldLayout } from './land/land-view.ts';
 import { makeThingPipelines, Things, type LoadedThing, type ThingPipelines } from './land/things.ts';
 import { LEVELS } from './land/things.wgsl.ts';
@@ -18,6 +19,7 @@ import { LOOKS } from './look.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
+import { faceIn, writeFace, type Face } from './render/face.ts';
 import { Standing } from './render/standing.ts';
 import { Flecks, makeFleckPipelines, type FleckPipelines } from './render/flecks.ts';
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
@@ -62,22 +64,26 @@ export class ChaseScene {
   private readonly lion: Actor;
   private readonly gazelle: Actor;
   private readonly animals: Animals;
+  private readonly face: Face;
+  private readonly mood = calmMood();
+  private readonly late = { aside: 0, up: 0 };
   /** The gazelle while it grazes. */
   private readonly grazing: Standing;
   private readonly ring: ChunkRing;
   private land: LandView | undefined;
   private life: Life | undefined;
   private flecks: Flecks | undefined;
+  private falls: Falls | undefined;
   /** Pieces of land that came before the life was loaded. */
   private readonly early: Chunk[] = [];
 
-  private falls: Falls | undefined;
   constructor(given: SceneParts) {
     const { device, pipelines, makeLand } = given;
     this.given = given;
     this.chase = new Chase({ lion: bonesOf(this.file('lion')), gazelle: bonesOf(this.file('gazelle')) }, { wayX, height: heightAt });
-    this.lion = new Actor(this.chase.lion.pose);
-    this.gazelle = new Actor(this.chase.gazelle.pose);
+    this.lion = new Actor(this.chase.lion.pose, true);
+    this.gazelle = new Actor(this.chase.gazelle.pose, false);
+    this.face = faceIn(this.chase.lion.pose.bones, 1);
     this.grazing = new Standing(this.file('gazelle'));
     this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle]);
     this.ring = new ChunkRing(async (number) => {
@@ -139,14 +145,16 @@ export class ChaseScene {
     if (this.watch === chaseCar) entranceCamera(camera, chase);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
+    this.feel();
     this.graze();
     this.life!.at(chase.seconds, camera);
     this.flecks!.at(chase, camera);
+    this.falls!.at(camera);
     this.focus(camera);
     land!.see(camera, chase, chase.seconds);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
+    look[EXPOSURE] *= irisAt(chase.seconds);
   }
-    this.falls!.at(camera);
 
   private graze(): void {
     const { seconds, gazelle: { pose } } = this.chase;
@@ -177,9 +185,12 @@ export class ChaseScene {
 
   /** The face of the lion. */
   private feel(): void {
-    const { seconds, lion: { phase }, gap } = this.chase;
-    setMood(this.mood, { seconds, runs: 1 - creepingAt(seconds), phase, gap });
-    writeFace(this.animals.bones, 0, { face: LION_FACE, mood: this.mood });
+    const { seconds, lion, gap } = this.chase;
+    setMood(this.mood, { seconds, runs: 1 - creepingAt(seconds), phase: lion.phase, gap });
+    const creeps = creepingAt(seconds);
+    this.late.aside = lateAside(seconds) * creeps + lion.lateAt(lion.s) * (1 - creeps) * 0.6;
+    this.late.up = lateUp(seconds) * creeps;
+    writeFace(this.animals.bones, 0, { face: this.face, mood: this.mood, late: this.late });
   }
 
   private put(number: number, actor: Actor, { pose, x, y, s }: Runner, { position }: Camera): void {

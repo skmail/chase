@@ -5,8 +5,8 @@ import type { Land } from './runner.ts';
 import { diveOf, SPEED } from './story.ts';
 
 /** Seconds that a dive takes longer than it should, and the metres of the way in which time stretches. */
-const LONGER = 0.6;
-const WIDE = 15;
+const LONGER = 0.5;
+const WIDE = 20;
 
 /** The place of the dive that is nearest, made again only when it is another one. */
 class Nearest {

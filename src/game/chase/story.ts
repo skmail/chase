@@ -24,7 +24,17 @@ const GAPS = [[-60, 2.5], [-42, 1.25], [-LUNGE, 0.42], [-13, 2.2], [0, 3.6], [20
 
 /** The lion comes from between the trees at the start: metres to the side of where it will run. */
 export const FROM_TREES = -6.2;
-export const sneakAt = (s: number): number => (s < 0 ? 0 : FROM_TREES * smooth(92, 60, s));
+export function sneakAt(s: number): number {
+  if (s < 0 || s > 92) return 0;
+  // It goes from trunk to trunk: around one on the left, one on the right, and one on the left again.
+  const weaves = 0.8 * Math.sin(((s - 52) / 9) * Math.PI * 2) * smooth(49.5, 53, s) * smooth(69, 64, s);
+  return FROM_TREES * smooth(92, 60, s) + weaves;
+}
+/** The trunks that it uses as cover, and ferns that it goes through. */
+export const COVER: readonly { id: string; s: number; d: number; size: number }[] = [
+  { id: 'forest-oak', s: 54.3, d: -7.55, size: 0.85 }, { id: 'forest-oak', s: 58.6, d: -5.35, size: 0.8 }, { id: 'forest-oak', s: 63.4, d: -7.6, size: 0.95 },
+  { id: 'fern', s: 53.6, d: -4.9, size: 1 }, { id: 'fern', s: 55.6, d: -6.6, size: 0.9 }, { id: 'fern', s: 60.2, d: -5.5, size: 1.05 }, { id: 'fern', s: 61.6, d: -7.6, size: 1.1 }, { id: 'fern', s: 65.2, d: -4.6, size: 1 }, { id: 'fern', s: 67.4, d: -6.3, size: 0.9 },
+];
 
 export type Who = keyof typeof CUTS;
 

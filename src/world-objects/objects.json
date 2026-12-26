@@ -229,7 +229,7 @@
   },
   {
     "name": "deer",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "family": "animals/wild",
     "meta": {
       "title": "Deer",
@@ -592,7 +592,7 @@
   },
   {
     "name": "lion",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "family": "animals/wild",
     "meta": {
       "title": "Lion",

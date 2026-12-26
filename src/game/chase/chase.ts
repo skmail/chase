@@ -2,7 +2,8 @@ import type { Bone } from '../../engine/animation/skeleton.ts';
 import { GAZELLE, LION } from './build.ts';
 import { Runner, type Land } from './runner.ts';
 import { wayAfter } from './dive.ts';
-import { BEGIN, creepingAt, entranceOf, stalkOf } from './entrance.ts';
+import { BEGIN } from './entrance-times.ts';
+import { creepingAt, entranceOf, stalkOf } from './entrance.ts';
 import { apartAt, SPEED, type Who } from './story.ts';
 
 /** Where an animal is at a moment, also one that comes later. */

@@ -5,6 +5,7 @@ import { mix, smooth } from '../world/noise.ts';
 import { LEGS, type Build, type LegName } from './build.ts';
 import { Climb } from './dive.ts';
 import { ramp, Rhythm } from './rhythm.ts';
+import { headAside, headUp } from './attention.ts';
 import { besideAt, glanceAt, SPEED, type Who } from './story.ts';
 
 const TURN = Math.PI * 2;
@@ -92,6 +93,9 @@ export class Runner {
   /** The same for a foot that stands at a place of its way. */
   private under(way: number): number { return this.climb?.under(this.wayAt(way), way) ?? 0; }
 
+  /** Radians to the left by which the ends of the mane are behind in a turn. */
+  lateAt(s: number): number { return this.headingAt(s - 1.6) - this.headingAt(s + 0.6); }
+
   private headingAt(s: number): number { return Math.atan2(1, (this.wayAt(s + 0.35) - this.wayAt(s - 0.35)) / 0.7); }
 
   /** Radians to the right: what a turn at this speed needs. The body is slower than the way, so it takes the mean of some metres. */
@@ -102,12 +106,17 @@ export class Runner {
     return this.build.mostLean * Math.tanh(wanted / this.build.mostLean);
   }
 
-  /** What moves while it creeps or stands: the end of the tail twitches, and the head searches a little. */
+  /** What moves while it creeps or stands: the end of the tail twitches, and the head goes where the eyes look. */
   idle(seconds: number): void {
-    const { pose, spine: { tail, head } } = this;
+    const { pose, build, spine: { tail, head, neck } } = this;
     const twitch = Math.max(Math.sin(seconds * 1.3), 0) ** 6;
     for (let i = 1; i < tail.length; i++) pose.bend(tail[i], (0.05 + 0.3 * twitch * (i / tail.length)) * Math.sin(seconds * 2.6 - i * 0.7), 0, 0.05 + 0.06 * Math.sin(seconds * 0.9 - i * 0.5));
-    pose.bend(head, 0.05 * Math.sin(seconds * 0.6), 0, this.build.neck.head - this.build.neck.low + 0.03 * Math.sin(seconds * 0.8 + 1));
+    const aside = -headAside(seconds) + 0.012 * Math.sin(seconds * 0.6);
+    const up = headUp(seconds) + 0.012 * Math.sin(seconds * 2.3);
+    // The neck carries most of a turn, so the mane goes with the head in one form.
+    const share = 0.68 / neck.length;
+    for (const joint of neck) pose.bend(joint, aside * share, 0, build.neck.low / neck.length + up * share);
+    pose.bend(head, aside * 0.32, 0, build.neck.head - build.neck.low + up * 0.32);
   }
 
   /** `pace`: the part of the full speed that it has. It leans only as much as that needs. */

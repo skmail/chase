@@ -1,4 +1,5 @@
 /** Runs in the browser of `bun run bake`: builds one object of the catalogue in all its levels, and hands the finished file to the runner. */
+import type { Bone } from '../../src/engine/animation/skeleton.ts';
 import { CATALOGUE, type ObjectOrder } from '../../src/game/objects/catalogue.ts';
 import { BakedWriter, type BakedPart, type BakedSurface, type BakedTexture } from '../../src/game/objects/baked-file.ts';
 import { createPackedWorld, type PackedObject } from '../../src/world-objects/pack/world.ts';
@@ -15,18 +16,32 @@ function textureOf(writer: BakedWriter, texture: unknown): BakedTexture {
   return { format, size, mips: levels.map(({ data, bytesPerRow, size: side }) => ({ blob: writer.add(data), bytesPerRow, size: side })) };
 }
 
-function partOf(writer: BakedWriter, part: PackedObject['parts'][number], withThin: boolean): BakedPart {
+/** Where the low corner of a part has its place to the side, in the numbers of `part`. */
+const LOW_SIDE = 22;
+
+/** An animal turns and steps around its spine. The library puts the middle of the whole form there, and a mane that hangs to one side moves that. `aside`: metres from the middle to the spine. */
+function straighten({ matrices, skeleton }: Pick<PackedObject, 'matrices' | 'skeleton'>, aside: number): Bone[] {
+  const m = matrices!;
+  // Each bone brings a corner from the form at rest to its place: both move by the same way.
+  for (let o = 0; o < m.length; o += 12) {
+    for (let row = 0; row < 3; row++) m[o + row * 4 + 3] += m[o + row * 4 + 2] * aside - (row === 2 ? aside : 0);
+  }
+  return skeleton.map((bone) => ({ ...bone, at: [bone.at[0], bone.at[1], bone.at[2] - aside] as const }));
+}
+
+function partOf(writer: BakedWriter, part: PackedObject['parts'][number], { withThin, aside }: { withThin: boolean; aside: number }): BakedPart {
   const { info, indices } = part;
   const add = (buffer: unknown) => (buffer ? writer.add(bytesOf(buffer)) : null);
   const bytes = indices && bytesOf(indices.buffer);
   const list = bytes && (indices.format === 'uint16' ? new Uint16Array(bytes.buffer, 0, info.indices) : new Uint32Array(bytes.buffer, 0, info.indices));
-  const box = bytesOf(part.part);
+  const box = bytesOf(part.part).slice();
+  new Float32Array(box.buffer)[LOW_SIDE] -= aside;
   const thin = withThin && !info.strands
     ? thinnessOf({ corners: numbers(part.corners), records: part.records ? numbers(part.records) : null, indices: list, part: new Float32Array(box.buffer, 0, box.byteLength / 4), count: info.indices })
     : null;
   return {
     name: info.name, strands: info.strands, leaves: info.leaves, doubleSided: info.doubleSided, count: info.indices, surface: part.surface,
-    part: add(part.part)!, corners: add(part.corners)!, tints: add(part.tints)!, records: add(part.records), holds: add(part.holds), thin: thin && writer.add(thin),
+    part: writer.add(box), corners: add(part.corners)!, tints: add(part.tints)!, records: add(part.records), holds: add(part.holds), thin: thin && writer.add(thin),
     pattern: part.pattern ? textureOf(writer, part.pattern) : null, indices: bytes && { blob: writer.add(bytes), format: indices.format },
   };
 }
@@ -46,10 +61,12 @@ async function bake(order: ObjectOrder): Promise<{ bytes: Uint8Array; about: str
     surfaces[surface] ??= { first: textureOf(writer, first), second: textureOf(writer, second), palette: textureOf(writer, palette), cover: cover && textureOf(writer, cover), how: writer.add(bytesOf(how)) };
   }
   const [{ min, max, matrices, skeleton, moves: clips, boneCount }] = built;
-  const levels = built.map(({ triangles, parts }) => ({ triangles, parts: parts.filter(({ info }) => info.indices > 0).map((part) => partOf(writer, part, matrices !== null)) }));
+  const aside = matrices ? skeleton[0].at[2] : 0;
+  const bones = matrices && straighten({ matrices, skeleton }, aside);
+  const levels = built.map(({ triangles, parts }) => ({ triangles, parts: parts.filter(({ info }) => info.indices > 0).map((part) => partOf(writer, part, { withThin: matrices !== null, aside })) }));
   const bytes = await writer.finish({
-    id: order.id, min: min as [number, number, number], max: max as [number, number, number], levels, surfaces,
-    rig: matrices && { boneCount, skeleton: [...skeleton], moves: clips, matrices: writer.add(matrices) },
+    id: order.id, min: [min[0], min[1], min[2] - aside], max: [max[0], max[1], max[2] - aside], levels, surfaces,
+    rig: matrices && { boneCount, skeleton: bones!, moves: clips, matrices: writer.add(matrices) },
   });
   world.close();
   const size = [0, 1, 2].map((k) => (max[k] - min[k]).toFixed(2)).join(' x ');

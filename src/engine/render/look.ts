@@ -39,6 +39,9 @@ export const LOOK_FLOATS = 32;
 const THIRDS = ['zenith', 'horizon', 'sunHaze', 'sun', 'depth', 'sunLight', 'bounce'] as const;
 const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as const;
 
+/** Where the exposure lies in the numbers of `writeLook`. */
+export const EXPOSURE = 3;
+
 /** Writes the mean of some looks. `parts` say how much of each: their sum is 1. `floor`: height of the ground relative to the camera. */
 export function writeLook(out: Float32Array, looks: readonly Look[], parts: ArrayLike<number>, floor: number): void {
   out.fill(0);
@@ -51,7 +54,7 @@ export function writeLook(out: Float32Array, looks: readonly Look[], parts: Arra
     out[0] -= Math.sin(look.sunYaw) * flat * part;
     out[1] += Math.sin(look.sunPitch) * part;
     out[2] -= Math.cos(look.sunYaw) * flat * part;
-    out[3] += look.exposure * part;
+    out[EXPOSURE] += look.exposure * part;
     for (let k = 0; k < THIRDS.length; k++) {
       const color = look[THIRDS[k]];
       const o = 4 + k * 4;
