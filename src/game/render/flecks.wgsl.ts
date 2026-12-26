@@ -94,7 +94,7 @@ fn sheet(place: vec3f, corner: vec2f, size: f32, light: vec4f, form: f32) -> Fle
     let drift = (1.0 - exp(-age * 4.5)) / 4.5;
     let speed = vec3f(cos(turn), 0.75 + luck.w * 1.1, sin(turn)) * (0.5 + luck.y * 1.1) - ahead * (0.7 + more.x * 1.4);
     let at = burst.place.xyz + vec3f(0.0, 0.05, 0.0) + speed * drift * strength * 2.1 + vec3f(0.3, 0.1, 0.0) * look.wind * age;
-    let earth = spot.shares.x * vec3f(0.16, 0.12, 0.08) + spot.shares.y * vec3f(0.55, 0.4, 0.22) + spot.shares.z * vec3f(0.4, 0.25, 0.17) + spot.twilight * vec3f(0.1, 0.1, 0.12);
+    let earth = spot.shares.x * vec3f(0.16, 0.12, 0.08) + spot.shares.y * vec3f(0.5, 0.41, 0.3) + spot.shares.z * vec3f(0.4, 0.25, 0.17) + spot.twilight * vec3f(0.1, 0.1, 0.12);
     // In the shade it is only a little brighter than the ground, and it shines when it flies up into the sun.
     let light = earth * (sky * vec3f(1.08, 1.02, 0.92) + sun * 0.7);
     let size = mix(0.08, 0.5 + dusty * 0.35 + more.y * 0.3, sqrt(t)) * (0.6 + 0.5 * strength);
@@ -121,7 +121,7 @@ fn sheet(place: vec3f, corner: vec2f, size: f32, light: vec4f, form: f32) -> Fle
     if (isLight) {
       drag = 3.4;
       size *= 1.6;
-      color = mix(vec3f(0.3, 0.17, 0.05), vec3f(0.72, 0.52, 0.25), spot.shares.y);
+      color = mix(vec3f(0.3, 0.17, 0.05), vec3f(0.66, 0.54, 0.36), spot.shares.y);
       speed *= 1.35;
     }
     color *= sky + sun * 0.5;

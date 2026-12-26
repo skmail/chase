@@ -383,7 +383,9 @@ fn bladeAt(in: Leafy) -> Blade {
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
-  let warm = color * vec3f(0.92, 1.22, 0.4) + vec3f(0.006, 0.008, 0.001);
+  // Only the green of a living leaf filters the light. Dry straw lets it through as it is.
+  let living = smoothstep(0.92, 1.05, color.g / (color.r + 0.001));
+  let warm = color * mix(vec3f(1.0, 0.94, 0.8), vec3f(0.92, 1.22, 0.4), living) + vec3f(0.006, 0.008, 0.001) * living;
   let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + in.sky) + lampOf(color, in.traits.z) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.traits.w)
     // The skin of a leaf is wax. A card has two sides, and the one that we see has the gloss.
     + waxed(normal, in, sun);

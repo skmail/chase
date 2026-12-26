@@ -40,8 +40,8 @@ const RED = { rock: 'red sandstone', moss: 0, crust: 0.1, damp: 0, stains: 0.6, 
 
 export const CATALOGUE = [
   { id: 'lion', object: 'lion', preset: 'lion', settings: { headTurn: 0, dust: 0.1, muscle: 1, bodyLength: 0.87, belly: 0.3, chest: 1.03, legLength: 1.15, maneFall: 0.2, neckRaise: 0.6, maneMany: 1.8, maneCheeks: 0.85, maneNeck: 1.15, maneBreast: 0.4, maneCrown: 1.05, shoulders: 0, elbows: 0, maneCurl: 0.7, maneWild: 0.16, maneDark: 0.72, maneFront: '#94703f', maneBack: '#3a2a20', mask: 1.2, pale: 0.45, saddle: 0.45, cloud: 0.25, coat: '#a5764a', light: '#cdab7c', dark: '#5f4a34', nose: '#7a4c44', eye: '#b5782a', eyeOpen: 1.1, eyeSize: 1.4, pupil: 0.86, earSize: 0.95, whiskers: 0.6, bellyMane: 0 }, levels: [130000], density: 4096, resolution: 2048, moves: ['Run', 'Bound', 'Trot'] },
-  { id: 'lioness', object: 'lion', preset: 'lioness', settings: { headTurn: 0, dust: 0.1, muscle: 0.95, bodyLength: 0.88, belly: 0.25, chest: 1, legLength: 1.15, neckRaise: 0.6, mask: 1.1, pale: 0.45, saddle: 0.4, cloud: 0.25, coat: '#ad865f', light: '#cdab7c', dark: '#6b553d', nose: '#7a4c44', eye: '#b5782a', eyeOpen: 1.1, eyeSize: 1.4, pupil: 0.86, earSize: 0.95, whiskers: 0.6 }, levels: [60000], density: 2048, resolution: 2048, moves: ['Run', 'Bound', 'Trot'] },
-  { id: 'cub', object: 'lion', preset: 'cub', settings: { headTurn: 0, dust: 0.05, legLength: 1, spots: 0.7, coat: '#b48d64', light: '#d8b98c', dark: '#73593f', eye: '#8d7a4a', whiskers: 0.5 }, levels: [24000], density: 2048, resolution: 1024, moves: ['Run'] },
+  { id: 'lioness', object: 'lion', preset: 'lioness', settings: { headTurn: 0, dust: 0.1, muscle: 0.95, bodyLength: 0.88, belly: 0.25, chest: 1, legLength: 1.15, neckRaise: 0.6, mask: 1.1, pale: 0.45, saddle: 0.4, cloud: 0.25, coat: '#ab8a6c', light: '#d2b993', dark: '#6f5a48', nose: '#7a4c44', eye: '#b5782a', eyeOpen: 1.1, eyeSize: 1.4, pupil: 0.86, earSize: 0.95, whiskers: 0.6 }, levels: [60000], density: 2048, resolution: 2048, moves: ['Run', 'Bound', 'Trot'] },
+  { id: 'cub', object: 'lion', preset: 'cub', settings: { headTurn: 0, dust: 0.05, legLength: 1, spots: 0.7, coat: '#b19072', light: '#d6c1a6', dark: '#6d5a4c', eye: '#8d7a4a', whiskers: 0.5 }, levels: [24000], density: 2048, resolution: 1024, moves: ['Run'] },
   { id: 'gazelle', object: 'deer', preset: 'hind', settings: { height: 0.92, bodyLength: 0.94, chest: 0.85, belly: 0, muscle: 0.8, neckLength: 1.1, neckThickness: 0.68, headSize: 0.98, headTurn: 0, earLength: 0.2, antlerSize: 0.42, tines: 1, antlerSpread: 0.45, antlerCurve: 0.55, antlerThickness: 0.9, legLength: 1.2, legThickness: 0.85, tailLength: 0.16, coat: '#b98a57', neck: '#b58d60', pale: '#efe3cd', antler: '#4a3f36', hoof: '#221c18', backLine: 0.35, rump: 1 }, levels: [36000], density: 2048, resolution: 1024, moves: ['Leap', 'Trot', 'Graze', 'Look around'] },
 
   { id: 'forest-oak', object: 'any-tree', preset: 'oak', settings: { height: 21, width: 0.72, clear: 0.42, girth: 0.05, crook: 0.6, bark: '#6e5238' }, seed: 3, ...TREE },
@@ -62,7 +62,7 @@ export const CATALOGUE = [
   { id: 'stump', object: 'tree-stump', preset: 'largeOldRoots', ...ROCK },
 
   { id: 'acacia', object: 'any-tree', preset: 'acacia', settings: { foliage: '#7c7a35' }, seed: 2, ...TREE },
-  { id: 'gold-grass', object: 'grass-clump', preset: 'dry', settings: { height: 0.95, heads: 26, head: 'panicle', headHeight: 1.45, tillers: 90, leaf: '#b3924c', straw: '#cfae6c' }, ...PLANT },
+  { id: 'gold-grass', object: 'grass-clump', preset: 'dry', settings: { height: 0.95, heads: 26, head: 'panicle', headHeight: 1.45, tillers: 90, leaf: '#94895f', straw: '#c0b291' }, ...PLANT },
   { id: 'field-rock', object: 'boulder', preset: 'slab', settings: { rock: 'sandstone', moss: 0, lichen: 0.4 }, ...ROCK },
 
   { id: 'perch-moss', object: 'boulder', preset: 'slab', settings: { ...PERCH, moss: 0.5, lichen: 0.5 }, ...ROCK, levels: [9000, 2200, 500] },

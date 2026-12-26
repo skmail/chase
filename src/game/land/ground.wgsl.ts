@@ -242,7 +242,7 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
 
   let up = normalize(in.normal);
   // Far away the single blades are too small to see: the land itself has the colour of its grass, in tufts and in broad waves.
-  let straw = vec3f(0.6, 0.39, 0.15) * (0.42 + 0.55 * patches(in.place.xz, 1.5) + 0.35 * broad);
+  let straw = vec3f(0.5, 0.4, 0.275) * (0.42 + 0.55 * patches(in.place.xz, 1.5) + 0.35 * broad);
   soil.color = mix(soil.color, straw, spot.shares.y * mix(0.72, 1.0, smoothstep(8.0, 48.0, far)));
   // Stones and wet gravel lie at the edge of all water that is not in the marsh.
   let bank = smoothstep(-0.55, -0.02, spot.water - spot.height + (wide - 0.5) * 0.45) * (1.0 - spot.shares.w);
