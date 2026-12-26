@@ -9,6 +9,9 @@ import type { PackedPart } from './packed-object.ts';
 const HEAD_FLOATS = 4;
 const ACTOR_FLOATS = ACTOR_BONES * BONE_FLOATS;
 
+/** Where the bones of an actor begin in the list. */
+export const actorStart = (actor: number): number => HEAD_FLOATS + actor * ACTOR_FLOATS;
+
 export interface AnimalPipelines { skin: GPURenderPipeline; patterned: GPURenderPipeline; eye: GPURenderPipeline; hair: GPURenderPipeline; skinShadow: GPURenderPipeline; hairShadow: GPURenderPipeline; bones: GPUBindGroupLayout }
 
 export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, world }: Record<'frame' | 'packed' | 'world', GPUBindGroupLayout>): Promise<AnimalPipelines> {

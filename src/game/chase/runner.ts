@@ -102,7 +102,16 @@ export class Runner {
     return this.build.mostLean * Math.tanh(wanted / this.build.mostLean);
   }
 
-  run(s: number): void {
+  /** What moves while it creeps or stands: the end of the tail twitches, and the head searches a little. */
+  idle(seconds: number): void {
+    const { pose, spine: { tail, head } } = this;
+    const twitch = Math.max(Math.sin(seconds * 1.3), 0) ** 6;
+    for (let i = 1; i < tail.length; i++) pose.bend(tail[i], (0.05 + 0.3 * twitch * (i / tail.length)) * Math.sin(seconds * 2.6 - i * 0.7), 0, 0.05 + 0.06 * Math.sin(seconds * 0.9 - i * 0.5));
+    pose.bend(head, 0.05 * Math.sin(seconds * 0.6), 0, this.build.neck.head - this.build.neck.low + 0.03 * Math.sin(seconds * 0.8 + 1));
+  }
+
+  /** `pace`: the part of the full speed that it has. It leans only as much as that needs. */
+  run(s: number, pace = 1): void {
     const { rhythm, build } = this;
     this.s = s;
     rhythm.at(s);
@@ -112,7 +121,7 @@ export class Runner {
     this.y = this.land.height(this.x, s) + this.raised(s);
     this.yaw = this.headingAt(s);
     // It leans into a turn a little before it: the body falls to the inside, and the feet follow.
-    this.lean = (this.leanAt(s - 0.4) + this.leanAt(s + 0.9) * 2) / 3;
+    this.lean = ((this.leanAt(s - 0.4) + this.leanAt(s + 0.9) * 2) / 3) * pace * pace;
     this.setGround();
     this.bendBody(rhythm.high(s), rhythm.lunge(s));
     for (const leg of LEGS) this.step(leg, strides);

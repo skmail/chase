@@ -4,6 +4,7 @@ import type { Renderer } from '../engine/render/renderer.ts';
 import { writeLook } from '../engine/render/look.ts';
 import { Chase } from './chase/chase.ts';
 import { chaseCar } from './chase/chase-car.ts';
+import { entranceCamera, focusAt, looksUpAt, standingAt } from './chase/entrance.ts';
 import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
 import { drawGroundPictures, GROUND_KINDS, makeFlatPipeline } from './land/ground-pictures.ts';
@@ -16,6 +17,7 @@ import { LOOKS } from './look.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
+import { Standing } from './render/standing.ts';
 import { Flecks, makeFleckPipelines, type FleckPipelines } from './render/flecks.ts';
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
 import { MOST_THINGS, type Chunk } from './world/chunk-job.ts';
@@ -58,6 +60,8 @@ export class ChaseScene {
   private readonly lion: Actor;
   private readonly gazelle: Actor;
   private readonly animals: Animals;
+  /** The gazelle while it grazes. */
+  private readonly grazing: Standing;
   private readonly ring: ChunkRing;
   private land: LandView | undefined;
   private life: Life | undefined;
@@ -71,6 +75,7 @@ export class ChaseScene {
     this.chase = new Chase({ lion: bonesOf(this.file('lion')), gazelle: bonesOf(this.file('gazelle')) }, { wayX, height: heightAt });
     this.lion = new Actor(this.chase.lion.pose);
     this.gazelle = new Actor(this.chase.gazelle.pose);
+    this.grazing = new Standing(this.file('gazelle'));
     this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle]);
     this.ring = new ChunkRing(async (number) => {
       const chunk = await makeLand(number);
@@ -127,13 +132,25 @@ export class ChaseScene {
     ring.follow(chase.s);
     land!.bring();
     this.watch(camera, chase);
+    if (this.watch === chaseCar) entranceCamera(camera, chase);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
+    this.graze();
     this.life!.at(chase.seconds, camera);
     this.flecks!.at(chase, camera);
     this.focus(camera);
     land!.see(camera, chase, chase.seconds);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
+  }
+
+  private graze(): void {
+    const { seconds, gazelle: { pose } } = this.chase;
+    const [stands, looksUp] = [standingAt(seconds), looksUpAt(seconds)];
+    if (stands <= 0) return;
+    const { bones } = this.animals;
+    // First the bones go over into the grazing, and from there into the look around.
+    this.grazing.mix(bones, { pose, actor: 1 }, { move: 'Graze', seconds: seconds + 60, share: stands });
+    this.grazing.mix(bones, { pose, actor: 1 }, { move: 'Look around', seconds: seconds + 60, share: stands * looksUp });
   }
 
   /** The lens holds both animals sharp, also when they are far apart. */
@@ -147,7 +164,9 @@ export class ChaseScene {
       lens.follow(k, { place: [x, y + 0.6, -s], radius: build.nose + 0.75, floor: y });
     }
     lens.near = Math.max(near - 1.6, 0.5) * 0.8;
-    lens.far = far + 6;
+    // At the start only the lion is sharp, and then the focus goes over to the herd.
+    const herd = focusAt(this.chase.seconds);
+    lens.far = (near + 1.6) * (1 - herd) + (far + 6) * herd;
     lens.water = WATER;
   }
 

@@ -5,14 +5,16 @@ const LONGEST_MS = 100;
 
 /** Owns the clock of the game: `draw` gets its seconds, and the same seconds give the same picture. */
 export class FrameLoop {
-  private seconds = 0;
+  private seconds: number;
   private last = 0;
   private request = 0;
   private readonly draw: (seconds: number) => void;
   private readonly profiler: FrameProfiler;
   private readonly drawing: number;
 
-  constructor(draw: (seconds: number) => void, profiler: FrameProfiler) {
+  /** `start`: the first second of the clock. */
+  constructor(draw: (seconds: number) => void, profiler: FrameProfiler, start: number) {
+    this.seconds = start;
     this.draw = draw;
     this.profiler = profiler;
     this.drawing = profiler.scope('draw');

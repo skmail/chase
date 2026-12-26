@@ -3,6 +3,7 @@ import type { EchoInput } from '../../engine/audio/echo.ts';
 import type { Camera } from '../../engine/camera/camera.ts';
 import { GAZELLE, LION } from '../chase/build.ts';
 import type { Chase } from '../chase/chase.ts';
+import { CHARGE, RUNS_FROM, START, stalkOf } from '../chase/entrance.ts';
 import type { Runner } from '../chase/runner.ts';
 import { hash } from '../world/noise.ts';
 import { WATER } from '../world/land.ts';
@@ -59,6 +60,14 @@ const CALL_AHEAD = 24;
 /** Metres of gap at which the lion growls: it has come near again. */
 const GROWL_AT = 2.6;
 
+/** The voices of the entrance, in seconds of the chase. */
+const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; gain: number }[] = [
+  { at: START + 1.6, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.2, take: 'growl', who: 'lion', gain: 0.22 }, { at: START + 7, take: 'breath', who: 'lion', gain: 0.3 },
+  { at: -1.7, take: 'snort', who: 'gazelle', gain: 0.55 }, { at: 1, take: 'breath', who: 'lion', gain: 0.28 }, { at: 3.9, take: 'snort', who: 'gazelle', gain: 0.7 },
+  { at: CHARGE - 0.05, take: 'snarl', who: 'lion', gain: 0.75 }, { at: CHARGE + 0.7, take: 'wings', who: 'gazelle', gain: 0.6 },
+];
+const HERD = { hooves: 64, every: 0.055 };
+
 interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; take: TakeName; gain: number; mouth: SoundPlace }
 interface Tone { gain: number; near?: number; echo?: number; rate?: number; after?: number }
 
@@ -70,6 +79,8 @@ export class ChaseSound {
   private readonly echoes: readonly AudioParam[];
   private readonly lion: Tread;
   private readonly gazelle: Tread;
+  /** The lion while it creeps, until it breaks out. */
+  private readonly stalk = new Footfalls('lion', stalkOf(LION));
   private readonly shares: Shares = [0, 0, 0, 0, 0];
   private seconds = 0;
   /** Up to this second everything is planned. */
@@ -77,6 +88,8 @@ export class ChaseSound {
   /** Seconds of a picture, as a calm mean. */
   private picture = 1 / 60;
   private gap = 0;
+  /** The part of its speed that the lion has: a creeping lion makes almost no sound in the grass. */
+  private pace = 1;
   private cell = Number.NaN;
   /** Counts the sounds, so that two in a row are never the same recording. */
   private turn = 0;
@@ -86,8 +99,8 @@ export class ChaseSound {
     this.files = files;
     this.beds = BEDS.map((name) => [name, out.addBed(files[name])] as const);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
-    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION), take: 'paws', gain: 0.34, mouth: { x: 0, y: 0, s: 0 } };
-    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE), take: 'hooves', gain: 0.24, mouth: { x: 0, y: 0, s: 0 } };
+    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, RUNS_FROM.lion), take: 'paws', gain: 0.34, mouth: { x: 0, y: 0, s: 0 } };
+    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, RUNS_FROM.gazelle), take: 'hooves', gain: 0.24, mouth: { x: 0, y: 0, s: 0 } };
   }
 
   /** After the picture of this moment is set. */
@@ -99,6 +112,7 @@ export class ChaseSound {
     else this.picture += (passed - this.picture) * 0.1;
     sharesAt(chase.s, this.shares);
     this.out.hear(camera);
+    this.pace = 0.12 + 0.88 * chase.pace;
     this.setBeds(chase.lion);
     for (const tread of [this.lion, this.gazelle]) this.setMouth(tread);
     this.plan(seconds + AHEAD);
@@ -117,7 +131,7 @@ export class ChaseSound {
     const now = this.out.context.currentTime;
     // Slow gusts, and grass that swishes with each stride and is silent under a leap.
     const gust = 0.75 + 0.25 * Math.sin(this.seconds * 0.37) * Math.sin(this.seconds * 0.23 + 1);
-    const stride = (0.65 + 0.35 * Math.cos((lion.phase - LION.beats.leftFront) * Math.PI * 2)) * Math.max(1 - lion.rhythm.high(lion.s) * 2, 0);
+    const stride = (0.65 + 0.35 * Math.cos((lion.phase - LION.beats.leftFront) * Math.PI * 2)) * Math.max(1 - lion.rhythm.high(lion.s) * 2, 0) * this.pace;
     for (const [name, level] of this.beds) {
       if (name === 'rustle') level.setTargetAtTime(this.level(BED_LEVELS.rustle) * stride, now, FAST);
       else level.setTargetAtTime(this.level(BED_LEVELS[name]) * (name === 'leaves' ? gust : 1), now, SLOW);
@@ -147,10 +161,29 @@ export class ChaseSound {
     this.planned = until;
     const strike = this.lion.falls;
     for (const tread of [this.lion, this.gazelle]) tread.falls.between(from, until, (fall) => this.land(tread, fall));
+    if (from < CHARGE + 4) this.planEntrance(from, until);
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
     this.play('snarl', this.lion.mouth, { gain: 0.8, near: 5, echo: 0.5, after: this.wait(at) });
     this.play('snort', this.gazelle.mouth, { gain: 0.45, echo: 0.3, after: this.wait(at) + 0.25 });
+  }
+
+  private planEntrance(from: number, until: number): void {
+    if (from < CHARGE) this.stalk.between(from, Math.min(until, CHARGE), ({ s, at }) => {
+      const { runner, height } = this.lion;
+      const x = runner.wayAt(s);
+      this.play('paws', { x, y: height(x, s), s }, { gain: 0.1, near: 3, rate: 0.8, after: this.wait(at) });
+      if (hash(this.turn, 21, 17) < 0.35) this.play('twigs', { x, y: height(x, s), s }, { gain: 0.1, near: 3, after: this.wait(at) });
+    });
+    for (const { at, take, who, gain } of ENTRANCE) if (at > from && at <= until) this.play(take, this[who].mouth, { gain, near: 6, echo: 0.5, after: this.wait(at) });
+    // The hooves of the whole herd, near at first and then away between the trees.
+    for (let k = 0; k < HERD.hooves; k++) {
+      const at = CHARGE + 0.4 + k * HERD.every;
+      if (at <= from || at > until) continue;
+      const s = RUNS_FROM.gazelle + 3 + (at - CHARGE) * 8 + hash(k, 1, 23) * 9;
+      const x = this.gazelle.runner.wayAt(s) + (hash(k, 2, 23) - 0.5) * 15;
+      this.play('hooves', { x, y: this.gazelle.height(x, s), s }, { gain: 0.34 * (1 - k / HERD.hooves), near: 9, echo: 0.6, after: this.wait(at) });
+    }
   }
 
   /** Seconds from now until a moment of the chase is seen on the screen. */

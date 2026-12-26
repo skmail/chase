@@ -1,4 +1,5 @@
 import { hash, mix, smooth } from '../world/noise.ts';
+import { GAZELLE, LION } from './build.ts';
 import { hasPerch, PERCH_OUT, SIDE } from '../world/perches.ts';
 import { obstacleOf, sideOf, type Obstacle } from '../world/obstacles.ts';
 
@@ -20,6 +21,10 @@ const CUTS = { gazelle: { from: 24, to: 11 }, lion: { from: 22, to: 5.5 } } as c
 const REST = 24;
 /** Metres from the nose to the rump: at so many metres before (-) or after an obstacle. */
 const GAPS = [[-60, 2.5], [-42, 1.25], [-LUNGE, 0.42], [-13, 2.2], [0, 3.6], [20, 6.4], [30, 6.2]] as const;
+
+/** The lion comes from between the trees at the start: metres to the side of where it will run. */
+export const FROM_TREES = -6.2;
+export const sneakAt = (s: number): number => (s < 0 ? 0 : FROM_TREES * smooth(92, 60, s));
 
 export type Who = keyof typeof CUTS;
 
@@ -57,6 +62,9 @@ export function gapAt(s: number): number {
   return hermite((at - GAPS[i][0]) / wide, GAPS[i][1], GAPS[i + 1][1], KNOTS[i] * wide, KNOTS[i + 1] * wide);
 }
 
+/** Half of the metres between the middles of the two animals, when the chase is at `s`. */
+export const apartAt = (s: number): number => (gapAt(s) + LION.nose + GAZELLE.rump) / 2;
+
 const hermite = (t: number, a: number, b: number, slopeA: number, slopeB: number): number => {
   const [t2, t3] = [t * t, t * t * t];
   return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * slopeA + (3 * t2 - 2 * t3) * b + (t3 - t2) * slopeB;
@@ -80,7 +88,7 @@ export function besideAt(who: Who, s: number): number {
   const over = who === 'lion' ? -sideOf(to.index) * 0.7 * bump((s - (to.s - cut.from + 1)) / 9) : 0;
   // It swings out to the rock, over it, and in again to the gazelle.
   const out = who === 'lion' && hasPerch(to.index) ? -sideOf(to.index) * PERCH_OUT * bump((s - to.s + 31) / 16) : 0;
-  return mix(drift, to.d, soft(to.s - cut.from, to.s - cut.to, s)) + over + out;
+  return mix(drift, to.d, soft(to.s - cut.from, to.s - cut.to, s)) + over + out + (who === 'lion' ? sneakAt(s) : 0);
 }
 
 /** From 0 to 1 with an even start and end, also in the turn itself. */
@@ -103,23 +111,31 @@ export function diveOf(s: number): { onto: Leap; dive: Leap } {
   return { onto: { s: dive.s - 4.6 - (2.2 + dive.extra) / 2, extra: 2.2, high: 0.26, lunge: false }, dive };
 }
 
+/** Metres of the way before which nothing leaps. */
+const FIRST_LEAP = 104;
+
 /** All leaps between one obstacle and the next one, with the leap over the first of them. */
 export function leapsOf(who: Who, index: number): Leap[] {
   const [here, next] = [obstacleOf(index), obstacleOf(index + 1)];
+  // Before the first obstacle there is only the entrance. The strides need a place to count from.
+  const from = { s: here.s, extra: 0, high: 0, lunge: false };
+  if (index < 0) return [from];
+  const over = index < 1 ? from : { s: here.s, extra: who === 'lion' ? 4.4 : 5, high: here.height * (who === 'lion' ? 0.74 : 0.84), lunge: false };
   if (who === 'lion' && hasPerch(next.index)) {
     const { onto, dive } = diveOf(next.s);
-    return [{ s: here.s, extra: 4.4, high: here.height * 0.74, lunge: false }, onto, dive];
+    return [over, onto, dive];
   }
   if (who === 'lion') return [
-    { s: here.s, extra: 4.4, high: here.height * 0.74, lunge: false },
+    over,
     // The lunge begins when the gap is smallest: the lion is then behind the middle of the chase.
     { s: next.s - LUNGE + 0.6, extra: 2.6, high: 0.16, lunge: true },
   ];
-  const leaps: Leap[] = [{ s: here.s, extra: 5, high: here.height * 0.84, lunge: false }];
+  const leaps: Leap[] = [over];
   // Two or three high bounds, for no reason but strength.
   const count = 2 + Math.round(hash(index, 6, 5));
   for (let i = 0; i < count; i++) {
     leaps.push({ s: mix(here.s + 22, next.s - 58, (i + 0.25 + hash(index, 7 + i, 5) * 0.5) / count), extra: 2.2, high: 0.3, lunge: false });
   }
-  return leaps;
+  // At the start of the chase it stands: no bound before it runs.
+  return leaps.filter((leap) => leap === over || leap.s > FIRST_LEAP);
 }

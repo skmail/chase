@@ -2,7 +2,7 @@ import { CATALOGUE, type ObjectId } from '../objects/catalogue.ts';
 import type { Chunk } from '../world/chunk-job.ts';
 import { THING_FLOATS } from '../world/chunk-job.ts';
 import { CHUNK } from '../world/land.ts';
-import { GROUP_STEP, groupOf, membersOf, SKY_STEP, skyGroupOf, type Block, type Member } from './herds.ts';
+import { GROUP_STEP, groupOf, groupsAtStart, membersOf, SKY_STEP, skyGroupOf, type Block, type Member } from './herds.ts';
 
 /** Metres around a thing of size 1 that no animal comes into. A thing that is not here can be walked through. */
 const REACH: Partial<Record<ObjectId, number>> = {
@@ -41,7 +41,7 @@ export class Roster {
       if (!some) return null;
       near.push(...some);
     }
-    const members: Member[] = [];
+    const members: Member[] = groupsAtStart(chunk, CHUNK).flatMap((group) => membersOf(group, near));
     for (const [step, of] of [[GROUP_STEP, groupOf], [SKY_STEP, skyGroupOf]] as const) {
       for (let cell = Math.floor((chunk * CHUNK) / step) - 1; cell * step < (chunk + 1) * CHUNK; cell++) {
         const group = of(cell);

@@ -1,5 +1,5 @@
-// A film of the running game, picture by picture, with its sound. Each piece is from-to in seconds of the watcher.
-//   node scratch/film.mjs <file.mp4> <from-to>...
+// A film of the running game, picture by picture, with its sound. Each piece is from..to in seconds of the watcher.
+//   node scratch/film.mjs <file.mp4> <from..to>...
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,12 +12,14 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 process.on('uncaughtException', async (error) => { console.error(error.message); await browser.close(); process.exit(1); });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 page.on('pageerror', (error) => console.error(error.message));
+// Somebody can save a file while the film is made: the page must not load again.
+await page.routeWebSocket(/.*/, () => {});
 await page.goto('http://localhost:5181/');
 await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 60_000 });
 await page.evaluate(() => chase.loop.stop());
 const made = [];
 for (const [k, piece] of pieces.entries()) {
-  const [from, to] = piece.split('-').map(Number);
+  const [from, to] = piece.split('..').map(Number);
   const picture = path.join(work, `${k}.mp4`);
   const film = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-pix_fmt', 'yuv420p', picture], { stdio: ['pipe', 'inherit', 'inherit'] });
   await page.evaluate(async (at) => { await chase.landAt(at); chase.loop.show(at - 1 / 30); }, from);

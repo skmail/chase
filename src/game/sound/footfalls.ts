@@ -20,10 +20,13 @@ const PART = 1 / 60;
 export class Footfalls {
   private readonly who: Who;
   private readonly rhythm: Rhythm;
+  private readonly runsFrom: number;
   /** The place of the last leap that was landed. */
   private landed = 0;
 
-  constructor(who: Who, build: Build) {
+  /** `runsFrom`: metres of the way before which these feet do not run. */
+  constructor(who: Who, build: Build, runsFrom = 0) {
+    this.runsFrom = runsFrom;
     this.who = who;
     this.rhythm = new Rhythm(who, build);
   }
@@ -43,6 +46,7 @@ export class Footfalls {
     for (const leg of LEGS) {
       for (let number = rhythm.last(leg, before) + 1; number <= rhythm.last(leg, after); number++) {
         const { s, down } = rhythm.step(leg, number);
+        if (s < this.runsFrom) continue;
         heard({ leg, s, at: from + ((to - from) * (down - before)) / (after - before), leapt: leg.endsWith('Front') ? this.endOfLeap(s) : 0 });
       }
     }

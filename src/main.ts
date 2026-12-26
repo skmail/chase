@@ -12,6 +12,7 @@ import { FrameLoop } from './engine/loop/frame-loop.ts';
 import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
 import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
+import { START } from './game/chase/entrance.ts';
 import type { Manifest } from './game/objects/baked-file.ts';
 import { ChaseSound, ECHOES, readSounds } from './game/sound/chase-sound.ts';
 import type { Jobs } from './jobs/registry.ts';
@@ -49,7 +50,7 @@ const loop = new FrameLoop((seconds) => {
   renderer.draw(camera, scene.chase.seconds);
   // Before the first click or key there is no sound, and nothing waits to be heard later.
   if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
-}, profiler);
+}, profiler, START);
 
 async function readObjects(): Promise<void> {
   const manifest = await (await fetch('/world/manifest.json')).json() as Manifest;
@@ -112,7 +113,7 @@ const stages: LoadStage[] = [
   { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
   { name: 'sound', text: 'Loading', weight: 1, after: ['scene'], run: readSound },
   // The loading screen goes only after the GPU finished a real frame.
-  { name: 'land', text: 'Loading', weight: 3, after: ['scene'], run: () => scene.landAt(0) },
+  { name: 'land', text: 'Loading', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
   { name: 'first frame', text: 'Loading', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
 ];
 

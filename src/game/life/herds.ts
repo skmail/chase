@@ -40,7 +40,18 @@ function groupFrom(cell: number, step: number, bandsOf: (world: WorldName) => re
   const fleeS = s - band.shy;
   return { cell, band, world, s, d, fleeS, alertS: fleeS - ALERT * SPEED };
 }
-export const groupOf = (cell: number): Group | null => groupFrom(cell, GROUP_STEP, (world) => BANDS[world]);
+/** The herd of the entrance stands on both sides of the way, and it runs when the lion breaks out. No other group is near. */
+const ENTRANCE = { from: 0, to: 130, s: 91, flees: 5 } as const;
+const AT_START: readonly Group[] = ([[-1, 4.4], [-2, -4.6]] as const).map(([cell, d], k) => ({
+  cell, world: 'forest', s: ENTRANCE.s + k * 3, d, fleeS: ENTRANCE.flees * SPEED, alertS: (ENTRANCE.flees - ALERT) * SPEED,
+  band: { ...BANDS.forest[0], beside: [4, 5], who: k === 0 ? [['stag', 1, 1], ['hind', 4, 4], ['fawn', 2, 2]] : [['fallow', 3, 3], ['hind', 3, 3], ['fawn', 1, 1]] },
+}));
+
+export function groupOf(cell: number): Group | null {
+  const group = groupFrom(cell, GROUP_STEP, (world) => BANDS[world]);
+  return group && group.s > ENTRANCE.from && group.s < ENTRANCE.to ? null : group;
+}
+export const groupsAtStart = (chunk: number, long: number): readonly Group[] => AT_START.filter(({ s }) => Math.floor(s / long) === chunk);
 export const skyGroupOf = (cell: number): Group | null => groupFrom(cell, SKY_STEP, (world) => (SKY[world] ? [SKY[world]] : []));
 
 /** One animal of a group. `x` and `s` are where it stands when it begins to flee. */
@@ -75,6 +86,8 @@ const TRIES = 40;
 
 export function isClear({ x, s }: { x: number; s: number }, angle: number, { long, body, blocks }: { long: number; body: number; blocks: readonly Block[] }): boolean {
   const [ax, as] = [Math.cos(angle), Math.sin(angle)];
+  // Who stands nearer to the way runs along it at first, and then away from it.
+  const close = Math.abs(x - wayX(s));
   for (const block of blocks) {
     const [bx, bs] = [block.x - x, block.s - s];
     const along = clamp(bx * ax + bs * as, 0, long);
@@ -83,7 +96,7 @@ export function isClear({ x, s }: { x: number; s: number }, angle: number, { lon
   for (let m = 0; m <= long; m += 1.5) {
     const at = s + as * m;
     const d = x + ax * m - wayX(at);
-    if (Math.abs(d) < WAY) return false;
+    if (Math.abs(d) < Math.min(WAY, Math.max(close - 1.2, 2.8) + Math.max(m - 26, 0) * 0.4)) return false;
     if (sharesAt(at)[2] > 0.08 && isInWall(at, d)) return false;
   }
   return true;
@@ -104,7 +117,7 @@ export function membersOf(group: Group, blocks: readonly Block[]): Member[] {
   const dice = new Dice(cell, band.on === 'air' ? 6211 : 6101);
   const side = Math.sign(group.d);
   // On with the chase and away from the way: the camera comes nearer slowly and sees them run for some seconds.
-  const ahead = dice.between(1.1, 1.3);
+  const ahead = cell < 0 ? dice.between(1.38, 1.5) : dice.between(1.1, 1.3);
   const wish = side > 0 ? ahead : Math.PI - ahead;
   const members: Member[] = [];
   for (const [id, least, most] of band.who) {

@@ -52,6 +52,21 @@ export class Pose {
     this.joints[o + 2] = this.atRest[o + 2] + z;
   }
 
+  /** Goes a share of the way to another pose of the same bones. */
+  near(other: Pose, share: number): void {
+    const { joints } = this;
+    for (let o = 0; o < joints.length; o += JOINT) {
+      let same = 0;
+      for (let k = 0; k < 4; k++) same += joints[o + k] * other.joints[o + k];
+      const side = same < 0 ? -1 : 1;
+      let long = 0;
+      for (let k = 0; k < JOINT; k++) joints[o + k] += (other.joints[o + k] * (k < 4 ? side : 1) - joints[o + k]) * share;
+      for (let k = 0; k < 4; k++) long += joints[o + k] ** 2;
+      long = Math.sqrt(long);
+      for (let k = 0; k < 4; k++) joints[o + k] /= long;
+    }
+  }
+
   /** Where a joint is above the ground of the actor. Its parent must be solved. */
   solve(bone: number): void {
     const { parent } = this.bones[bone];

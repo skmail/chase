@@ -2,6 +2,7 @@ import type { Camera } from '../../engine/camera/camera.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { LEGS } from '../chase/build.ts';
+import { RUNS_FROM } from '../chase/entrance.ts';
 import type { Chase } from '../chase/chase.ts';
 import { SPEED } from '../chase/story.ts';
 import { BURST_FLOATS, FLECKS_WGSL, MOTES, PIECES } from './flecks.wgsl.ts';
@@ -61,7 +62,7 @@ export class Flecks implements Drawing {
       for (let number = rhythm.last(leg, strides); number >= 0 && this.count < MOST; number--) {
         const step = rhythm.step(leg, number);
         const age = (s - step.s + build.stance) / SPEED;
-        if (age > LONGEST) break;
+        if (age > LONGEST || step.s < RUNS_FROM[who]) break;
         const at = step.s + hip;
         const x = runner.wayAt(at) + (leg.startsWith('right') ? 1 : -1) * 0.08;
         const o = this.count++ * BURST_FLOATS;

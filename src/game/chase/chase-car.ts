@@ -72,7 +72,7 @@ const CALM = { drive: 10, look: 7, late: 1.8 };
 const TAPS = 6;
 
 /** When the lion climbs on a rock, the camera goes up with it, looks higher and gives it room: so much for each metre. */
-const CLIMB = { up: 0.55, look: 0.6, far: 0.5, calm: 12 };
+const CLIMB = { up: 0.55, look: 0.6, far: 0.35, calm: 13 };
 
 const target: Vec3 = [0, 0, 0];
 const shares: Shares = [0, 0, 0, 0, 0];

@@ -1,9 +1,12 @@
 import { CATALOGUE } from '../objects/catalogue.ts';
-import { CHUNK, COLUMNS, distanceOf, heightBeside, waySlope, wayX, WATER } from './land.ts';
+import { CHUNK, COLUMNS, distanceOf, heightBeside, waySlope, wayX } from './land.ts';
+import { facesBetween, flowAt, isBare, waterBeside } from './forms.ts';
+import { MARSH_WATER } from './open-land.ts';
 import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
 import { clamp, Dice, noise, smooth } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP, sideOf } from './obstacles.ts';
+import { sneakAt } from '../chase/story.ts';
 import { hasPerch, perchOf, PERCH_SINK } from './perches.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
 import { sharesAt, WORLDS } from './worlds.ts';
@@ -19,10 +22,10 @@ export const MOST_THINGS = 8000;
 export interface ChunkInput { chunk: number }
 export interface Chunk {
   chunk: number;
-  /** For each corner: height, slope along x and along z, and wetness of the ground. */
+  /** For each corner: height, slope along x and along z, and the height of the water, which is under the ground where there is none. */
   land: Float32Array<ArrayBuffer>;
   shade: Uint8Array<ArrayBuffer>;
-  /** The light of what glows, on the same points as the shade: four bytes for each. */
+  /** The light of what glows, on the same points as the shade, and in the fourth byte the foam around stones in running water. */
   glow: Uint8Array<ArrayBuffer>;
   things: Float32Array<ArrayBuffer>;
   count: number;
@@ -50,7 +53,7 @@ function landOf(chunk: number): Pick<Chunk, 'land' | 'low' | 'high'> {
       // The columns bend with the way, so a step along them is also a step to the side.
       const along = (heights[at + wide] - heights[at - wide]) / 2 - across * bend;
       const height = heights[at];
-      land.set([height, across, -along, clamp((WATER + 0.16 - height) / 0.2)], (row * wide + u) * 4);
+      land.set([height, across, -along, Math.max(waterBeside(start + row, columns[u]), height - 1)], (row * wide + u) * 4);
       low = Math.min(low, height);
       high = Math.max(high, height);
     }
@@ -58,12 +61,16 @@ function landOf(chunk: number): Pick<Chunk, 'land' | 'low' | 'high'> {
   return { land, low, high };
 }
 
+/** Stones that break the water of a river. */
+const FOAMING: ReadonlySet<string> = new Set(['river-stone', 'river-bank', 'moss-rock', 'red-rock']);
+
 /** Everything that stands in one chunk, in the lists of the job. */
 class Planter {
   readonly things = new Float32Array(MOST_THINGS * THING_FLOATS);
   readonly shade = new Float32Array(SHADE_WIDTH * SHADE_ROWS).fill(1);
   readonly glow = new Float32Array(SHADE_WIDTH * SHADE_ROWS * 4);
   count = 0;
+  private readonly flow: [number, number] = [0, 0];
   private readonly start: number;
   /** Large things that stand already: nothing large stands in them. */
   private readonly taken: { s: number; d: number; reach: number }[] = [];
@@ -85,6 +92,7 @@ class Planter {
       this.count++;
     }
     this.darken(s, d, place.shade * size);
+    if (FOAMING.has(place.id)) this.foam(s, d, size);
     const glow = GLOWS.get(place.id);
     if (glow) this.shine(s, d, glow, size);
   }
@@ -96,6 +104,26 @@ class Planter {
       for (let c = Math.max(Math.floor(column - wide), 0); c <= Math.min(column + wide, SHADE_WIDTH - 1); c++) {
         const far = Math.hypot(r + 0.5 - row, c + 0.5 - column) / wide;
         if (far < 1) for (let k = 0; k < 3; k++) this.glow[(r * SHADE_WIDTH + c) * 4 + k] += color[k] * (1 - far) ** 2 * size;
+      }
+    }
+  }
+
+  /** White water around a stone, and a longer tail of it where the water goes. */
+  private foam(s: number, d: number, size: number): void {
+    const flow = flowAt(s, this.flow);
+    if (flow[0] === 0 && flow[1] === 0) return;
+    if (waterBeside(s, d) < heightBeside(s, d)) return;
+    const [row, column, wide] = [(s - this.start) * 2, d * 2 + SHADE_WIDTH / 2, (0.5 + size * 1.5) * 2];
+    const long = Math.ceil(wide * 2.6);
+    const speed = Math.hypot(...flow);
+    for (let r = Math.max(Math.floor(row - long), 0); r <= Math.min(row + long, SHADE_ROWS - 1); r++) {
+      for (let c = Math.max(Math.floor(column - long), 0); c <= Math.min(column + long, SHADE_WIDTH - 1); c++) {
+        const [a, b] = [(r + 0.5 - row) / wide, (c + 0.5 - column) / wide];
+        const down = (a * flow[1] + b * flow[0]) / speed;
+        const aside = Math.abs(a * flow[0] - b * flow[1]) / speed;
+        const far = Math.hypot(down > 0 ? down / 2.4 : down * 1.3, aside);
+        const at = (r * SHADE_WIDTH + c) * 4 + 3;
+        if (far < 1) this.glow[at] = Math.max(this.glow[at], (1 - far) ** 0.8 * GLOW_MOST);
       }
     }
   }
@@ -113,14 +141,17 @@ class Planter {
   }
 }
 
+/** The heights of a planting are measured from the ground line, and the water lies a little lower. */
+const MARSH_WATER_LINE = -MARSH_WATER;
+
 /** `luck` from 0 to 1 decides: groups are thick in some places, and it gets thinner to the outside, where the haze is. */
 function mayStand(order: Planting, number: number, { s, d }: { s: number; d: number }, share: number, luck: number): boolean {
   const group = smooth(-0.15, 0.35, noise(s / 11, d / 11, number + 300));
   const wish = order.chance * (1 - order.groups + order.groups * group * 1.5) * (1 - smooth(0.55, 1, Math.abs(d) / order.to) * 0.6);
   if (luck > wish * smooth(0, 0.75, share)) return false;
-  if (!order.heights) return true;
-  const height = heightBeside(s, d);
-  return height >= order.heights[0] && height <= order.heights[1];
+  const over = heightBeside(s, d) - waterBeside(s, d);
+  if (order.heights) return over >= order.heights[0] + MARSH_WATER_LINE && over <= order.heights[1] + MARSH_WATER_LINE;
+  return over > 0.06 || order.world === 'marsh';
 }
 
 /** Light goes as its square root, so that a weak shine at the edge keeps its steps. */
@@ -133,6 +164,7 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
   const [first, last] = [Math.floor((chunk * CHUNK - 5) / step), Math.ceil(((chunk + 1) * CHUNK + 5) / step)];
   const wide = Math.ceil(to / step);
   const isLarge = order.shade >= 0.9 && step > 5;
+  const isTall = step > 5 && !order.lies;
   for (let i = first; i <= last; i++) {
     for (let j = -wide; j <= wide; j++) {
       const dice = new Dice(i * 4099 + j, number * 131 + 7);
@@ -141,6 +173,7 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
       const far = Math.abs(d);
       if (far < from || far > to) continue;
       if (order.world === 'canyon' && isInWall(s, d)) continue;
+      if (isBare(s, d, isTall)) continue;
       const share = sharesAt(s)[world];
       if (share < 0.02 || !mayStand(order, number, { s, d }, share, dice.next())) continue;
       const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share)) * (order.trodden ? 0.55 + 0.45 * smooth(1, 8, far) : 1);
@@ -159,7 +192,8 @@ const PERCH_TURN = -Math.PI / 2;
 
 function plantObstacles(planter: Planter, chunk: number): void {
   const near = Math.floor((chunk * CHUNK) / OBSTACLE_STEP);
-  for (let index = near - 2; index <= near + 2; index++) {
+  if (chunk < 3) for (let s = 52; s < 96; s += 4) planter.take(s, s < 90 ? sneakAt(s) : 0, 1.7);
+  for (let index = Math.max(near - 2, 1); index <= near + 2; index++) {
     const { s, d, id, scale, turn } = obstacleOf(index);
     if (hasPerch(index)) {
       const perch = perchOf(index, sideOf(index) === 1 ? -1 : 1);
@@ -177,6 +211,10 @@ function plantWalls(planter: Planter, chunk: number): void {
   const canyon = WORLDS.indexOf('canyon');
   for (const piece of wallsBetween(chunk * CHUNK, (chunk + 1) * CHUNK, (s) => sharesAt(s)[canyon], waySlope)) {
     planter.put({ ...piece, sink: piece.sink / piece.size, lies: false, shade: 2.5, own: 0.5 });
+  }
+  for (const { s, d, ahead, side, level } of facesBetween(chunk * CHUNK, (chunk + 1) * CHUNK)) {
+    const turn = Math.atan2(side, -ahead) - Math.atan(waySlope(s));
+    planter.put({ id: 'moss-wall', s, d, size: 1, turn, sink: heightBeside(s, d) - level + 0.7, lies: false, shade: 2, own: 0.5 });
   }
 }
 

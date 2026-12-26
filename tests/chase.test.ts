@@ -8,6 +8,7 @@ import { LEGS } from '../src/game/chase/build.ts';
 import { Chase } from '../src/game/chase/chase.ts';
 import { chaseCar } from '../src/game/chase/chase-car.ts';
 import { Climb } from '../src/game/chase/dive.ts';
+import { BEGIN, entranceCamera, START } from '../src/game/chase/entrance.ts';
 import type { Runner } from '../src/game/chase/runner.ts';
 import { obstacleOf } from '../src/game/world/obstacles.ts';
 import { heightAt, wayX } from '../src/game/world/land.ts';
@@ -20,7 +21,7 @@ function bonesOf(id: string): Bone[] {
 const chase = new Chase({ lion: bonesOf('lion'), gazelle: bonesOf('gazelle') }, { wayX, height: () => 0 });
 const STEP = 1 / 240;
 /** One round of the worlds is long: these are a start, a later part, and a day later. */
-const FROM = [0, 200, 86_400];
+const FROM = [9, 200, 86_400];
 
 /** Where a point of a bone is in the world, by the matrices that the graphics card gets. */
 function spot(runner: Runner, out: Float32Array, bone: number, [dx, dy]: readonly [number, number]): [number, number, number] {
@@ -103,7 +104,7 @@ for (const who of ['lion', 'gazelle'] as const) {
 test('the lion never touches the gazelle, comes near, and falls back, at the speed of a hunt', () => {
   let [least, most, slow, fast] = [Infinity, 0, Infinity, 0];
   let last = Number.NaN;
-  for (let t = 0; t < 600; t += 0.05) {
+  for (let t = 9; t < 600; t += 0.05) {
     chase.at(t);
     [least, most] = [Math.min(least, chase.gap), Math.max(most, chase.gap)];
     const speed = (chase.lion.s - last) / 0.05;
@@ -121,17 +122,32 @@ test('the chase car drives without a jump, stays behind the lion, and never come
   const drive = new Chase({ lion: bonesOf('lion'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
   let last: number[] = [];
   let speed: number[] = [];
-  for (let t = 0; t < 240; t += 1 / 60) {
+  for (let t = START; t < 240; t += 1 / 60) {
     drive.at(t);
     chaseCar(camera, drive);
+    entranceCamera(camera, drive);
     const now = [camera.position[0], camera.position[1], camera.position[2] + drive.s, camera.yaw, camera.pitch, camera.roll];
     const moved = last.length ? now.map((value, k) => (value - last[k]) * 60) : [];
     if (speed.length) for (const [k, value] of moved.entries()) assert.ok(Math.abs(value - speed[k]) < (k < 3 ? 0.12 : 0.03), `axis ${k} changes its speed by ${value - speed[k]} in a frame at ${t}`);
     [last, speed] = [now, moved];
     // The picture stays almost level, and the car never overtakes.
     assert.ok(Math.abs(camera.roll) < 0.05, `rolls by ${camera.roll} at ${t}`);
+    // Before the chase the camera glides around the lion.
+    if (t < BEGIN + 1.4) continue;
     assert.ok(-camera.position[2] < drive.lion.s - 0.5, `beside the lion at ${t}`);
     assert.ok(camera.position[1] - drive.land.height(camera.position[0], -camera.position[2]) > 1.4, `the car is low at ${t}`);
     for (const { x, s } of [drive.lion, drive.gazelle]) assert.ok(Math.hypot(camera.position[0] - x, camera.position[2] + s) > 2, `too near at ${t}`);
+  }
+});
+
+test('the entrance goes over into the chase without a jump, and no foot slides while the lion creeps', () => {
+  let last: number[] = [];
+  let speed: number[] = [];
+  for (let t = START; t < BEGIN + 3; t += 1 / 240) {
+    chase.at(t);
+    const now = [chase.lion.s, chase.gazelle.s, chase.s, chase.seconds * 12];
+    const moved = last.length ? now.map((value, k) => (value - last[k]) * 240) : [];
+    for (const [k, value] of moved.entries()) assert.ok(value > -0.001 && (k === 3 || value < 16.5) && (!speed.length || Math.abs(value - speed[k]) < 0.25), `${k} goes at ${value} after ${speed[k]} at ${t}`);
+    [last, speed] = [now, moved];
   }
 });
