@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import type { BakedHead } from '../../src/game/objects/baked-file.ts';
 
-const manifest = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
-const whole = zlib.gunzipSync(fs.readFileSync(`public/world/${manifest.lion}`));
+const manifest = JSON.parse(fs.readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
+const whole = zlib.gunzipSync(fs.readFileSync(`.baked/${manifest.lion}`));
 const length = whole.readUInt32LE(0);
 const head = JSON.parse(whole.subarray(4, 4 + length).toString()) as BakedHead;
 const lists = whole.subarray(Math.ceil((length + 4) / 16) * 16);

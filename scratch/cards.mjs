@@ -1,7 +1,7 @@
 // How much of each leaf card has a leaf on it, by the area of its triangles, and how much a tighter outline would keep: node scratch/cards.mjs [name] [copy of the picture]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-const folder = 'public/world/';
+const folder = '.baked/';
 const [want = '', copy = '1'] = process.argv.slice(2);
 export function bc4(data, bytesPerRow, w, h) {
   const out = new Uint8Array(w * h);

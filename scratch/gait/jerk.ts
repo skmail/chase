@@ -4,8 +4,8 @@ import { gunzipSync } from 'node:zlib';
 import { Chase } from '../../src/game/chase/chase.ts';
 import { LEGS } from '../../src/game/chase/build.ts';
 import { heightAt, wayX } from '../../src/game/world/land.ts';
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
-const bones = (id: string) => { const w = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(w.subarray(4, 4 + w.readUInt32LE(0)).toString()).rig.skeleton; };
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8'));
+const bones = (id: string) => { const w = gunzipSync(readFileSync(`.baked/${manifest[id]}`)); return JSON.parse(w.subarray(4, 4 + w.readUInt32LE(0)).toString()).rig.skeleton; };
 const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
 for (const [who, from, to] of [['lion', 9, 33], ['lioness', 37, 61], ['gazelle', 9, 33]] as const) {
   const r = chase[who]; const found: string[] = []; const missed = new Map<string, string>(); let last: Float64Array | null = null;

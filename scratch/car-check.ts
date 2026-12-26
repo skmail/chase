@@ -4,8 +4,8 @@ import { Camera } from '../src/engine/camera/camera.ts';
 import { Chase } from '../src/game/chase/chase.ts';
 import { chaseCar } from '../src/game/chase/chase-car.ts';
 import { heightAt, waterAt, wayX } from '../src/game/world/land.ts';
-const m = JSON.parse(readFileSync('public/world/manifest.json','utf8'));
-const bones = (id: string) => { const f = gunzipSync(readFileSync(`public/world/${m[id]}`)); return JSON.parse(f.subarray(4,4+f.readUInt32LE(0)).toString()).rig.skeleton; };
+const m = JSON.parse(readFileSync('.baked/manifest.json','utf8'));
+const bones = (id: string) => { const f = gunzipSync(readFileSync(`.baked/${m[id]}`)); return JSON.parse(f.subarray(4,4+f.readUInt32LE(0)).toString()).rig.skeleton; };
 for (const [name, height] of [['land', heightAt], ['flat', () => 0]] as const) {
   const camera = new Camera(); const drive = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height });
   let last: number[] = [], speed: number[] = []; const worst = [0,0,0,0,0,0], at = [0,0,0,0,0,0]; let low = 9, water = 9;

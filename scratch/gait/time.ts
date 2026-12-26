@@ -5,8 +5,8 @@ import { Camera } from '../../src/engine/camera/camera.ts';
 import { Chase } from '../../src/game/chase/chase.ts';
 import { chaseCar } from '../../src/game/chase/chase-car.ts';
 import { heightAt, wayX } from '../../src/game/world/land.ts';
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
-const bones = (id: string) => { const w = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(w.subarray(4, 4 + w.readUInt32LE(0)).toString()).rig.skeleton; };
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8'));
+const bones = (id: string) => { const w = gunzipSync(readFileSync(`.baked/${manifest[id]}`)); return JSON.parse(w.subarray(4, 4 + w.readUInt32LE(0)).toString()).rig.skeleton; };
 for (const [name, height] of [['flat', () => 0], ['land', heightAt]] as const) {
   const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height }), camera = new Camera(), out = new Float32Array(480);
   const all: number[] = [];

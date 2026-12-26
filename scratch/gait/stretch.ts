@@ -4,8 +4,8 @@ import { gunzipSync } from 'node:zlib';
 import { JOINT } from '../../src/engine/animation/skeleton.ts';
 import { Chase } from '../../src/game/chase/chase.ts';
 import { heightAt, wayX } from '../../src/game/world/land.ts';
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
-const bones = (id: string) => { const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton; };
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8'));
+const bones = (id: string) => { const file = gunzipSync(readFileSync(`.baked/${manifest[id]}`)); return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton; };
 const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
 for (const who of ['lion', 'gazelle'] as const) {
   const { pose } = chase[who];

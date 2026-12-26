@@ -7,9 +7,9 @@ import { besideAt } from '../../src/game/chase/story.ts';
 import { makeChunk, THING_FLOATS } from '../../src/game/world/chunk-job.ts';
 import { CHUNK, heightAt, wayX } from '../../src/game/world/land.ts';
 
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
 const pointsOf = (id: string): number[][] => {
-  const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`));
+  const file = gunzipSync(readFileSync(`.baked/${manifest[id]}`));
   const long = file.readUInt32LE(0);
   const head = JSON.parse(file.subarray(4, 4 + long).toString()) as BakedHead;
   const bytes = file.subarray(Math.ceil((long + 4) / 16) * 16);

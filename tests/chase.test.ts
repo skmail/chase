@@ -14,9 +14,9 @@ import type { Runner } from '../src/game/chase/runner.ts';
 import { obstacleOf } from '../src/game/world/obstacles.ts';
 import { heightAt, wayX } from '../src/game/world/land.ts';
 
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
 function bonesOf(id: string): Bone[] {
-  const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`));
+  const file = gunzipSync(readFileSync(`.baked/${manifest[id]}`));
   return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton;
 }
 const chase = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: () => 0 });

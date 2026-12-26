@@ -4,8 +4,8 @@ import { BONE_FLOATS, Pose } from '../../src/engine/animation/skeleton.ts';
 import { Chase } from '../../src/game/chase/chase.ts';
 import { gaitOf } from '../../src/game/chase/gaits.ts';
 import { readAnimal } from '../../src/game/objects/read-animal.ts';
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
-const read = (id: string) => readAnimal(`data:application/octet-stream;base64,${readFileSync(`public/world/${manifest[id]}`).toString('base64')}`);
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8'));
+const read = (id: string) => readAnimal(`data:application/octet-stream;base64,${readFileSync(`.baked/${manifest[id]}`).toString('base64')}`);
 const [lion, gazelle] = await Promise.all([read('lion'), read('gazelle')]);
 const chase = new Chase({ lion: gaitOf(lion, 'Run'), gazelle: gaitOf(gazelle, 'Leap') });
 for (const [animal, runner, wanted] of [[lion, chase.lion, 'rightFrontFoot'], [gazelle, chase.gazelle, 'leftHindFoot'], [gazelle, chase.gazelle, 'leftFrontFoot']] as const) {

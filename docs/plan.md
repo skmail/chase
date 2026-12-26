@@ -33,7 +33,7 @@ A picture is good enough when all of these are true:
 
 After each part, compare pictures from several sides with this list, and correct the weakest point first.
 
-Baked objects stay outside git. `bun run bake` makes them from the library sources, and `bun run build` fails when one is missing or old.
+Players download no objects: their browser builds each object from the code in workers and keeps it on the device (`src/game/objects/make-object.ts`). Finished objects are never in git or in a build. `bun run bake` lays them in `.baked/` only for the tests, the tools and the dev server.
 
 ## Commands
 
@@ -52,8 +52,8 @@ One line for each system, in its final form. **Build a system only when its box 
   shown again. A strip buffer gives the shaders the same numbers for each metre around the camera, relative to a floating origin.
 - **Worlds:** forest, grassland, canyon, marsh, twilight, then forest again. About 420 m each, 110 m of blend. The look (sun, sky, haze, exposure) follows the chase.
 - **Land:** chunks of 48 m from a worker job: heights, ground weights, shade under objects, plants and stones. A ring of slots, made once in the load.
-- **Objects:** the packed form of the world library. A recorder in place of the graphics card catches buffers and textures, `bun run bake` writes them to
-  `public/world/<hash>.bin`, and the game only reads files. A build fails when a file is missing or old.
+- **Objects:** the packed form of the world library. A recorder in place of the graphics card catches buffers and textures in a worker of the
+  player's browser, and the cache of the browser keeps them under a name that holds the order and the version of the generator.
 - **Drawing many:** compute culling and level of detail for each view (camera, shadow cascades, water mirror), then indirect draws.
 - **Plants bend:** one field around the chase holds bend and spring of plants and the ripples of water. Legs push it. Grass blades, ferns and reeds read it.
 - **Animals:** gaits of the library, mixed joint by joint on the CPU, with layers on top: turn, lean, look back, lunge, leap, skid. Bones of now and of the last frame go to the card.
@@ -152,7 +152,7 @@ Cost: temporal pass 1.5 to 1.9 ms, gloss of leaves 0.4 ms in the grass (2560 x 1
 
 - Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.
 - Story: `relay.ts` (hunters in turns), `story.ts`, `drive.ts` and `chase-car.ts` (camera), `entrance.ts`. Life: `herds.ts`, `kinds.ts`, `stampede.ts`.
-- `tools/bake/bake.mjs` adds a function that the heron 1.0.0 needs and the library does not have (reported as `heron-13abcec4`). Remove it when the library has it.
+- `tools/objects/library-plugin.mjs` adds what the heron 1.0.0 needs and the library does not have (reported as `heron-13abcec4`). Remove it when the library has it.
 - Speed: what costs time in the grass is the number of card layers, not their light (5 ms) and not their corners. Measured on 2026-12-26 with parts of the shader taken out.
 - `scratch/errors.mjs` shows two rounds of the worlds and prints each error. `scratch/film.mjs` makes a film with sound.
 - `scratch/gait/slides.ts` and `ends.ts` use an old form of `Chase` and do not run.

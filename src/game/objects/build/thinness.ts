@@ -62,7 +62,11 @@ export function thinnessOf(mesh: Packed): Uint8Array {
   for (let t = 0; t < count; t += 3) {
     const own = new Set<string>();
     for (const c of [numbers[t], numbers[t + 1], numbers[t + 2]]) own.add(cellAt(places[c * 3], places[c * 3 + 1], places[c * 3 + 2]));
-    for (const key of own) cells.set(key, [...(cells.get(key) ?? []), t]);
+    for (const key of own) {
+      const cell = cells.get(key);
+      if (cell) cell.push(t);
+      else cells.set(key, [t]);
+    }
   }
   const thinAt = (corner: number): number => {
     const way = normals[corner].map((value) => -value);

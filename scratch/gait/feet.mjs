@@ -1,9 +1,9 @@
 // Where the feet of the baked animals are in each frame of each move: height of the lowest corner of each foot, and its speed over the ground.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-const manifest = JSON.parse(readFileSync('public/world/manifest.json'));
+const manifest = JSON.parse(readFileSync('.baked/manifest.json'));
 for (const id of ['lion', 'gazelle']) {
-  const whole = gunzipSync(readFileSync(`public/world/${manifest[id]}`));
+  const whole = gunzipSync(readFileSync(`.baked/${manifest[id]}`));
   const n = whole.readUInt32LE(0);
   const head = JSON.parse(whole.subarray(4, 4 + n));
   const bytes = whole.subarray(Math.ceil((n + 4) / 16) * 16);

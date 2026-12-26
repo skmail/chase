@@ -1,4 +1,4 @@
-/** Every object of the world library that the game uses. `bun run bake` makes a file of each, and the game only reads the files. */
+/** Every object of the world library that the game uses. The browser of the player builds each of them: see make-object.ts. */
 type Settings = Record<string, number | string | boolean>;
 /** Triangles, or triangles with other settings: the generator keeps a low limit only when the object itself has fewer branches or leaves. */
 export type Level = number | { triangles: number; settings: Settings };

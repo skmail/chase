@@ -2,7 +2,7 @@
  * Cuts the cards of leaves and grass to the outline of what is painted on them. Most of a card is empty, and the graphics card pays for each empty
  * point as for a full one. The picture on the card stays where it is, so the plant looks the same.
  */
-import type { BakedTexture } from '../../src/game/objects/baked-file.ts';
+import type { BakedTexture } from '../baked-file.ts';
 
 type Uv = [number, number];
 type Triple = [number, number, number];
@@ -158,28 +158,67 @@ class Cutter {
 
   cost(form: readonly Uv[]): number { return form.length < 3 ? 0 : areaOf(form) + this.worth * (form.length - 2); }
 
+  /** The cheapest straight cut through the points, or null. Only the ends of each row count for an outline, so one pass in each direction is enough. */
+  private bestCut(points: readonly Uv[]): { cost: number; way: Uv; at: number } | null {
+    let best: { cost: number; way: Uv; at: number } | null = null;
+    for (const way of WAYS) {
+      const { bands, places } = bandsOf(points, way);
+      for (let k = 1; k <= TRIES; k++) {
+        const halves = [rowEnds(bands.slice(0, k)), rowEnds(bands.slice(k))];
+        if (halves.some((half) => half.length === 0)) continue;
+        const cost = halves.reduce((sum, half) => sum + this.cost(this.outline(half)), 0);
+        if (!best || cost < best.cost) best = { cost, way, at: places[k - 1] };
+      }
+    }
+    return best;
+  }
+
   /** The forms that cover these points best. */
   cut(points: readonly Uv[]): Uv[][] {
     if (points.length === 0) return [];
     const form = this.outline(points);
-    const own = this.cost(form);
     // Two forms have two triangles or more: a small one is not worth a cut.
     if (areaOf(form) < this.worth * 1.5) return [form];
-    let best: { cost: number; halves: [Uv[], Uv[]] } | null = null;
-    for (const [u, v] of WAYS) {
-      const along = points.map(([x, y]) => x * u + y * v);
-      const [low, high] = [along.reduce((a, b) => Math.min(a, b)), along.reduce((a, b) => Math.max(a, b))];
-      for (let k = 1; k <= TRIES; k++) {
-        const at = low + ((high - low) * k) / (TRIES + 1);
-        const halves: [Uv[], Uv[]] = [points.filter((_, i) => along[i] < at), points.filter((_, i) => along[i] >= at)];
-        if (halves[0].length === 0 || halves[1].length === 0) continue;
-        const cost = this.cost(this.outline(halves[0])) + this.cost(this.outline(halves[1]));
-        if (!best || cost < best.cost) best = { cost, halves };
-      }
-    }
-    if (!best || best.cost >= own) return [form];
-    return [...this.cut(best.halves[0]), ...this.cut(best.halves[1])];
+    const best = this.bestCut(points);
+    if (!best || best.cost >= this.cost(form)) return [form];
+    const { way: [u, v], at } = best;
+    return [...this.cut(points.filter(([x, y]) => x * u + y * v < at)), ...this.cut(points.filter(([x, y]) => x * u + y * v >= at))];
   }
+}
+
+/** The first and the last point of each row, by the y of the row. */
+type Rows = Map<number, [low: number, high: number]>;
+
+/** The points in bands across a direction, with the places between the bands. */
+function bandsOf(points: readonly Uv[], [u, v]: Uv): { bands: Rows[]; places: number[] } {
+  let [low, high] = [Infinity, -Infinity];
+  for (const [x, y] of points) {
+    const along = x * u + y * v;
+    if (along < low) low = along;
+    if (along > high) high = along;
+  }
+  const places = Array.from({ length: TRIES }, (_, k) => low + ((high - low) * (k + 1)) / (TRIES + 1));
+  const bands = Array.from({ length: TRIES + 1 }, (): Rows => new Map());
+  for (const [x, y] of points) {
+    const along = x * u + y * v;
+    let k = 0;
+    while (k < TRIES && along >= places[k]) k++;
+    widen(bands[k], y, x, x);
+  }
+  return { bands, places };
+}
+function widen(rows: Rows, y: number, low: number, high: number): void {
+  const row = rows.get(y);
+  if (!row) rows.set(y, [low, high]);
+  else {
+    if (low < row[0]) row[0] = low;
+    if (high > row[1]) row[1] = high;
+  }
+}
+function rowEnds(bands: readonly Rows[]): Uv[] {
+  const all: Rows = new Map();
+  for (const band of bands) for (const [y, [low, high]] of band) widen(all, y, low, high);
+  return [...all].flatMap(([y, [low, high]]): Uv[] => (low === high ? [[low, y]] : [[low, y], [high, y]]));
 }
 
 function normalOf(steps: number): Triple {
@@ -298,11 +337,12 @@ function scaleOf([a, b, c]: readonly Corner[]): number {
 function pointsIn(form: readonly Uv[], mask: Mask): Uv[] {
   const points: Uv[] = [];
   const [xs, ys] = [form.map(([x]) => x), form.map(([, y]) => y)];
+  const sides = form.map((a, k) => { const b = form[(k + 1) % form.length]; return { a, b, edge: -0.7 * Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
   for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.max(...xs); x++) {
+    if (!mask.has(x, y)) continue;
     const p: Uv = [x + 0.5, y + 0.5];
     // Points at the edge count too: half of them lies inside.
-    if (!form.every((a, k) => { const b = form[(k + 1) % form.length]; return cross(a, b, p) >= -0.7 * Math.hypot(b[0] - a[0], b[1] - a[1]); })) continue;
-    if (mask.has(x, y)) points.push(p);
+    if (sides.every(({ a, b, edge }) => cross(a, b, p) >= edge)) points.push(p);
   }
   return points;
 }

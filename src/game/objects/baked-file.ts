@@ -1,4 +1,4 @@
-/** The form of a finished object in `public/world`: a head in JSON, then its lists one after the other, all in gzip. */
+/** The form of a finished object: a head, then its lists one after the other. On the device it is kept in one piece, the head as JSON, all in gzip. */
 
 /** Where a list lies in the file, in bytes after the head. */
 export type Span = readonly [start: number, length: number];
@@ -35,13 +35,10 @@ export interface BakedHead {
 }
 export interface BakedObject { head: BakedHead; bytes: Uint8Array<ArrayBuffer> }
 
-/** File name of each object by its id. */
-export type Manifest = Record<string, string>;
-
 const through = async (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
-/** Collects lists and gives the finished file. */
+/** Collects lists and gives the finished object. */
 export class BakedWriter {
   private readonly lists: Uint8Array[] = [];
   private length = 0;
@@ -55,27 +52,31 @@ export class BakedWriter {
     return [at, bytes.length];
   }
 
-  async finish(head: BakedHead): Promise<Uint8Array<ArrayBuffer>> {
-    const text = new TextEncoder().encode(JSON.stringify(head));
-    const start = Math.ceil((text.length + 4) / 16) * 16;
-    const whole = new Uint8Array(start + this.length);
-    new DataView(whole.buffer).setUint32(0, text.length, true);
-    whole.fill(32, 4, start);
-    whole.set(text, 4);
-    let at = start;
+  finish(head: BakedHead): BakedObject {
+    const bytes = new Uint8Array(this.length);
+    let at = 0;
     for (const list of this.lists) {
-      whole.set(list, at);
+      bytes.set(list, at);
       at += Math.ceil(list.length / 16) * 16;
     }
-    return through(whole, new CompressionStream('gzip'));
+    return { head, bytes };
   }
 }
 
-/** Reads a file. It runs in a worker job: unpacking is work, and the lists move to the main thread without a copy. */
-export async function readBaked(url: string): Promise<BakedObject> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`The finished object ${url} is missing (${answer.status}). Run: bun run bake`);
-  const whole = await through(new Uint8Array(await answer.arrayBuffer()), new DecompressionStream('gzip'));
+/** The object in one piece, to keep it. */
+export function packBaked({ head, bytes }: BakedObject): Promise<Uint8Array<ArrayBuffer>> {
+  const text = new TextEncoder().encode(JSON.stringify(head));
+  const start = Math.ceil((text.length + 4) / 16) * 16;
+  const whole = new Uint8Array(start + bytes.length);
+  new DataView(whole.buffer).setUint32(0, text.length, true);
+  whole.fill(32, 4, start);
+  whole.set(text, 4);
+  whole.set(bytes, start);
+  return through(whole, new CompressionStream('gzip'));
+}
+
+export async function unpackBaked(packed: Uint8Array<ArrayBuffer>): Promise<BakedObject> {
+  const whole = await through(packed, new DecompressionStream('gzip'));
   const length = new DataView(whole.buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(whole.subarray(4, 4 + length))) as BakedHead;
   return { head, bytes: whole.subarray(Math.ceil((length + 4) / 16) * 16) };

@@ -10,8 +10,8 @@ export interface LoadStage {
   weight: number;
   /** Stages that must end first. They must stand earlier in the list. Stages without it start together. */
   after?: string[];
-  /** Main-thread work is a generator that yields between small steps. Waiting for jobs, files or pipelines is an async function. */
-  run: () => Generator<void, void> | Promise<void>;
+  /** Main-thread work is a generator that yields between small steps. Waiting for jobs, files or pipelines is an async function, and a long one reports the part that is done, 0 to 1. */
+  run: (report: (part: number) => void) => Generator<void, void> | Promise<void>;
 }
 
 export interface LoadHooks {
@@ -27,18 +27,21 @@ export async function runLoad(stages: LoadStage[], hooks: LoadHooks): Promise<vo
   const running = new Map<string, Promise<void>>();
   const left = new Map(stages.map((stage) => [stage.name, stage.text]));
   let done = 0;
+  /** What the stages that run have done of their weight. */
+  const parts = new Map<string, number>();
   let failed = false;
   // Other stages can still end after a failure. Their progress must not cover the error on the screen.
-  const report = () => { if (!failed) hooks.progress(total > 0 ? done / total : 1, left.values().next().value ?? ''); };
+  const report = () => { if (!failed) hooks.progress(total > 0 ? (done + [...parts.values()].reduce((sum, part) => sum + part, 0)) / total : 1, left.values().next().value ?? ''); };
 
   const start = async (stage: LoadStage, before: Promise<void>[]) => {
     await Promise.all(before);
     const from = performance.now();
     hooks.begin?.(stage.name);
-    const work = stage.run();
+    const work = stage.run((part) => { parts.set(stage.name, part * stage.weight); report(); });
     await (work instanceof Promise ? work : runSliced(work));
     hooks.record?.(stage.name, from, performance.now());
     left.delete(stage.name);
+    parts.delete(stage.name);
     done += stage.weight;
     report();
   };

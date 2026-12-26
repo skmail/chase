@@ -1,6 +1,6 @@
 import type { JobRegistry } from '../engine/jobs/job-types.ts';
 import { makeEcho } from '../engine/audio/echo.ts';
-import { readBaked } from '../game/objects/baked-file.ts';
+import { forgetOld, makeObject } from '../game/objects/make-object.ts';
 import { makeChunk } from '../game/world/chunk-job.ts';
 
 /**
@@ -8,7 +8,8 @@ import { makeChunk } from '../game/world/chunk-job.ts';
  * A job is pure: a seed and plain data in, typed arrays out, only in the form the game uses. No DOM, no GPU, no game state.
  */
 export const jobs = {
-  'read object': readBaked,
+  'make object': makeObject,
+  'forget old objects': forgetOld,
   'make land': makeChunk,
   'make echo': makeEcho,
 } satisfies JobRegistry;

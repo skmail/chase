@@ -1,9 +1,9 @@
 // Where the sole of each foot is at rest against its joint, in metres: heel, toe, sides, height.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-const manifest = JSON.parse(readFileSync('public/world/manifest.json'));
+const manifest = JSON.parse(readFileSync('.baked/manifest.json'));
 for (const id of ['lion', 'gazelle']) {
-  const whole = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); const n = whole.readUInt32LE(0); const head = JSON.parse(whole.subarray(4, 4 + n)); const bytes = whole.subarray(Math.ceil((n + 4) / 16) * 16);
+  const whole = gunzipSync(readFileSync(`.baked/${manifest[id]}`)); const n = whole.readUInt32LE(0); const head = JSON.parse(whole.subarray(4, 4 + n)); const bytes = whole.subarray(Math.ceil((n + 4) / 16) * 16);
   const at = ([s, l], T) => new T(bytes.buffer.slice(bytes.byteOffset + s, bytes.byteOffset + s + l));
   console.log(id, head.levels[0].parts.map((p) => `${p.name}${p.strands ? '*' : ''} ${p.count}`).join(', '));
   for (const [b, bone] of head.rig.skeleton.entries()) {

@@ -4,8 +4,8 @@ import zlib from 'node:zlib';
 import type { Bone } from '../../src/engine/animation/skeleton.ts';
 import { Chase } from '../../src/game/chase/chase.ts';
 
-const manifest = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
-const bonesOf = (id: string): Bone[] => { const whole = zlib.gunzipSync(fs.readFileSync(`public/world/${manifest[id]}`)); return (JSON.parse(whole.subarray(4, 4 + whole.readUInt32LE(0)).toString()) as { rig: { skeleton: Bone[] } }).rig.skeleton; };
+const manifest = JSON.parse(fs.readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
+const bonesOf = (id: string): Bone[] => { const whole = zlib.gunzipSync(fs.readFileSync(`.baked/${manifest[id]}`)); return (JSON.parse(whole.subarray(4, 4 + whole.readUInt32LE(0)).toString()) as { rig: { skeleton: Bone[] } }).rig.skeleton; };
 const chase = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX: () => 0, height: () => 0 });
 const { pose } = chase.lion;
 const bone = pose.find(process.argv[2] ?? 'rightFrontShoulder');

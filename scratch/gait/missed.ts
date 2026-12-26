@@ -6,8 +6,8 @@ import { Chase } from '../../src/game/chase/chase.ts';
 import { heightAt, wayX } from '../../src/game/world/land.ts';
 
 const [who, from, to] = process.argv.slice(2);
-const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
-const bones = (id: string) => { const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton; };
+const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
+const bones = (id: string) => { const file = gunzipSync(readFileSync(`.baked/${manifest[id]}`)); return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton; };
 for (const [name, height] of [['flat', () => 0], ['real land', heightAt]] as const) {
   const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height });
   const runner = chase[who as 'lion' | 'gazelle'];

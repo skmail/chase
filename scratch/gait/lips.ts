@@ -5,9 +5,9 @@ import type { BakedHead } from '../../src/game/objects/baked-file.ts';
 
 const step = (a: number, b: number, x: number): number => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const level = (x: number): number => 0.024 * step(-0.06, -0.15, x) - 0.007 * step(-0.012, -0.05, x);
-const manifest = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
+const manifest = JSON.parse(fs.readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
 for (const [id, size] of [['lion', 1], ['lioness', Number(process.argv[2] ?? 0.84)]] as const) {
-  const whole = zlib.gunzipSync(fs.readFileSync(`public/world/${manifest[id]}`));
+  const whole = zlib.gunzipSync(fs.readFileSync(`.baked/${manifest[id]}`));
   const length = whole.readUInt32LE(0);
   const head = JSON.parse(whole.subarray(4, 4 + length).toString()) as BakedHead;
   const lists = whole.subarray(Math.ceil((length + 4) / 16) * 16);
