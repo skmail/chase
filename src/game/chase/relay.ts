@@ -14,18 +14,21 @@ export type Hunter = 'lion' | 'lioness';
 /** A relay is at every third obstacle, so many metres after it, where the gazelle is far ahead and nothing else happens. */
 const EVERY = 3;
 const AFTER = 22;
-/** Metres of the lead around a relay: the new one waits `ahead` of it, breaks out at `starts`, and is in the lead at `joins`. */
-const FRESH = { ahead: 15, starts: 2, joins: 35 };
+/** Metres of the lead around a relay: the new one waits `ahead` of it, breaks out at `starts`, is in the lead at `joins`, and has come over to the line of the story at `settles`. */
+const FRESH = { ahead: 15, starts: 2, joins: 35, settles: 56 };
 /** The tired one loses speed from here on, for so many metres, and keeps this part of it. */
-const TIRED = { from: -10, long: 80, left: 0.1 };
+const TIRED = { from: 14, long: 80, left: 0.1 };
+/** Metres after a relay at which the tired one begins to go aside and is there: `each` more for each metre that it goes. The new one is out of its hiding place by then: for a moment both run side by side, and one lion is always in the picture. */
+const YIELDS = { from: 4, to: 24, each: 3 };
 /** Metres after a relay at which the tired one is long out of the picture. It goes ahead and waits at the next place. */
 const GONE = 130;
 /** Metres beside the way at which the new one waits: the farthest place with firm and even ground. */
 const WAITS = [10, 8, 6] as const;
 const EVEN = 1.6;
-/** Metres by which the tired one goes aside: the first of these that is far enough from the lens, which it passes. */
-const MAKES_WAY = [3.2, 5.6, 7, -3.2, -5.6] as const;
+/** Metres by which the tired one goes aside, away from the new one: the first of these that is far enough from the lens, which it passes so many metres after the relay. */
+const MAKES_WAY = [3.2, 5.6, 7.6, 9.6] as const;
 const CLEAR = 3.1;
+const PASSES = 50;
 
 export interface Relay { s: number; /** Metres to the side to which the tired one goes. */ yields: number; /** Metres to the side at which the new one waits. */ waits: number }
 
@@ -35,8 +38,8 @@ const softly = (from: number, to: number, x: number): number => {
 };
 
 function isOpen(s: number, d: number): boolean {
-  for (let ahead = 0; ahead <= 20; ahead += 5) {
-    const out = d * (1 - softly(1, FRESH.joins - FRESH.ahead, ahead));
+  for (let ahead = 0; ahead <= FRESH.settles - FRESH.ahead; ahead += 5) {
+    const out = d * (1 - softly(1, FRESH.settles - FRESH.ahead, ahead));
     if (Math.abs(out) > 3 && (!isFirm(s + ahead, out) || Math.abs(heightBeside(s + ahead, out) - heightBeside(s + ahead, 0)) > EVEN)) return false;
   }
   return true;
@@ -53,7 +56,8 @@ export function relayOf(number: number): Relay {
   const seen = lens > 0 ? -1 : 1;
   const places = WAITS.flatMap((d) => [d * seen, -d * seen]);
   const waits = places.find((d) => isOpen(s + FRESH.ahead, d)) ?? WAITS[2] * seen;
-  const yields = MAKES_WAY.map((d) => -Math.sign(waits) * d).find((d) => Math.abs(d - lens) > CLEAR) ?? 0;
+  const passed = carAside(s + PASSES);
+  const yields = -Math.sign(waits) * (MAKES_WAY.find((d) => Math.abs(-Math.sign(waits) * d - passed) > CLEAR) ?? MAKES_WAY[3]);
   const relay = { s, waits, yields };
   found.set(number, relay);
   return relay;
@@ -93,20 +97,23 @@ export function hunterAt(hunter: Hunter, lead: number): number {
   return lead - behind(lead - relayOf(entry + 1).s);
 }
 
+/** How far the tired one has gone aside, 0 to 1. */
+const leaves = ({ s, yields }: Relay, at: number): number => softly(s + YIELDS.from, s + YIELDS.to + Math.abs(yields) * YIELDS.each, at);
+
 /** Metres that a hunter runs beside the line of the story, at its own place `s` of the way. */
 export function asideOf(hunter: Hunter, lead: number, s: number): number {
   const entry = entryOf(hunter, lead);
   const next = relayOf(entry + 1);
-  const comes = entry < 0 ? 0 : relayOf(entry).waits * (1 - softly(relayOf(entry).s + FRESH.ahead + 1, relayOf(entry).s + FRESH.joins, s));
-  return comes + next.yields * softly(next.s - 16, next.s + 12, s);
+  const comes = entry < 0 ? 0 : relayOf(entry).waits * (1 - softly(relayOf(entry).s + FRESH.ahead + 1, relayOf(entry).s + FRESH.settles, s));
+  return comes + next.yields * leaves(next, s);
 }
 
 /** The part of the player's way that a hunter takes, 0 to 1: the one that comes in takes it over, and the one that is tired leaves it. */
 export function heedsAt(hunter: Hunter, lead: number, s: number): number {
   const entry = entryOf(hunter, lead);
   const next = relayOf(entry + 1);
-  const comes = entry < 0 ? 1 : softly(relayOf(entry).s + FRESH.ahead + 1, relayOf(entry).s + FRESH.joins, s);
-  return comes * (1 - softly(next.s - 16, next.s + 12, s));
+  const comes = entry < 0 ? 1 : softly(relayOf(entry).s + FRESH.ahead + 1, relayOf(entry).s + FRESH.settles, s);
+  return comes * (1 - leaves(next, s));
 }
 
 /** How much a relay is shown, 0 to 1, and to which side the fresh one lies. The camera goes back and up for it, so that both lions are in the picture. */
@@ -119,7 +126,7 @@ const nearestTo = (lead: number): number => Math.max(Math.round((lead - relayOf(
 /** How tired a hunter is, 0 to 1: it shows long before it gives up. */
 export function wearyAt(hunter: Hunter, lead: number): number {
   const { s } = relayOf(entryOf(hunter, lead) + 1);
-  return smooth(s - 150, s + 8, lead);
+  return smooth(s - 150, s + 24, lead);
 }
 
 /** Ground that must be free of trunks: the way of the new one out of its hiding place. */
@@ -127,6 +134,6 @@ export function* clearedAt(from: number, to: number): Generator<{ s: number; d: 
   for (let number = 0; relayOf(number).s < to + 60; number++) {
     const { s, waits } = relayOf(number);
     if (s < from - 60) continue;
-    for (let ahead = -1; ahead < 22; ahead += 2.5) yield { s: s + FRESH.ahead + ahead, d: waits * (1 - softly(1, FRESH.joins - FRESH.ahead, ahead)) };
+    for (let ahead = -1; ahead < FRESH.settles - FRESH.ahead; ahead += 2.5) yield { s: s + FRESH.ahead + ahead, d: waits * (1 - softly(1, FRESH.settles - FRESH.ahead, ahead)) };
   }
 }

@@ -239,8 +239,10 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
   // Far away the haze lies over it. Light that comes back from the surfaces in a crease has their colour.
   let shades = shadesAt(uv, ahead);
   let left = mix(1.0, shades.a, clearTo(ray * min(ahead, 1000.0)));
-  let own = found.rgb / (max(found.r, max(found.g, found.b)) + 0.0001);
-  var light = found.rgb * pow(vec3f(left), 0.95 - 0.4 * own);
+  // A very strong colour can lie a little below 0, and the power below would make that endless. No light of the scene is as bright as the upper limit.
+  let scene_ = clamp(found.rgb, vec3f(0.0), vec3f(100.0));
+  let own = scene_ / (max(scene_.r, max(scene_.g, scene_.b)) + 0.0001);
+  var light = scene_ * pow(vec3f(left), 0.95 - 0.4 * own);
   // Where water lies, the scene leaves less than 1 in alpha, and the ray meets the plane of the water before the ground.
   let surface = lens.water / min(ray.y, -0.0001);
   let covered = 1.0 - found.a;
