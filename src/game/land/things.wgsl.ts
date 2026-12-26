@@ -115,28 +115,28 @@ fn bucketOf(view_: u32, found: Found, level: f32) -> u32 {
   if (found.levels.z > 0.0) { atomicAdd(&counts[bucketOf(id.z, found, found.levels.y)], 1u); }
 }
 
-@compute @workgroup_size(1) fn order() {
+/** One thread for each view. */
+@compute @workgroup_size(${VIEWS}) fn order(@builtin(local_invocation_id) id: vec3u) {
+  let v = id.x;
   let buckets = arrayLength(&kinds) * ${LEVELS}u;
-  for (var v = 0u; v < ${VIEWS}u; v++) {
-    var sum = v * ${LISTED}u;
-    let first = select(0u, ${RINGS - 1}u + v, v > 0u);
-    let rings = select(1u, ${RINGS}u, v == 0u);
-    for (var b = 0u; b < buckets; b++) { for (var r = 0u; r < rings; r++) {
-      let one = b * ${COUNTED}u + first + r;
-      atomicStore(&starts[one], sum);
-      sum += atomicLoad(&counts[one]);
-    } }
-    for (var i = 0u; i < arrayLength(&parts); i++) {
-      let part = parts[i];
-      let o = (v * arrayLength(&parts) + i) * 5u;
-      let begin = atomicLoad(&starts[part.bucket * ${COUNTED}u + first]);
-      let last = part.bucket * ${COUNTED}u + first + rings - 1u;
-      orders[o] = part.count;
-      orders[o + 1u] = atomicLoad(&starts[last]) + atomicLoad(&counts[last]) - begin;
-      orders[o + 2u] = 0u;
-      orders[o + 3u] = select(begin, 0u, part.isIndexed == 1u);
-      orders[o + 4u] = begin;
-    }
+  let first = select(0u, ${RINGS - 1}u + v, v > 0u);
+  let rings = select(1u, ${RINGS}u, v == 0u);
+  var sum = v * ${LISTED}u;
+  for (var b = 0u; b < buckets; b++) { for (var r = 0u; r < rings; r++) {
+    let one = b * ${COUNTED}u + first + r;
+    atomicStore(&starts[one], sum);
+    sum += atomicLoad(&counts[one]);
+  } }
+  for (var i = 0u; i < arrayLength(&parts); i++) {
+    let part = parts[i];
+    let o = (v * arrayLength(&parts) + i) * 5u;
+    let begin = atomicLoad(&starts[part.bucket * ${COUNTED}u + first]);
+    let last = part.bucket * ${COUNTED}u + first + rings - 1u;
+    orders[o] = part.count;
+    orders[o + 1u] = atomicLoad(&starts[last]) + atomicLoad(&counts[last]) - begin;
+    orders[o + 2u] = 0u;
+    orders[o + 3u] = select(begin, 0u, part.isIndexed == 1u);
+    orders[o + 4u] = begin;
   }
 }
 
