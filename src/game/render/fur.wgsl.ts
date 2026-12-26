@@ -27,10 +27,10 @@ struct Hair {
 /** How long the fur is, in metres. rest is against the nose and the mouth. */
 fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   let isHead = smoothstep(-0.4, -0.3, rest.x);
-  // Bare: the nose, the lips and the edges of the eyes.
-  let nose = smoothstep(0.03, 0.075, length((rest - vec3f(-0.012, 0.083, 0.0)) * vec3f(0.7, 1.0, 0.8)));
+  // Bare: the nose and the edges of the eyes. At the lips the hair is short.
+  let nose = smoothstep(0.03, 0.055, length((rest - vec3f(-0.012, 0.083, 0.0)) * vec3f(0.7, 1.0, 0.8)));
   let eye = smoothstep(0.024, 0.05, length(at - EYE.xyz));
-  let lips = smoothstep(0.004, 0.02, abs(rest.y));
+  let lips = 0.7;
   let cheek = smoothstep(-0.11, -0.25, rest.x) * smoothstep(0.07, 0.15, rest.z + 0.4 * smoothstep(0.05, -0.05, rest.y));
   let crown = smoothstep(-0.2, -0.3, rest.x) * smoothstep(0.25, 0.32, rest.y);
   let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + mix(0.007, 0.034, mane) * cheek + 0.05 * crown * mane) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
@@ -95,7 +95,9 @@ fn furHash(cell: vec3f) -> vec2f {
   let coat = undercoat(painted(coatAt(point, seen) * combed(in.rest), in.rest, 0.0), in.rest, in.mane);
   // It is dark between the roots, and the ends catch the light. At the cheeks the hairs take the gold of the mane.
   let gold = mix(vec3f(1.0), vec3f(1.04, 0.97, 0.86) * (0.7 + 0.6 * bunch), smoothstep(0.012, 0.032, in.long));
-  let light = lit(point, coat, seen.slope) * mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y) * gold;
+  // Very short hair hides no light, so it goes over into the bare skin without an edge.
+  let depth = smoothstep(0.003, 0.011, in.long);
+  let light = lit(point, coat, seen.slope * roughAt(in.rest)) * mix(1.0, mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y), depth) * gold;
   return vec4f(light, alpha);
 }
 `;

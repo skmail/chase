@@ -32,7 +32,7 @@ function follow(track: Track, long: number, seconds: number): number {
 }
 
 /** Where the attention of the lion is. The eyes jump there and hold, and the head comes after them: that is what makes a look alive. */
-const ASIDE: Track = [[-99, 0.12], [-20.4, -0.3], [-19.2, 0.42], [-17.7, 0.06], [-15.2, -0.32], [-13.9, 0.04], [-10.2, 0.42], [-9.1, -0.1], [-8, 0.02], [-4.2, 0.2], [-3.4, 0]];
+const ASIDE: Track = [[-99, 0.06], [-20.4, -0.16], [-19.2, 0.2], [-17.7, 0.06], [-15.2, -0.32], [-13.9, 0.04], [-10.2, 0.42], [-9.1, -0.1], [-8, 0.02], [-4.2, 0.2], [-3.4, 0]];
 const UP: Track = [[-99, -0.1], [-20.4, 0.03], [-19.2, 0.06], [-17.7, 0], [-13.9, -0.12], [-12.9, 0.04], [-10.2, 0.09], [-9.1, 0]];
 const EYES = 0.07;
 const HEAD = { long: 0.75, late: 0.1, share: 0.8 };
@@ -45,14 +45,14 @@ const BEHIND = 0.16;
 export const lateAside = (seconds: number): number => headAside(seconds) - headAside(seconds - BEHIND);
 export const lateUp = (seconds: number): number => headUp(seconds - BEHIND) - headUp(seconds);
 
-const SQUINT: Track = [[-99, 0.5], [-20.9, 0], [-17.6, 0.2], [-15.6, 0], [-10.2, 0], [-8.9, 0.25], [-1.7, 0], [1.6, 0.25], [CHARGE - 0.4, 0.1]];
+const SQUINT: Track = [[-99, 0.25], [-20.9, 0], [-8.9, 0.1], [-1.7, 0]];
 const EAR_RIGHT: Track = [[-99, 0.3], [-21, 0], [-19.4, 0.9], [-18.2, 0], [-12.6, 0.8], [-11.8, 0.1], [-10.35, 1], [-9, 0], [-0.6, 0.5], [0.3, 0]];
 const EAR_LEFT: Track = [[-99, 0.5], [-20.6, 0.9], [-19.6, 0], [-15.4, 0.8], [-14.2, 0], [-9.6, 0.5], [-8.7, 0], [-3.8, 0.7], [-2.9, 0]];
 const FLAT: Track = [[-99, 0.25], [-20.8, 0], [-8.6, 0.2], [-1.7, 0], [1.4, 0.3], [CHARGE - 0.3, 0.4]];
 /** The brow jumps up when it finds its friends, and again when it has an idea. */
 const BROW: Track = [[-99, -0.1], [-20.4, -0.9], [-18.6, -0.4], [-17.4, -1], [-15.6, -0.5], [-10.2, -0.9], [-8.9, -0.3], [CHARGE - 0.4, -0.8]];
 /** A small smile grows while it looks at the herd, and goes all over its face when the game begins. */
-const SMILE: Track = [[-99, 0.35], [-17.4, 0.9], [-13, 0.6], [-9, 0.9], [CHARGE - 0.35, 1]];
+const SMILE: Track = [[-99, 0.45], [-20.2, 0.7], [-17.4, 1], [-13, 0.7], [-9, 0.8], [CHARGE - 0.35, 0.9]];
 /** Its mouth falls open for a moment when it sees them, and it runs with an open, happy mouth. */
 const JAW: Track = [[-99, 0], [-17.3, 0.14], [-15.9, 0], [CHARGE - 0.5, 0.2]];
 const BLINKS = [-21.3, -18.6, -14.6, -11.2, -7.2, -4.4] as const;
@@ -81,9 +81,9 @@ export function setMood(mood: Mood, { seconds, runs, phase, gap, weary }: { seco
   const small = 0.025 * Math.sin(Math.floor(seconds * 1.7) * 12.9);
   mood.aside = still * (follow(ASIDE, EYES, seconds) - headAside(seconds)) + small;
   mood.up = still * (follow(UP, EYES, seconds) - headUp(seconds)) + small * 0.5;
-  mood.squint = still * follow(SQUINT, 0.35, seconds) + runs * (0.08 + 0.35 * weary);
+  mood.squint = still * follow(SQUINT, 0.35, seconds) + runs * 0.35 * weary;
   mood.brow = still * follow(BROW, 0.4, seconds) + runs * (-0.5 - 0.4 * near) * (1 - 0.6 * weary);
-  mood.smile = still * follow(SMILE, 0.5, seconds) + runs * (0.75 + 0.25 * near) * (1 - 0.4 * weary);
+  mood.smile = still * follow(SMILE, 0.5, seconds) + runs * (0.7 + 0.2 * near) * (1 - 0.4 * weary);
   mood.jaw = still * follow(JAW, 0.55, seconds) * (0.85 + 0.15 * breath) + runs * (0.1 + 0.12 * pant + 0.1 * near * (1 - weary)) + weary * (0.14 + 0.12 * pant);
   mood.flare = still * breath + runs * pant;
   mood.earRight = still * (follow(EAR_RIGHT, 0.22, seconds) + twitch(seconds, 6.1, 0.4)) + weary * 0.6;

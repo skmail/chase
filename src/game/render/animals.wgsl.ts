@@ -76,6 +76,9 @@ fn undercoat(coat: vec3f, rest: vec3f, mane: f32) -> vec3f {
 /** Single locks far down behind the shoulder hang on nothing: they thin out. */
 fn strayAt(rest: vec3f) -> f32 { return smoothstep(-0.5, -0.66, rest.x) * smoothstep(-0.12, -0.3, rest.y); }
 
+/** The relief of the old picture has the edges of its old nose and mouth: the muzzle is smooth. */
+fn roughAt(rest: vec3f) -> f32 { return 1.0 - 0.9 * smoothstep(-0.16, -0.1, rest.x) * smoothstep(0.17, 0.12, rest.y); }
+
 fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let normal = relief(normalize(in.normal), in.world, in.uv, slope);
   // Short fur: the points of the hairs catch the light of the sky at the rim of the body.
@@ -88,7 +91,7 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   var coat = coatAt(pointOf(in), seen) * combed(in.rest);
   if (in.state.w > 0.0 && isSlit(in.rest, in.state.z, in.parted)) { discard; }
   if (in.state.w > 0.0) { coat = undercoat(painted(coat, in.rest, in.state.z), in.rest, in.state.w - 1.0); }
-  return vec4f(lit(pointOf(in), coat, seen.slope), 1.0);
+  return vec4f(lit(pointOf(in), coat, seen.slope * select(1.0, roughAt(in.rest), in.state.w > 0.0)), 1.0);
 }
 
 @fragment fn hairShadow(in: Point) {
