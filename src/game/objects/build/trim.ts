@@ -20,10 +20,18 @@ const FOCUS = 1970;
 const WORTH = 250;
 /** Cuts that are tried in each direction. */
 const TRIES = 7;
+/** So many of all cuts are worked out in full. */
+const EXACT = 3;
+/** Farther than any point: nothing is there. */
+const NONE = 1e9;
 const WAYS: readonly Uv[] = [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
 
 const cross = (o: Uv, a: Uv, b: Uv): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-const areaOf = (p: readonly Uv[]): number => p.reduce((sum, a, i) => { const b = p[(i + 1) % p.length]; return sum + a[0] * b[1] - a[1] * b[0]; }, 0) / 2;
+function areaOf(p: readonly Uv[]): number {
+  let sum = 0;
+  for (let i = 0; i < p.length; i++) { const [a, b] = [p[i], p[i + 1 < p.length ? i + 1 : 0]]; sum += a[0] * b[1] - a[1] * b[0]; }
+  return sum / 2;
+}
 
 /** The one channel of a BC4 picture. */
 function unpack(data: Uint8Array, bytesPerRow: number, [w, h]: readonly [number, number]): Uint8Array {
@@ -67,34 +75,64 @@ class Mask {
     }
   }
 
-  has(x: number, y: number): boolean {
-    const { size } = this;
-    return this.bits[(((y % size) + size) % size) * size + (((x % size) + size) % size)] === 1;
-  }
-}
-
-/** The smallest outline without a dent, against the clock like all of them here. */
-function hull(points: Uv[]): Uv[] {
-  const sorted = points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const half = (list: readonly Uv[]): Uv[] => {
-    const out: Uv[] = [];
-    for (const p of list) {
-      while (out.length > 1 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
-      out.push(p);
+  /** Adds the runs of points that show something in a part of a row. The picture repeats. */
+  addRuns(runs: number[], y: number, left: number, right: number): void {
+    const { size, bits } = this;
+    const row = (((y % size) + size) % size) * size;
+    let from = NONE;
+    for (let x = left; x <= right; x++) {
+      const isFull = bits[row + (((x % size) + size) % size)] === 1;
+      if (isFull && from === NONE) from = x;
+      if (!isFull && from !== NONE) { runs.push(y, from, x - 1); from = NONE; }
     }
-    return out.slice(0, -1);
-  };
-  return [...half(sorted), ...half(sorted.toReversed())];
+    if (from !== NONE) runs.push(y, from, right);
+  }
 }
 
-/** The points at the ends of each row: no other point can lie on the outline. The points come row after row. */
-function endsOf(points: readonly Uv[]): Uv[] {
-  const out: Uv[] = [];
-  for (let i = 0; i < points.length; i++) {
-    const isFirst = i === 0 || points[i - 1][1] !== points[i][1];
-    if (isFirst || i === points.length - 1 || points[i + 1][1] !== points[i][1]) out.push(points[i]);
+/** Points of the picture that lie side by side, row after row from the top down: three numbers for each run of them, its row and its first and last point. */
+type Runs = readonly number[];
+/** The lowest and the highest point of each row. An empty row has them the wrong way round. */
+interface Rows { low: Float64Array; high: Float64Array }
+const emptyRows = (count: number): Rows => ({ low: new Float64Array(count).fill(NONE), high: new Float64Array(count).fill(-NONE) });
+
+/** The outline that was made last. It has room for every form, so that a trial makes no lists. */
+const last = { xs: new Float64Array(8192), ys: new Float64Array(8192), count: 0 };
+
+/** Walks along one side of the rows and adds its corners to the outline: down along the highest ends, or up along the lowest. A point widens the rows above and below its own one. */
+function walk(ends: Float64Array, top: number, sign: 1 | -1): void {
+  const { xs, ys } = last;
+  const first = last.count;
+  let count = first;
+  for (let k = 0; k <= ends.length + 1; k++) {
+    const row = sign > 0 ? k : ends.length + 1 - k;
+    const above = row >= 2 ? ends[row - 2] * sign : -NONE;
+    const below = row < ends.length ? ends[row] * sign : -NONE;
+    const out = above > below ? above : below;
+    if (out === -NONE) continue;
+    const [x, y] = [out * sign + 0.5 + sign, top + row - 0.5];
+    while (count > first + 1 && (xs[count - 1] - xs[count - 2]) * (y - ys[count - 2]) - (ys[count - 1] - ys[count - 2]) * (x - xs[count - 2]) <= 0) count--;
+    xs[count] = x;
+    ys[count++] = y;
   }
-  return out;
+  last.count = count;
+}
+
+/**
+ * The smallest outline without a dent around all points and one more point on each side of them, against the clock like all of them here, as `last`.
+ * The answer is its area. The rows are in order already, so nothing is sorted.
+ */
+function surround({ low, high }: Rows, top: number): number {
+  last.count = 0;
+  walk(high, top, 1);
+  walk(low, top, -1);
+  const { xs, ys, count } = last;
+  let sum = 0;
+  for (let i = 0, j = count - 1; i < count; j = i++) sum += xs[j] * ys[i] - ys[j] * xs[i];
+  return sum / 2;
+}
+function outlineOf(rows: Rows, top: number): Uv[] {
+  surround(rows, top);
+  return Array.from({ length: last.count }, (_, i): Uv => [last.xs[i], last.ys[i]]);
 }
 
 /** The part of a form that lies inside of another one without dents. */
@@ -148,9 +186,9 @@ class Cutter {
     this.worth = worth;
   }
 
-  private outline(points: readonly Uv[]): Uv[] {
-    const around = endsOf(points).flatMap(([x, y]): Uv[] => [[x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]]);
-    const full = hull(around);
+  private outline(rows: Rows, top: number): Uv[] {
+    const full = outlineOf(rows, top);
+    if (full.length < 3) return [];
     const exact = clipped(full, this.whole);
     const easy = clipped(simpler(full, this.worth), this.whole);
     return this.cost(easy) < this.cost(exact) ? easy : exact;
@@ -159,66 +197,92 @@ class Cutter {
   cost(form: readonly Uv[]): number { return form.length < 3 ? 0 : areaOf(form) + this.worth * (form.length - 2); }
 
   /** The cheapest straight cut through the points, or null. Only the ends of each row count for an outline, so one pass in each direction is enough. */
-  private bestCut(points: readonly Uv[]): { cost: number; way: Uv; at: number } | null {
-    let best: { cost: number; way: Uv; at: number } | null = null;
+  private bestCut(points: Runs): { cost: number; way: Uv; at: number } | null {
+    const top = points[0];
+    const cuts: { area: number; halves: [Rows, Rows]; way: Uv; at: number }[] = [];
     for (const way of WAYS) {
       const { bands, places } = bandsOf(points, way);
+      const [before, after] = [sums(bands), sums(bands.toReversed()).reverse()];
       for (let k = 1; k <= TRIES; k++) {
-        const halves = [rowEnds(bands.slice(0, k)), rowEnds(bands.slice(k))];
-        if (halves.some((half) => half.length === 0)) continue;
-        const cost = halves.reduce((sum, half) => sum + this.cost(this.outline(half)), 0);
-        if (!best || cost < best.cost) best = { cost, way, at: places[k - 1] };
+        const [one, two] = [surround(before[k - 1], top), surround(after[k], top)];
+        if (one > 0 && two > 0) cuts.push({ area: one + two, halves: [before[k - 1], after[k]], way, at: places[k - 1] });
       }
+    }
+    // The area without the corners says which cuts can be the best: only for those the exact forms are made.
+    let best: { cost: number; way: Uv; at: number } | null = null;
+    for (const { halves, way, at } of cuts.sort((x, y) => x.area - y.area).slice(0, EXACT)) {
+      const cost = halves.reduce((sum, half) => sum + this.cost(this.outline(half, top)), 0);
+      if (!best || cost < best.cost) best = { cost, way, at };
     }
     return best;
   }
 
   /** The forms that cover these points best. */
-  cut(points: readonly Uv[]): Uv[][] {
+  cut(points: Runs): Uv[][] {
     if (points.length === 0) return [];
-    const form = this.outline(points);
+    const form = this.outline(bandsOf(points, [1, 0], 0).bands[0], points[0]);
     // Two forms have two triangles or more: a small one is not worth a cut.
     if (areaOf(form) < this.worth * 1.5) return [form];
     const best = this.bestCut(points);
     if (!best || best.cost >= this.cost(form)) return [form];
-    const { way: [u, v], at } = best;
-    return [...this.cut(points.filter(([x, y]) => x * u + y * v < at)), ...this.cut(points.filter(([x, y]) => x * u + y * v >= at))];
+    return halvesOf(points, best.way, best.at).flatMap((half) => this.cut(half));
   }
 }
 
-/** The first and the last point of each row, by the y of the row. */
-type Rows = Map<number, [low: number, high: number]>;
+/** The first point of a row that lies behind a line across a direction. */
+const firstBehind = (y: number, [u, v]: Uv, at: number): number => (u === 0 ? (y * v >= at ? -NONE : NONE) : Math.ceil((at - y * v) / u - 1e-9));
 
-/** The points in bands across a direction, with the places between the bands. */
-function bandsOf(points: readonly Uv[], [u, v]: Uv): { bands: Rows[]; places: number[] } {
-  let [low, high] = [Infinity, -Infinity];
-  for (const [x, y] of points) {
-    const along = x * u + y * v;
-    if (along < low) low = along;
-    if (along > high) high = along;
+function halvesOf(points: Runs, way: Uv, at: number): [number[], number[]] {
+  const [before, after]: [number[], number[]] = [[], []];
+  for (let i = 0; i < points.length; i += 3) {
+    const [y, from, to] = [points[i], points[i + 1], points[i + 2]];
+    const line = firstBehind(y, way, at);
+    if (from < line) before.push(y, from, Math.min(to, line - 1));
+    if (to >= line) after.push(y, Math.max(from, line), to);
   }
-  const places = Array.from({ length: TRIES }, (_, k) => low + ((high - low) * (k + 1)) / (TRIES + 1));
-  const bands = Array.from({ length: TRIES + 1 }, (): Rows => new Map());
-  for (const [x, y] of points) {
-    const along = x * u + y * v;
-    let k = 0;
-    while (k < TRIES && along >= places[k]) k++;
-    widen(bands[k], y, x, x);
+  return [before, after];
+}
+
+/** The rows of the points in bands across a direction, with the places between the bands. */
+function bandsOf(points: Runs, way: Uv, tries = TRIES): { bands: Rows[]; places: number[] } {
+  const [u, v] = way;
+  const top = points[0];
+  const rows = points[points.length - 3] - top + 1;
+  let [least, most] = [Infinity, -Infinity];
+  for (let i = 0; i < points.length; i += 3) {
+    least = Math.min(least, points[i + 1] * u + points[i] * v);
+    most = Math.max(most, points[i + 2] * u + points[i] * v);
+  }
+  const places = Array.from({ length: tries }, (_, k) => least + ((most - least) * (k + 1)) / (tries + 1));
+  const bands = Array.from({ length: tries + 1 }, () => emptyRows(rows));
+  for (let i = 0; i < points.length; i += 3) {
+    const y = points[i];
+    let from = points[i + 1];
+    for (let k = 0; k <= tries && from <= points[i + 2]; k++) {
+      const line = k < tries ? firstBehind(y, way, places[k]) : NONE;
+      if (from >= line) continue;
+      const { low, high } = bands[k];
+      low[y - top] = Math.min(low[y - top], from);
+      high[y - top] = Math.max(high[y - top], Math.min(points[i + 2], line - 1));
+      from = line;
+    }
   }
   return { bands, places };
 }
-function widen(rows: Rows, y: number, low: number, high: number): void {
-  const row = rows.get(y);
-  if (!row) rows.set(y, [low, high]);
-  else {
-    if (low < row[0]) row[0] = low;
-    if (high > row[1]) row[1] = high;
+
+/** The first band, the first two together, the first three, and so on. */
+function sums(bands: readonly Rows[]): Rows[] {
+  const out: Rows[] = [];
+  for (const { low, high } of bands) {
+    const sum: Rows = { low: low.slice(), high: high.slice() };
+    const before = out.at(-1);
+    for (let row = 0; before && row < low.length; row++) {
+      if (before.low[row] < sum.low[row]) sum.low[row] = before.low[row];
+      if (before.high[row] > sum.high[row]) sum.high[row] = before.high[row];
+    }
+    out.push(sum);
   }
-}
-function rowEnds(bands: readonly Rows[]): Uv[] {
-  const all: Rows = new Map();
-  for (const band of bands) for (const [y, [low, high]] of band) widen(all, y, low, high);
-  return [...all].flatMap(([y, [low, high]]): Uv[] => (low === high ? [[low, y]] : [[low, y], [high, y]]));
+  return out;
 }
 
 function normalOf(steps: number): Triple {
@@ -334,17 +398,26 @@ function scaleOf([a, b, c]: readonly Corner[]): number {
   return Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / Math.max(Math.abs(cross(a.uv, b.uv, c.uv)), 1e-9);
 }
 
-function pointsIn(form: readonly Uv[], mask: Mask): Uv[] {
-  const points: Uv[] = [];
-  const [xs, ys] = [form.map(([x]) => x), form.map(([, y]) => y)];
-  const sides = form.map((a, k) => { const b = form[(k + 1) % form.length]; return { a, b, edge: -0.7 * Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
-  for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.max(...xs); x++) {
-    if (!mask.has(x, y)) continue;
-    const p: Uv = [x + 0.5, y + 0.5];
-    // Points at the edge count too: half of them lies inside.
-    if (sides.every(({ a, b, edge }) => cross(a, b, p) >= edge)) points.push(p);
+/** The points of the mask in a form. Points at its edge count too: half of them lies inside. */
+function pointsIn(form: readonly Uv[], mask: Mask): Runs {
+  const ys = form.map(([, y]) => y);
+  const xs = form.map(([x]) => x);
+  const [least, most] = [Math.floor(Math.min(...xs)), Math.floor(Math.max(...xs))];
+  const runs: number[] = [];
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.floor(Math.max(...ys)); y++) {
+    let [left, right] = [least, most];
+    for (let k = 0; k < form.length; k++) {
+      const [[ax, ay], [bx, by]] = [form[k], form[(k + 1) % form.length]];
+      const [dx, dy] = [bx - ax, by - ay];
+      // dx * (y + 0.5 - ay) - dy * (x + 0.5 - ax) must not be under the edge.
+      const room = dx * (y + 0.5 - ay) + 0.7 * Math.hypot(dx, dy) - dy * (0.5 - ax);
+      if (dy > 0) right = Math.min(right, Math.floor(room / dy));
+      else if (dy < 0) left = Math.max(left, Math.ceil(room / dy));
+      else if (room < 0) right = left - 1;
+    }
+    mask.addRuns(runs, y, left, right);
   }
-  return points;
+  return runs;
 }
 
 /** The same cards without most of their empty parts. */
@@ -369,7 +442,8 @@ export function trimmed(cards: Cards, cover: Cover, { near, far: end }: Seen): T
     // Cards are seen from all sides, so a bit more than half of their size is on the screen.
     const worth = 1.5 ** Math.round(Math.log((WORTH * (middle / FOCUS) ** 2) / 0.6 / scaleOf(corners)) / Math.log(1.5));
     const cutter = new Cutter(form, worth);
-    const key = [worth, ...form.flatMap((p) => p.map((value) => Math.round(value * 4)))].join();
+    // The same piece can begin at another corner.
+    const key = [worth, ...form.map((p) => p.map((value) => Math.round(value * 4)).join()).toSorted()].join(' ');
     const pieces = cuts.get(key) ?? cutter.cut(pointsIn(form, mask));
     cuts.set(key, pieces);
     const cost = pieces.reduce((sum, piece) => sum + cutter.cost(piece), 0);
