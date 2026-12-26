@@ -1,8 +1,6 @@
-diff --git a/src/game/life/stampede.ts b/src/game/life/stampede.ts
-index 6e0a555..c84c1a9 100644
 --- a/src/game/life/stampede.ts
 +++ b/src/game/life/stampede.ts
-@@ -4,7 +4,7 @@ import { isInWall } from '../world/canyon.ts';
+@@ -4,7 +4,7 @@
  import { isFirm } from '../world/forms.ts';
  import { heightAt, heightBeside, wayX } from '../world/land.ts';
  import { Dice, smooth } from '../world/noise.ts';
@@ -11,7 +9,7 @@ index 6e0a555..c84c1a9 100644
  import type { Member } from './herds.ts';
  import { SPECIES, type SpeciesId } from './kinds.ts';
  
-@@ -19,9 +19,9 @@ export interface Stampede {
+@@ -19,9 +19,9 @@
  interface Plan { world: WorldName; /** Metres in the world. */ from: number; to: number; who: readonly (readonly [SpeciesId, number])[] }
  
  export const PLANS: readonly Plan[] = [
@@ -24,7 +22,7 @@ index 6e0a555..c84c1a9 100644
  ];
  /** The nearest and the farthest lane beside the way, and the metres of the way that the herd fills while it grazes. */
  export const LANE = { near: 6.8, far: 10.6, long: 26 } as const;
-@@ -52,7 +52,7 @@ export function stampedeOf(number: number): Stampede | null {
+@@ -52,7 +52,7 @@
    const known = found.get(number);
    if (known !== undefined) return known;
    const { world, from, to } = PLANS[number % PLANS.length];
@@ -33,7 +31,7 @@ index 6e0a555..c84c1a9 100644
    let stampede: Stampede | null = null;
    for (let s = start + from; s + FREE <= start + to + LANE.long && !stampede; s += STEP) {
      // First the side that the camera sees better.
-@@ -66,7 +66,7 @@ export function stampedeOf(number: number): Stampede | null {
+@@ -66,7 +66,7 @@
  
  /** All stampedes that touch a part of the way. */
  export function* stampedesIn(from: number, to: number): Generator<Stampede> {
@@ -42,8 +40,28 @@ index 6e0a555..c84c1a9 100644
    const first = Math.max(Math.floor(plainPlace(from - FREE) / round), 0) * PLANS.length;
    for (let number = first; number < (Math.floor(plainPlace(to) / round) + 1) * PLANS.length; number++) {
      const one = stampedeOf(number);
-diff --git a/src/game/world/canyon.ts b/src/game/world/canyon.ts
-index 05cb3fe..22d1da1 100644
+--- a/src/game/look.ts
++++ b/src/game/look.ts
+@@ -1,6 +1,6 @@
+ import type { Look } from '../engine/render/look.ts';
+ import { smooth } from './world/noise.ts';
+-import { plainPlace, ROUND, sharesAt, WORLD_LENGTH } from './world/worlds.ts';
++import { plainPlace, ROUND_LENGTH, sharesAt, startOf } from './world/worlds.ts';
+ 
+ /** Early morning in a green wood: the sun comes low through the crowns, warm on cool green shade, and mist lies on the ground. */
+ const FOREST: Look = {
+@@ -55,9 +55,8 @@
+ 
+ /** How much of each of LOOKS lights a place. */
+ export function lightAt(s: number): number[] {
+-  const place = plainPlace(s) / WORLD_LENGTH;
+-  const round = place - Math.floor(place / ROUND.length) * ROUND.length;
+-  const into = (round - ROUND.indexOf('canyon')) * WORLD_LENGTH;
++  const place = plainPlace(s);
++  const into = place - Math.floor(place / ROUND_LENGTH) * ROUND_LENGTH - startOf('canyon');
+   const gate = smooth(CLIMBS.from, CLIMBS.to, into) * smooth(CLIMBS.gone, CLIMBS.down, into);
+   return [...sharesAt(s).map((share) => share * (1 - gate)), gate];
+ }
 --- a/src/game/world/canyon.ts
 +++ b/src/game/world/canyon.ts
 @@ -1,6 +1,6 @@
@@ -54,7 +72,7 @@ index 05cb3fe..22d1da1 100644
  
  const SEED = 71;
  /** Metres that each of the two walls rises, and how much larger than its form a piece of a wall is. */
-@@ -56,7 +56,7 @@ export function wallsBetween(from: number, to: number, share: (s: number) => num
+@@ -56,7 +56,7 @@
      }
    }
    // One bridge of rock crosses the way in the middle of each canyon.
@@ -63,11 +81,9 @@ index 05cb3fe..22d1da1 100644
    const bridge = realPlace(middle + Math.ceil((plainPlace(from) - middle) / ROUND_LENGTH) * ROUND_LENGTH);
    if (bridge >= from && bridge < to) pieces.push({ id: 'red-bridge', s: bridge, d: 0, size: 1.75, turn: -Math.atan(slope(bridge)), sink: 0.8 });
    return pieces;
-diff --git a/src/game/world/climb.ts b/src/game/world/climb.ts
-index 08f7cb9..e16f69a 100644
 --- a/src/game/world/climb.ts
 +++ b/src/game/world/climb.ts
-@@ -5,7 +5,7 @@ import { plainPlace, remembered, ROUND_LENGTH } from './worlds.ts';
+@@ -5,7 +5,7 @@
  
  /** The large rise and fall of the way in one round of the worlds: metres of the way, and height. The marsh and the opening lie at 0. */
  const HEIGHTS: readonly (readonly [number, number])[] = [
@@ -76,11 +92,9 @@ index 08f7cb9..e16f69a 100644
  ];
  /** Metres around an obstacle or a rock that stay level, and the part of a climb in which its slope begins and ends. */
  const LEVEL = 10;
-diff --git a/src/game/world/forms.ts b/src/game/world/forms.ts
-index 66af05f..4b5787a 100644
 --- a/src/game/world/forms.ts
 +++ b/src/game/world/forms.ts
-@@ -41,16 +41,16 @@ function formsOf(s: number): Forms {
+@@ -41,16 +41,16 @@
    let forms = known.get(round);
    if (!forms) {
      const at = (into: number): number => realPlace(round * ROUND_LENGTH + into);
@@ -103,11 +117,9 @@ index 66af05f..4b5787a 100644
      };
      known.set(round, forms);
    }
-diff --git a/src/game/world/worlds.ts b/src/game/world/worlds.ts
-index 98d3b6f..d70b094 100644
 --- a/src/game/world/worlds.ts
 +++ b/src/game/world/worlds.ts
-@@ -9,16 +9,23 @@ export type Shares = [forest: number, grassland: number, canyon: number, marsh:
+@@ -9,16 +9,23 @@
  /** The worlds that the chase comes through, one after the other. After the last one comes the first one again. */
  export const ROUND: readonly WorldName[] = WORLDS;
  
@@ -137,7 +149,7 @@ index 98d3b6f..d70b094 100644
  /** Metres of a world that lasts until the next one is ready. */
  export const WAITS = 1e6;
  let stays: readonly number[] = DOORS.map(() => 0);
-@@ -61,23 +68,18 @@ export const realPlace = (plain: number): number => DOORS.reduce((s, door, k) =>
+@@ -61,23 +68,18 @@
  /** The worlds at `s` metres of the way. */
  export function sharesAt(s: number, out: Shares = [0, 0, 0, 0, 0]): Shares {
    out.fill(0);
@@ -167,11 +179,9 @@ index 98d3b6f..d70b094 100644
 -  const from = Math.min(into, WORLD_LENGTH - into);
 -  return 1 - smooth(CHANGE_LENGTH * 0.2, CHANGE_LENGTH * 0.75, from);
 -}
-diff --git a/tests/life.test.ts b/tests/life.test.ts
-index f616977..64a78ef 100644
 --- a/tests/life.test.ts
 +++ b/tests/life.test.ts
-@@ -9,7 +9,7 @@ import { ROUND_LENGTH, WORLDS, staysNow } from '../src/game/world/worlds.ts';
+@@ -9,7 +9,7 @@
  const move = (seconds: number, speed: number) => ({ seconds, speed, frames: 24, first: 0 });
  const MOVES: Moves = Object.fromEntries(Object.entries({
    Graze: move(11, 0), 'Look around': move(7, 0), Walk: move(1, 0.8), Leap: move(0.57, 4.9), Gallop: move(0.45, 6.9), Run: move(0.42, 1.7), Alert: move(6, 0), Hop: move(0.95, 0.4),
@@ -180,7 +190,7 @@ index f616977..64a78ef 100644
  }));
  const cells = Array.from({ length: Math.floor(ROUND_LENGTH / GROUP_STEP) }, (_, i) => i);
  
-@@ -26,7 +26,8 @@ const { members } = membersOfRound();
+@@ -26,7 +26,8 @@
  
  test('each world has groups close enough to each other that one is nearly always in view', () => {
    const groups = cells.map(groupOf).filter((group) => group !== null);
@@ -190,11 +200,9 @@ index f616977..64a78ef 100644
    for (const { s, fleeS, alertS, d } of groups) {
      expect(alertS).toBeLessThan(fleeS);
      expect(fleeS).toBeLessThan(s);
-diff --git a/tests/world.test.ts b/tests/world.test.ts
-index 9b88592..8d5d218 100644
 --- a/tests/world.test.ts
 +++ b/tests/world.test.ts
-@@ -3,7 +3,7 @@ import { test } from 'node:test';
+@@ -3,7 +3,7 @@
  import { makeChunk, MOST_THINGS, THING_FLOATS } from '../src/game/world/chunk-job.ts';
  import { COLUMNS, distanceOf, heightBeside } from '../src/game/world/land.ts';
  import { nextObstacle, obstacleOf } from '../src/game/world/obstacles.ts';
@@ -203,7 +211,7 @@ index 9b88592..8d5d218 100644
  
  test('the shares of the worlds always add up to 1, also far away', () => {
    for (const from of [0, 1e7]) for (let s = from; s < from + ROUND_LENGTH; s += 7) {
-@@ -20,7 +20,7 @@ test('no step in the land: neighbours along the way differ by less than half a m
+@@ -20,7 +20,7 @@
  test('a chunk is the same each time, joins its neighbour, and has room for all its things', () => {
    const wide = COLUMNS + 1;
    for (let world = 0; world < 5; world++) {
@@ -212,25 +220,3 @@ index 9b88592..8d5d218 100644
      const [a, again, b] = [makeChunk({ chunk: number, stays: staysNow() }), makeChunk({ chunk: number, stays: staysNow() }), makeChunk({ chunk: number + 1, stays: staysNow() })];
      assert.deepEqual(a, again);
      for (let u = 0; u < wide; u++) assert.equal(a.land[(48 * wide + u) * 4], b.land[u * 4]);
---- a/src/game/look.ts
-+++ b/src/game/look.ts
-@@ -1,6 +1,6 @@
- import type { Look } from '../engine/render/look.ts';
- import { smooth } from './world/noise.ts';
--import { plainPlace, ROUND, sharesAt, WORLD_LENGTH } from './world/worlds.ts';
-+import { plainPlace, ROUND_LENGTH, sharesAt, startOf } from './world/worlds.ts';
- 
- /** Early morning in a green wood: the sun comes low through the crowns, warm on cool green shade, and mist lies on the ground. */
- const FOREST: Look = {
-@@ -55,9 +55,8 @@
- 
- /** How much of each of LOOKS lights a place. */
- export function lightAt(s: number): number[] {
--  const place = plainPlace(s) / WORLD_LENGTH;
--  const round = place - Math.floor(place / ROUND.length) * ROUND.length;
--  const into = (round - ROUND.indexOf('canyon')) * WORLD_LENGTH;
-+  const place = plainPlace(s);
-+  const into = place - Math.floor(place / ROUND_LENGTH) * ROUND_LENGTH - startOf('canyon');
-   const gate = smooth(CLIMBS.from, CLIMBS.to, into) * smooth(CLIMBS.gone, CLIMBS.down, into);
-   return [...sharesAt(s).map((share) => share * (1 - gate)), gate];
- }

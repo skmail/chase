@@ -108,6 +108,8 @@ One line for each system, in its final form. **Build a system only when its box 
   - [x] 5i. Hunts that differ in kind: a strike, a zigzag with two lunges, a long race side by side, and a breath with the gazelle far ahead; every third round the dive from a rock. See `src/game/chase/hunts.ts`.
   - [x] 5j. The overture of a first visit: when all shapes of the wood are there, one sees the glade with its herd and no longer a bar, and the film begins when the lion is painted. Little text on the loading screen. See `src/game/overture.ts` and `FILM_NEEDS`.
   - [x] 5k. Lion 1.2.2 and the other animals of the library, whose hair is painted on the graphics card. Jaw, ears, eyes and lids are bones now (`poseFace` in `src/game/render/face.ts`), and our painted mouth and nose are gone. The lion shows no teeth, because the film is for the family. `src/game/objects/build/held-hair.ts` holds the mane on the neck until the library repairs lion-c66c7ae1.
+  - [x] 5l. Plants, ground and stones of the library whose pictures are painted on the graphics card (object format 7).
+  - [x] 5m. The valley of the grassland ends in one closed cliff: its rock follows the edge by its own length and stands in rows down to the floor (`walkEdge` in `src/game/world/forms.ts`). More moonlight in the shade of the night.
   - [ ] 5h. Elephants and giraffes in the grassland. They stay calm and look after the chase. Both must first be built by the library.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
@@ -158,7 +160,6 @@ Cost: temporal pass 1.5 to 1.9 ms, gloss of leaves 0.4 ms in the grass (2560 x 1
 
 - Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.
 - Story: `relay.ts` (hunters in turns), `story.ts`, `drive.ts` and `chase-car.ts` (camera), `entrance.ts`. Life: `herds.ts`, `kinds.ts`, `stampede.ts`.
-- `tools/objects/library-plugin.mjs` adds what the heron 1.0.0 needs and the library does not have (reported as `heron-13abcec4`). Remove it when the library has it.
 - Speed: what costs time in the grass is the number of card layers, not their light (5 ms) and not their corners. Measured on 2026-12-26 with parts of the shader taken out.
 - `scratch/errors.mjs` shows two rounds of the worlds and prints each error. `scratch/film.mjs` makes a film with sound.
 - `scratch/gait/slides.ts` and `ends.ts` use an old form of `Chase` and do not run.

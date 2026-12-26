@@ -330,22 +330,56 @@ export function facesBetween(from: number, to: number): FacePiece[] {
   return pieces;
 }
 
-/** The rock of the edge of the high land: its face looks into the valley. */
-const EDGE = { step: 11, high: 13.8, most: 120 };
+/** The rock of the edge of the high land: its face looks into the valley. Where the valley ends the edge runs away to the side, and one steep face of several pieces stands there. */
+const EDGE = { step: 11, high: 13.8, row: 11, most: 300, steep: 1.3, tiers: 6 };
+const edges = remembered<FacePiece[]>();
 function edgeFaces(from: number, to: number): FacePiece[] {
   const { scarp } = formsOf(from);
-  const pieces: FacePiece[] = [];
-  const lineAt = (s: number) => -overEdge(scarp, s, 0, sharesAt(s, shares)[1]);
-  for (let k = Math.ceil(from / EDGE.step); k * EDGE.step < to; k++) {
-    const s = k * EDGE.step;
-    const u = lineAt(s);
-    if (Math.abs(s - scarp.s) > 200 || u > EDGE.most) continue;
-    const bend = (lineAt(s + 5) - lineAt(s - 5)) / 10;
-    const long = Math.hypot(1, bend);
-    const inside = (u - 1) * scarp.side;
-    pieces.push({ id: 'gold-wall', s, d: (u + 2.4) * scarp.side, ahead: -bend / long, side: scarp.side / long, level: openLand(s, inside) + climbAt(s) - EDGE.high });
+  let pieces = edges.get(scarp.s);
+  if (!pieces) {
+    pieces = [];
+    for (const way of [1, -1]) walkEdge(scarp, way, pieces);
+    edges.set(scarp.s, pieces);
   }
-  return pieces;
+  return pieces.filter(({ s }) => s >= from && s < to);
+}
+/** Goes along the edge from its middle, forwards or back, and stands a column of rock after each step of its own length: along the way gaps would open where it turns aside. */
+function walkEdge(scarp: Forms['scarp'], way: number, pieces: FacePiece[]): void {
+  const lineAt = (s: number) => -overEdge(scarp, s, 0, sharesAt(s, shares)[1]);
+  let [walked, u] = [way > 0 ? 0 : -EDGE.step, lineAt(scarp.s)];
+  for (let away = 0; away < 200 && u < EDGE.most; away += 0.25) {
+    const s = scarp.s + away * way;
+    const next = lineAt(s + 0.25 * way);
+    const long = Math.hypot(0.25, next - u);
+    for (; walked <= long; walked += EDGE.step) if (walked >= 0) standColumn(scarp, s + (0.25 * way * walked) / long, u + ((next - u) * walked) / long, pieces);
+    walked -= long;
+    u = next;
+  }
+}
+function standColumn(scarp: Forms['scarp'], s: number, u: number, pieces: FacePiece[]): void {
+  const overAt = (at: number, beside: number) => overEdge(scarp, at, beside, sharesAt(at, shares)[1]);
+  const bend = (overAt(s - 5, 0) - overAt(s + 5, 0)) / 10;
+  const steep = Math.hypot(1, bend);
+  const [ahead, side] = [-bend / steep, 1 / steep];
+  const landAt = (out: number) => {
+    const [at, d] = [s + ahead * out, (u + side * out) * scarp.side];
+    return shapeLand(at, d, openLand(at, d) + climbAt(at));
+  };
+  const top = landAt(-1);
+  let out = 2.4;
+  for (let tier = 0; tier < (steep > EDGE.steep ? EDGE.tiers : 1); tier++) {
+    const head = top - tier * EDGE.row;
+    // Each lower piece stands where the land has come down to it, and none is all under the ground.
+    while (tier > 0 && out < 40 && landAt(out - 2.4) > head) out += 0.5;
+    if (tier > 0 && landAt(out + 6) > head - 1) break;
+    // The joints of two rows never meet, and no two pieces stand alike: or one sees the same stone again and again.
+    const [own, turn] = steep > EDGE.steep ? [noise(s / 3 + tier * 7, u / 3, SEED + 12) * 5, noise(s / 3, u / 3 + tier * 7, SEED + 13) * 0.2] : [0, 0];
+    const [aside, deep] = [((tier % 2) * EDGE.step) / 2 + own * 0.5, out + Math.abs(own) * 0.35];
+    pieces.push({
+      id: 'gold-wall', s: s + ahead * deep - side * aside, d: (u + side * deep + ahead * aside) * scarp.side,
+      ahead: ahead * Math.cos(turn) - side * Math.sin(turn), side: (side * Math.cos(turn) + ahead * Math.sin(turn)) * scarp.side, level: head - EDGE.high + own * 0.3,
+    });
+  }
 }
 
 /** The falling water of the round: the middle of its foot, its two heights, and which way it looks. */

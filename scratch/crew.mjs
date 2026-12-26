@@ -20,8 +20,8 @@ for (const crew of process.argv.slice(2)) {
   const peak = setInterval(() => { most = Math.max(most, usage().page); }, 500);
   const before = usage().cpu;
   const seconds = await page.evaluate(async ({ crew, leave, small, log }) => {
-    const [{ CATALOGUE }, { Workshop }, { FIRST_OBJECTS, FIRST_SHARP }] = await Promise.all(['objects/catalogue', 'objects/build/workshop', 'world/needs'].map((name) => import(`/src/game/${name}.ts`)));
-    const isSharp = (id) => FIRST_SHARP.has(id) && small !== 'all' && !small.split(',').includes(id);
+    const [{ CATALOGUE }, { Workshop }, { FIRST_OBJECTS, FILM_NEEDS }] = await Promise.all(['objects/catalogue', 'objects/build/workshop', 'world/needs'].map((name) => import(`/src/game/${name}.ts`)));
+    const isSharp = (id) => FILM_NEEDS.includes(id) && small !== 'all' && !small.split(',').includes(id);
     const [hands, painters, packers, painting] = crew;
     const [start, times] = [performance.now(), []];
     const workshop = new Workshop({ hands, painters, packers, painting });
