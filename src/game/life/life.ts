@@ -23,6 +23,8 @@ const MOST = 512;
 const LISTS = SPECIES.length * LIFE_LEVELS;
 /** Metres of the way behind and before the camera in which they live. At the far end they grow out of the haze. */
 const BEHIND = 60;
+/** Metres that a herd runs from its place at most. */
+const RUNS = 140;
 const AHEAD = 230;
 const SHADOW = 75;
 /** Metres for each metre of height at which the second and the third level begin. */
@@ -106,7 +108,7 @@ export class Life implements Drawing {
     this.count = 0;
     this.counts.fill(0);
     const s = -camera.position[2];
-    for (let chunk = Math.floor((s - BEHIND) / CHUNK); chunk * CHUNK < s + AHEAD; chunk++) {
+    for (let chunk = Math.floor((s - BEHIND - RUNS) / CHUNK); chunk * CHUNK < s + AHEAD; chunk++) {
       const members = this.roster.of(chunk);
       if (members) for (const member of members) this.put(member, seconds, camera);
     }

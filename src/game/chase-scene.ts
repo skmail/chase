@@ -153,7 +153,7 @@ export class ChaseScene {
     this.feel(2, chase.female, this.faces.lioness);
     this.graze();
     this.life!.at(chase.seconds, camera);
-    this.flecks!.at(chase, camera);
+    this.flecks!.at(chase, camera, this.life!.roster);
     this.falls!.at(camera);
     this.focus(camera);
     land!.see(camera, chase, chase.seconds);

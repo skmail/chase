@@ -2,8 +2,9 @@ import { SPEED } from '../chase/story.ts';
 import { isInWall } from '../world/canyon.ts';
 import { isFirm } from '../world/forms.ts';
 import { heightAt, waterAt, wayX } from '../world/land.ts';
-import { clamp, Dice, smooth } from '../world/noise.ts';
+import { clamp, Dice, mix, smooth } from '../world/noise.ts';
 import { sharesAt, WORLDS, type WorldName } from '../world/worlds.ts';
+import { RUN as RAN, runAfter, stampedesIn, weaveOf } from './stampede.ts';
 import { BANDS, SKY, SPECIES, type Band, type Species } from './kinds.ts';
 
 /** Metres of the way for each place of a group on the ground, and in the air. */
@@ -50,7 +51,9 @@ const AT_START: readonly Group[] = ([[-1, 4.4], [-2, -4.6]] as const).map(([cell
 
 export function groupOf(cell: number): Group | null {
   const group = groupFrom(cell, GROUP_STEP, (world) => BANDS[world]);
-  return group && group.s > ENTRANCE.from && group.s < ENTRANCE.to ? null : group;
+  if (!group || (group.s > ENTRANCE.from && group.s < ENTRANCE.to)) return null;
+  for (const { s, side } of stampedesIn(group.s, group.s)) if (side * group.d > 0 && group.s < s + RAN) return null;
+  return group;
 }
 export const groupsAtStart = (chunk: number, long: number): readonly Group[] => AT_START.filter(({ s }) => Math.floor(s / long) === chunk);
 export const skyGroupOf = (cell: number): Group | null => groupFrom(cell, SKY_STEP, (world) => (SKY[world] ? [SKY[world]] : []));
@@ -75,6 +78,8 @@ export interface Member {
   looks: number;
   /** A number of its own, so that no two move in step. */
   own: number;
+  /** Only in a stampede: metres to the side of the way that it follows, and metres in a second. */
+  lane?: { d: number; speed: number; /** The true length of its path at each metre of the way, with all curves. */ paths: Float32Array };
 }
 
 /** A tree or a rock: nothing stands in it or runs through it. */
@@ -209,6 +214,24 @@ function soar(member: Member, move: Move, seconds: number, out: State): void {
   out.weight = 1;
 }
 
+/** It follows the way in its own lane, and its feet go with the ground. */
+function stampede({ s, facing, size, own, kind, lane }: Member, moves: Moves, since: number, out: State): void {
+  const { d, speed, paths } = lane!;
+  const way = runAfter(since, speed);
+  const xAt = (far: number): number => wayX(s + far) + d + weaveOf(far, own);
+  out.s = s + way;
+  out.x = xAt(way);
+  const flight = Math.atan2(1, xAt(way + 0.5) - xAt(way - 0.5));
+  out.angle = facing + (flight - facing) * smooth(0, 0.6, since);
+  out.isAtHome = false;
+  out.before = kind.alert;
+  out.beforeTurns = own + since / moves[kind.alert].seconds;
+  const flee = moves[kind.flee];
+  out.now = kind.flee;
+  out.nowTurns = own + mix(paths[Math.floor(way)], paths[Math.floor(way) + 1], way % 1) / (flee.speed * flee.seconds * size);
+  out.weight = smooth(0, 0.3, since);
+}
+
 /** Puts an animal where it is at a moment of the chase. A pure function: each moment can be shown again. */
 export function stateOf(member: Member, moves: Moves, seconds: number, out: State): void {
   const { kind, own, size, on } = member;
@@ -238,6 +261,7 @@ export function stateOf(member: Member, moves: Moves, seconds: number, out: Stat
     out.weight = smooth(0, 0.45, looking);
     return;
   }
+  if (member.lane) { stampede(member, moves, since, out); return; }
   const speed = fleeSpeedOf(member, moves);
   const flee = moves[kind.flee];
   // It ends softly, far away, and the feet go with the ground until then.

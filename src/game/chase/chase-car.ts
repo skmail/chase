@@ -7,6 +7,8 @@ import { relayView } from './relay.ts';
 
 /** How much of a surge of an animal the camera goes along with. The rest shows as pulling away or falling back. */
 const ALONG = 0.92;
+/** Metres that it stays farther back in the open grass: the hunter and the herds need room there. */
+const ROOM = 1.5;
 /** From the side the camera must see both animals: for each metre of gap it goes back so far, and comes near again when the lion does. */
 const WIDE = { from: 0.9, share: 0.85 };
 /** Metres that it is higher where the plants are high, so that it always looks over them and never goes through them. */
@@ -74,7 +76,7 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const climbed = calm((at) => lion.raised(at), lead, CLIMB.calm);
   const relay = relayView(lead);
   const wide = Math.abs(relay);
-  const far = glide(seconds, 'far') + wide * RELAY.far + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2 + climbed * CLIMB.far;
+  const far = glide(seconds, 'far') + wide * RELAY.far + golden * ROOM + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2 + climbed * CLIMB.far;
   const middle = s + (lead + (gazelle.s - lead) * about - s) * ALONG;
   const own = middle - Math.cos(angle) * far;
   const between = (at: number) => lion.lineAt(at) + (gazelle.lineAt(at) - lion.lineAt(at)) * 0.5;

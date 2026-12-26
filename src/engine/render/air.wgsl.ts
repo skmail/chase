@@ -43,7 +43,8 @@ fn sunAt(place: vec3f, normal: vec3f) -> f32 {
 /** Light of the half of the sky that a matte surface sees, and of the ground for the rest. open: 1 where nothing hides the sky. */
 fn skylight(normal: vec3f, open: f32) -> vec3f {
   let sky = airAt(normalize(normal + vec3f(0.0, 1.001, 0.0))) * look.roof;
-  return mix(look.bounce, sky, normal.y * 0.5 + 0.5) * open;
+  // Hills, walls and grass around a place stand in its sky, so level ground gets some of their light too.
+  return mix(look.bounce, sky + look.bounce * 0.45, normal.y * 0.5 + 0.5) * open;
 }
 
 /** All light that a matte surface gets. */

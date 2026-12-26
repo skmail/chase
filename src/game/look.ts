@@ -12,15 +12,15 @@ const FOREST: Look = {
 const GRASSLAND: Look = {
   sunYaw: -0.42, sunPitch: 0.27,
   zenith: [0.27, 0.44, 0.66], horizon: [0.86, 0.74, 0.54], sunHaze: [1.35, 0.92, 0.46], sun: [1.6, 1.25, 0.8], depth: [0.42, 0.31, 0.18],
-  sunLight: [8, 5.4, 2.7], bounce: [0.34, 0.24, 0.1],
-  haze: 420, mist: 0.35, mistHigh: 5, roof: 1, leafLight: 1.1, wind: 0.85, exposure: 0.95,
+  sunLight: [8, 5.4, 2.7], bounce: [0.8, 0.53, 0.22],
+  haze: 420, mist: 0.35, mistHigh: 5, roof: 1, leafLight: 1.1, wind: 0.85, exposure: 0.88,
 };
 
 /** A red canyon: one wall in the sun, one in shade, long shadows across the floor, and red light from the ground. */
 const CANYON: Look = {
   sunYaw: -0.95, sunPitch: 0.6,
   zenith: [0.24, 0.4, 0.62], horizon: [0.82, 0.58, 0.42], sunHaze: [1.1, 0.7, 0.42], sun: [1.5, 1.2, 0.85], depth: [0.4, 0.2, 0.12],
-  sunLight: [7.4, 5.2, 3.1], bounce: [0.52, 0.23, 0.11],
+  sunLight: [7.4, 5.2, 3.1], bounce: [0.98, 0.42, 0.2],
   haze: 300, mist: 0.6, mistHigh: 6, roof: 0.95, leafLight: 0.8, wind: 0.4, exposure: 0.95,
 };
 

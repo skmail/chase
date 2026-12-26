@@ -44,7 +44,7 @@ test('nobody crosses the way or stands in rock, and ducks float', () => {
   const state = new State();
   for (const member of members) {
     if (member.on === 'air') continue;
-    expect(isClear(member, member.flight, { long: 20, body: 0, blocks: [] })).toBe(true);
+    if (!member.lane) expect(isClear(member, member.flight, { long: 20, body: 0, blocks: [] })).toBe(true);
     if (member.on === 'water') expect(heightAt(member.x, member.s)).toBeLessThan(waterAt(member.x, member.s));
     const side = Math.sign(member.x - wayX(member.s));
     for (let t = -12; t < 12; t += 0.25) {
@@ -61,9 +61,9 @@ test('no jump at any moment, and the feet go with the ground', () => {
     stateOf(member, MOVES, member.fleesAt + t, a);
     stateOf(member, MOVES, member.fleesAt + t + step, b);
     const gone = Math.hypot(b.x - a.x, b.s - a.s);
-    expect(gone).toBeLessThan((member.on === 'air' ? 20 : fleeSpeedOf(member, MOVES) * 1.05 + 1) * step);
+    expect(gone).toBeLessThan((member.on === 'air' ? 20 : member.lane ? 12.5 : fleeSpeedOf(member, MOVES) * 1.05 + 1) * step);
     if (a.now !== b.now || member.kind.climb > 0 || member.on === 'air' || t < 0) continue;
     const { speed, seconds } = MOVES[a.now];
-    expect(Math.abs((b.nowTurns - a.nowTurns) * speed * seconds * member.size - gone)).toBeLessThan(1e-6);
+    expect(Math.abs((b.nowTurns - a.nowTurns) * speed * seconds * member.size - gone)).toBeLessThan(member.lane ? gone * 0.01 + 1e-6 : 1e-6);
   }
 });

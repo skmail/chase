@@ -3,6 +3,7 @@ import type { Chunk } from '../world/chunk-job.ts';
 import { THING_FLOATS } from '../world/chunk-job.ts';
 import { CHUNK } from '../world/land.ts';
 import { GROUP_STEP, groupOf, groupsAtStart, membersOf, SKY_STEP, skyGroupOf, type Block, type Member } from './herds.ts';
+import { runnersOf, stampedesIn } from './stampede.ts';
 
 /** Metres around a thing of size 1 that no animal comes into. A thing that is not here can be walked through. */
 const REACH: Partial<Record<ObjectId, number>> = {
@@ -48,6 +49,7 @@ export class Roster {
         if (group && Math.floor(group.s / CHUNK) === chunk) members.push(...membersOf(group, near));
       }
     }
+    for (const one of stampedesIn(chunk * CHUNK, (chunk + 1) * CHUNK)) if (Math.floor(one.s / CHUNK) === chunk) members.push(...runnersOf(one));
     this.planned.set(chunk, members);
     return members;
   }

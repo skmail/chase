@@ -5,6 +5,9 @@ import { LEGS } from '../chase/build.ts';
 import { RUNS_FROM } from '../chase/entrance.ts';
 import type { AnimalName, Chase } from '../chase/chase.ts';
 import { SPEED } from '../chase/story.ts';
+import type { Roster } from '../life/roster.ts';
+import { dustOf, RUN } from '../life/stampede.ts';
+import { CHUNK } from '../world/land.ts';
 import { BURST_FLOATS, FLECKS_WGSL, MOTES, PIECES } from './flecks.wgsl.ts';
 
 export interface FleckPipelines { thrown: GPURenderPipeline; drifting: GPURenderPipeline; bursts: GPUBindGroupLayout }
@@ -25,7 +28,9 @@ export async function makeFleckPipelines(device: GPUDevice, frame: GPUBindGroupL
 /** Seconds in which everything that a step threw up is down again. */
 const LONGEST = 1.55;
 /** Steps that one frame shows: all animals, all legs. */
-const MOST = 72;
+const MOST = 72 + 128;
+/** Metres from the camera at which the dust of a herd is seen, and how strong it is. */
+const HERD = { far: 75, strength: 0.95 };
 const STRENGTH = { lion: 1, lioness: 0.9, gazelle: 0.55 } as const;
 
 /** Earth, dust, leaves and water that the feet throw up, and what drifts in the air. A pure function of the chase, like the feet themselves. */
@@ -46,11 +51,30 @@ export class Flecks implements Drawing {
     this.group = device.createBindGroup({ label: 'steps', layout: pipelines.bursts, entries: [{ binding: 0, resource: { buffer: this.buffer } }] });
   }
 
-  at(chase: Chase, camera: Camera): void {
+  at(chase: Chase, camera: Camera, herds: Roster): void {
     this.count = 0;
     this.read(chase, 'lion', camera);
     this.read(chase, 'lioness', camera);
     this.read(chase, 'gazelle', camera);
+    this.readHerds(chase, camera, herds);
+  }
+
+  private readHerds({ s, seconds, land }: Chase, { position }: Camera, herds: Roster): void {
+    const { numbers } = this;
+    for (let chunk = Math.floor((s - RUN) / CHUNK); chunk <= Math.floor((s + HERD.far) / CHUNK); chunk++) for (const member of herds.of(chunk) ?? []) {
+      dustOf(member, seconds, LONGEST, (cloud) => {
+        if (this.count === MOST || Math.abs(cloud.s - s) > HERD.far) return;
+        const o = this.count++ * BURST_FLOATS;
+        numbers[o] = cloud.x - position[0];
+        numbers[o + 1] = land.height(cloud.x, cloud.s) - position[1];
+        numbers[o + 2] = -cloud.s - position[2];
+        numbers[o + 3] = cloud.age;
+        numbers[o + 4] = 0;
+        numbers[o + 5] = -1;
+        numbers[o + 6] = HERD.strength;
+        numbers[o + 7] = cloud.number % 509;
+      });
+    }
   }
 
   private read(chase: Chase, who: AnimalName, { position }: Camera): void {

@@ -4,9 +4,10 @@ import { facesBetween, flowAt, isBare, isLagoon, isView, waterBeside } from './f
 import { MARSH_WATER } from './open-land.ts';
 import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
-import { clamp, Dice, noise, smooth } from './noise.ts';
+import { clamp, Dice, noise, smooth, mix } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP, sideOf } from './obstacles.ts';
 import { clearedAt } from '../chase/relay.ts';
+import { LANE, RUN, stampedesIn } from '../life/stampede.ts';
 import { COVER, sneakAt } from '../chase/story.ts';
 import { hasPerch, perchOf, PERCH_SINK } from './perches.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
@@ -146,6 +147,9 @@ class Planter {
 const MARSH_WATER_LINE = -MARSH_WATER;
 
 /** `luck` from 0 to 1 decides: groups are thick in some places, and it gets thinner to the outside, where the haze is. */
+/** 0 to 1: where animals run, tall grass is left in patches, and between them it is low. */
+const patchAt = (s: number, d: number): number => smooth(-0.2, 0.4, noise(s / 5, d / 3, 77));
+
 function mayStand(order: Planting, number: number, { s, d }: { s: number; d: number }, share: number, luck: number): boolean {
   const group = smooth(-0.15, 0.35, noise(s / 11, d / 11, number + 300));
   const wish = order.chance * (1 - order.groups + order.groups * group * 1.5) * (1 - smooth(0.55, 1, Math.abs(d) / order.to) * 0.6);
@@ -181,7 +185,7 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
       if (far < from || far > to) continue;
       const share = sharesAt(s)[world];
       if (share < 0.02 || isKeptFree(order, s, d) || !mayStand(order, number, { s, d }, share, dice.next())) continue;
-      const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share)) * (order.trodden ? 0.55 + 0.45 * smooth(1, 8, far) : 1);
+      const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share)) * (order.trodden ? mix(0.36 + 0.46 * patchAt(s, d), 1, smooth(2, 9, far)) : 1);
       if (isLarge) {
         if (!planter.isFree(s, d, order.shade * size * 0.6)) continue;
         planter.take(s, d, order.shade * size * 0.6);
@@ -200,6 +204,10 @@ function plantObstacles(planter: Planter, chunk: number): void {
   if (chunk < 3) {
     for (let s = 48; s < 96; s += 3) planter.take(s, sneakAt(s), 1.7);
     for (const { id, s, d, size } of COVER) planter.put({ id, s, d, size, turn: s, sink: 0.12, lies: false, shade: id === 'fern' ? 0.5 : 1.4, own: 0.5 });
+  }
+  // Nothing large stands in the lane of a herd.
+  for (const { s: from, side } of stampedesIn(chunk * CHUNK, (chunk + 1) * CHUNK)) {
+    for (let s = Math.max(from, chunk * CHUNK - 4); s < Math.min(from + RUN, (chunk + 1) * CHUNK + 4); s += 3) for (const d of [LANE.near, LANE.far]) planter.take(s, d * side, 3.2);
   }
   for (const { s, d } of clearedAt(chunk * CHUNK, (chunk + 1) * CHUNK)) planter.take(s, d, 1.6);
   for (let index = Math.max(near - 2, 1); index <= near + 2; index++) {

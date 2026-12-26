@@ -6,8 +6,9 @@ import type { Chase } from '../chase/chase.ts';
 import { CHARGE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
 import type { Runner } from '../chase/runner.ts';
+import { breaksOutAt, LANE, PACE as HERD_PACE, RUN, runAfter, stampedesIn } from '../life/stampede.ts';
 import { hash } from '../world/noise.ts';
-import { waterAt } from '../world/land.ts';
+import { waterAt, wayX } from '../world/land.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
@@ -68,6 +69,8 @@ const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; 
   { at: CHARGE - 0.05, take: 'snarl', who: 'lion', gain: 0.75 }, { at: CHARGE + 0.7, take: 'wings', who: 'gazelle', gain: 0.6 },
 ];
 const HERD = { hooves: 64, every: 0.055 };
+/** Seconds between two hooves of a herd that runs along. */
+const THUNDER = { every: 0.06, gain: 0.26 };
 
 interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; take: TakeName; gain: number; mouth: SoundPlace }
 interface Tone { gain: number; near?: number; echo?: number; rate?: number; after?: number }
@@ -181,6 +184,7 @@ export class ChaseSound {
     const strike = this.hunter.falls;
     for (const tread of [this.lion, this.lioness, this.gazelle]) tread.falls.between(from, until, (fall) => this.land(tread, fall));
     if (from < CHARGE + 4) this.planEntrance(from, until);
+    this.planHerd(from, until);
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
     this.play('snarl', this.hunter.mouth, { gain: 0.8, near: 5, echo: 0.5, after: this.wait(at) });
@@ -202,6 +206,22 @@ export class ChaseSound {
       const s = RUNS_FROM.gazelle + 3 + (at - CHARGE) * 8 + hash(k, 1, 23) * 9;
       const x = this.gazelle.runner.wayAt(s) + (hash(k, 2, 23) - 0.5) * 15;
       this.play('hooves', { x, y: this.gazelle.height(x, s), s }, { gain: 0.34 * (1 - k / HERD.hooves), near: 9, echo: 0.6, after: this.wait(at) });
+    }
+  }
+
+  /** The thunder of a herd that runs beside the chase. */
+  private planHerd(from: number, until: number): void {
+    const { runner, height } = this.gazelle;
+    for (const herd of stampedesIn(runner.s - RUN, runner.s + LANE.long + 40)) {
+      const starts = breaksOutAt(herd);
+      for (let k = Math.max(Math.ceil((from - starts) / THUNDER.every), 0); starts + k * THUNDER.every <= until; k++) {
+        const at = starts + k * THUNDER.every;
+        const way = runAfter(at - starts, HERD_PACE);
+        if (at <= from || way > RUN - 8) continue;
+        const s = herd.s + way + hash(k, herd.number, 29) * LANE.long;
+        const x = wayX(s) + herd.side * (LANE.near + hash(k, herd.number, 31) * (LANE.far - LANE.near));
+        this.play('hooves', { x, y: height(x, s), s }, { gain: THUNDER.gain, near: 8, echo: 0.4, rate: 0.72, after: this.wait(at) });
+      }
     }
   }
 
