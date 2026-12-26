@@ -105,6 +105,7 @@ One line for each system, in its final form. **Build a system only when its box 
   - [x] 5d. The entrance, after 5b, one take without a cut: the lion creeps between the trees, the camera glides past its shoulder and shows a
     mixed group of deer that graze with the gazelle, a head comes up, the lion bursts out, all flee in all directions, it picks the gazelle, and the
     camera falls in behind them: the chase starts.
+  - [x] 5i. Hunts that differ in kind: a strike, a zigzag with two lunges, a long race side by side, and a breath with the gazelle far ahead; every third round the dive from a rock. See `src/game/chase/hunts.ts`.
   - [ ] 5h. Elephants and giraffes in the grassland. They stay calm and look after the chase. Both must first be built by the library.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.

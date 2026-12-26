@@ -115,7 +115,7 @@ test('the lion never touches the gazelle, comes near, and falls back, at the spe
     if (speed > 0) [slow, fast] = [Math.min(slow, speed), Math.max(fast, speed)];
     last = chase.lead;
   }
-  assert.ok(least > 0.3 && least < 0.6 && most > 6 && most < 7, `${least} to ${most} m`);
+  assert.ok(least > 0.3 && least < 0.6 && most > 6.8 && most < 7.6, `${least} to ${most} m`);
   // It is slow only while it dives from a rock.
   assert.ok(slow > 4.5 && fast < 14, `${slow} to ${fast} m/s`);
 });
