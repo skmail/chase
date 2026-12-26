@@ -11,6 +11,7 @@ import { breaksOutAt, LANE, PACE as HERD_PACE, RUN, runAfter, stampedesIn } from
 import { hash, smooth } from '../world/noise.ts';
 import { fallOf, riverNear } from '../world/forms.ts';
 import { waterAt, wayX } from '../world/land.ts';
+import { SPEED } from '../chase/story.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
@@ -60,6 +61,8 @@ const FAST = 0.05;
 
 /** Seconds that a sound is planned ahead: longer than a slow picture and the way to a wireless loudspeaker. */
 const AHEAD = 0.35;
+/** The same for the feet of a lion that the player leads: only a slow picture, because its next leap is not known earlier. */
+const LED = 0.12;
 /** A picture is seen about so many pictures after its moment was computed. */
 const SEEN_AFTER = 1.5;
 /** A longer step of the clock is a jump: nothing that lies between is heard. */
@@ -87,7 +90,7 @@ const THUNDER = { animals: 9, gain: 0.13 };
 /** When the hooves come down in one stride of a gallop: three close together, one more, and then the flight without a sound. An even beat would be a train. */
 const GALLOP = [0, 0.12, 0.2, 0.36] as const;
 
-interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; foot: 'paw' | 'hoof'; gain: number; mouth: SoundPlace }
+interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; foot: 'paw' | 'hoof'; gain: number; mouth: SoundPlace; /** Up to this second its steps are planned. */ planned: number }
 interface Tone { gain: number; near?: number; echo?: number; rate?: number; after?: number }
 
 /** The sound of the chase. Each sound has a cause: a foot that lands, a breath of a stride, a bird in a tree. */
@@ -107,6 +110,9 @@ export class ChaseSound {
   private planned = 0;
   /** Seconds of a picture, as a calm mean. */
   private picture = 1 / 60;
+  private readonly chase: Chase;
+  /** The place of the last leap of the player that was heard. */
+  private leapt = 0;
   private readonly score: Score;
   private readonly fall: Source;
   private readonly river: Source;
@@ -125,15 +131,16 @@ export class ChaseSound {
 
   constructor(out: AudioOut, files: SoundFiles, { echoes, chase }: { echoes: readonly Float32Array<ArrayBuffer>[]; chase: Chase }) {
     this.out = out;
+    this.chase = chase;
     this.files = files;
     this.beds = BEDS.map((name) => [name, out.addBed(files[name])] as const);
     this.score = new Score(out, files);
     this.fall = out.addSource(files.waterfall, WATER.fall.near);
     this.river = out.addSource(files.river, WATER.river.near);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
-    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, RUNS_FROM.lion), foot: 'paw', gain: 0.13, mouth: { x: 0, y: 0, s: 0 } };
-    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS), foot: 'paw', gain: 0.115, mouth: { x: 0, y: 0, s: 0 } };
-    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, RUNS_FROM.gazelle), foot: 'hoof', gain: 0.1, mouth: { x: 0, y: 0, s: 0 } };
+    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, { runsFrom: RUNS_FROM.lion, added: chase.lion.added, place: (at) => chase.placeSoon('lion', at) }), foot: 'paw', gain: 0.13, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
+    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS, { added: chase.lioness.added, place: (at) => chase.placeSoon('lioness', at) }), foot: 'paw', gain: 0.115, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
+    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, { runsFrom: RUNS_FROM.gazelle }), foot: 'hoof', gain: 0.1, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
     this.hunter = this.lion;
   }
 
@@ -142,7 +149,7 @@ export class ChaseSound {
     const passed = seconds - this.seconds;
     this.seconds = seconds;
     const jumped = passed < 0 || passed > JUMP;
-    if (jumped) this.planned = seconds;
+    if (jumped) this.planned = this.lion.planned = this.lioness.planned = this.gazelle.planned = seconds;
     else this.picture += (passed - this.picture) * 0.1;
     sharesAt(chase.s, this.shares);
     this.out.hear(camera);
@@ -153,7 +160,9 @@ export class ChaseSound {
     this.hunter = chase.hunter.run === chase.lion ? this.lion : this.lioness;
     this.weary = chase.hunter.weary;
     for (const tread of [this.lion, this.lioness, this.gazelle]) this.setMouth(tread);
+    for (const tread of [this.lion, this.lioness, this.gazelle]) this.planSteps(tread, seconds + (tread !== this.gazelle && chase.hand.isHeld ? LED : AHEAD));
     this.plan(seconds + AHEAD);
+    this.hearLeap();
     if (!jumped && chase.gap < PUFF_AT && this.gap >= PUFF_AT) this.play('breath', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4 });
     this.gap = chase.gap;
     this.greet('lion', chase.male.creeps, jumped || seconds < CHARGE + 4);
@@ -220,13 +229,28 @@ export class ChaseSound {
     this.out.play({ buffer: this.files[take], from, seconds, gain: gain * (0.8 + 0.4 * hash(this.turn, 5, 17)), rate: rate * tone, echo, near, after }, place);
   }
 
+  private planSteps(tread: Tread, until: number): void {
+    if (until <= tread.planned) return;
+    tread.falls.between(tread.planned, until, (fall) => this.land(tread, fall));
+    tread.planned = until;
+  }
+
+  /** The lion takes a breath for a leap of the player, and the gazelle hears it when it is near. */
+  private hearLeap(): void {
+    const { chase, hunter: { runner, mouth } } = this;
+    const leap = runner.added.at(-1);
+    if (!leap || leap.s === this.leapt) return;
+    this.leapt = leap.s;
+    this.play('breath', mouth, { gain: 0.5, near: 5, echo: 0.4 });
+    if (leap.lunge) this.play('snort', this.gazelle.mouth, { gain: 0.4, echo: 0.3, after: Math.max(leap.s - chase.lead, 0) / SPEED });
+  }
+
   /** Plans everything until a second that is not seen yet. */
   private plan(until: number): void {
     const from = this.planned;
     if (until <= from) return;
     this.planned = until;
     const strike = this.hunter.falls;
-    for (const tread of [this.lion, this.lioness, this.gazelle]) tread.falls.between(from, until, (fall) => this.land(tread, fall));
     if (from < CHARGE + 4) this.planEntrance(from, until);
     this.planHerd(from, until);
     const at = strike.strikeBetween(from, until);

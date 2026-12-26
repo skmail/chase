@@ -1,4 +1,5 @@
 import { LEGS, type Build, type LegName } from '../chase/build.ts';
+import type { Leap } from '../chase/story.ts';
 import { placeOf, type AnimalName } from '../chase/chase.ts';
 import { Rhythm } from '../chase/rhythm.ts';
 
@@ -11,6 +12,8 @@ const LANDING = 7;
 const HIGH = 0.25;
 /** Seconds in which a stride is even. */
 const PART = 1 / 60;
+/** Seconds between two moments that are the same one. */
+const SAME = 1e-6;
 /** Metres in such a part: nothing runs faster. */
 const FARTHEST = 1;
 const parts = (from: number, to: number): number => Math.max(Math.ceil((to - from) / PART), 1);
@@ -20,17 +23,21 @@ const parts = (from: number, to: number): number => Math.max(Math.ceil((to - fro
  * does not wait for a picture.
  */
 export class Footfalls {
-  private readonly who: AnimalName;
   private readonly rhythm: Rhythm;
   private readonly runsFrom: number;
   /** The place of the last leap that was landed. */
   private landed = 0;
+  private readonly added: readonly Leap[];
+  private readonly place: (seconds: number) => number;
+  /** The second and the place up to which the steps are known: what the player does changes the place of a moment that is still to come. */
+  private heard = { until: Number.NaN, s: 0 };
 
-  /** `runsFrom`: metres of the way before which these feet do not run. */
-  constructor(who: AnimalName, build: Build, runsFrom = 0) {
+  /** `runsFrom`: metres of the way before which these feet do not run. `added` and `place`: the leaps of the player, and where the animal is at a second. */
+  constructor(who: AnimalName, build: Build, { runsFrom = 0, added = [], place }: { runsFrom?: number; added?: Leap[]; place?: (seconds: number) => number } = {}) {
+    this.place = place ?? ((seconds) => placeOf(who, seconds));
     this.runsFrom = runsFrom;
-    this.who = who;
-    this.rhythm = new Rhythm(who === 'gazelle' ? who : 'lion', build);
+    this.added = added;
+    this.rhythm = new Rhythm(who === 'gazelle' ? who : 'lion', build, added);
   }
 
   /** Gives each foot that comes down after `from` and until `to`, in seconds. */
@@ -42,7 +49,9 @@ export class Footfalls {
 
   private within(from: number, to: number, heard: (fall: Footfall) => void): void {
     const { rhythm } = this;
-    const [start, end] = [placeOf(this.who, from), placeOf(this.who, to)];
+    const start = Math.abs(this.heard.until - from) < SAME ? this.heard.s : this.place(from);
+    const end = Math.max(this.place(to), start);
+    this.heard = { until: to, s: end };
     // Out of the picture a hunter goes ahead to its next hiding place: nobody hears that.
     if (Math.abs(end - start) > FARTHEST * parts(from, to)) return;
     rhythm.at(end);
@@ -65,12 +74,12 @@ export class Footfalls {
     return 0;
   }
 
-  /** The second in which the lion strikes, between two moments, or null. */
+  /** The second in which the lion of the story strikes, between two moments, or null. */
   strikeBetween(from: number, to: number): number | null {
-    const [start, end] = [placeOf(this.who, from), placeOf(this.who, to)];
+    const [start, end] = [this.place(from), this.place(to)];
     for (const leap of this.rhythm.leaps) {
       const s = leap.s - STRIKE;
-      if (leap.lunge && s > start && s <= end) return from + ((to - from) * (s - start)) / (end - start);
+      if (leap.lunge && s > start && s <= end && !this.added.includes(leap)) return from + ((to - from) * (s - start)) / (end - start);
     }
     return null;
   }

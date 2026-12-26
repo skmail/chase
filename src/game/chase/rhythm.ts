@@ -24,6 +24,10 @@ function flown(leap: Leap, s: number): number {
 /** Metres in which a leap holds the stride. It must be longer than what it adds, or the stride would go back. */
 export const widthOf = ({ extra }: Leap): number => extra * 1.04 + EDGE + 0.12;
 
+/** A leap of the player: the metres that it may add, its height, and the metres in which the body gathers for it. */
+const LEAP = { short: 1.7, long: 3.6, high: 0.44 };
+const GATHERS = 1.3;
+
 /**
  * The strides as a pure function of the way: each foot has fixed places on the ground, so it cannot slide, however the speed changes.
  * All leaps are in the flight of a stride, so the strides between two leaps become a little longer or shorter to fit.
@@ -31,29 +35,60 @@ export const widthOf = ({ extra }: Leap): number => extra * 1.04 + EDGE + 0.12;
 export class Rhythm {
   private readonly build: Build;
   private readonly who: Who;
+  /** Leaps that the player added to those of the story, in the order of the way. */
+  private readonly added: Leap[];
+  private known = 0;
   private round = Number.NaN;
   leaps: Leap[] = [];
   /** The strides that are done at each leap. */
   private readonly done: number[] = [];
   private readonly steps: Record<LegName, Step[]> = { leftHind: [], rightHind: [], leftFront: [], rightFront: [] };
 
-  constructor(who: Who, build: Build) {
+  constructor(who: Who, build: Build, added: Leap[] = []) {
     this.who = who;
+    this.added = added;
     this.build = build;
   }
 
   /** Makes the leaps and steps around a place, when it comes into another round. */
   at(s: number): this {
     const round = Math.floor(s / 138);
-    if (round === this.round) return this;
+    const newest = this.added.at(-1)?.s ?? 0;
+    if (round === this.round && newest === this.known) return this;
     this.round = round;
-    this.leaps = [-2, -1, 0, 1].flatMap((k) => leapsOf(this.who, round + k)).sort((a, b) => a.s - b.s);
+    this.known = newest;
+    this.leaps = [-2, -1, 0, 1].flatMap((k) => leapsOf(this.who, round + k));
+    const [first, last] = [this.leaps[0].s, this.leaps[this.leaps.length - 1].s];
+    this.leaps.push(...this.added.filter(({ s: at }) => at > first && at < last));
+    this.leaps.sort((a, b) => a.s - b.s);
     const { leaps, done, build } = this;
     done.length = 0;
     done.push(build.flight);
     for (let i = 1; i < leaps.length; i++) done.push(done[i - 1] + Math.max(1, Math.round(this.metres(i - 1) / build.stride)));
     for (const leg of LEGS) this.steps[leg] = this.stepsOf(build.beats[leg], build.stance[leg.endsWith('Front') ? 'front' : 'hind']);
     return this;
+  }
+
+  /**
+   * A leap that the player wants, in the next flight of the stride: all steps before it stay where they are, and it is as long as the strides up to
+   * the next leap of the story need. Null if that one comes so soon that there is no room.
+   */
+  leapSoon(s: number, lunge: boolean): Leap | null {
+    const { leaps, done, build: { stride, flight } } = this.at(s);
+    let i = 0;
+    while (i < leaps.length - 2 && s > leaps[i + 1].s) i++;
+    const next = leaps[i + 1];
+    let count = Math.max(Math.ceil(this.strides(s) - flight), 1);
+    while (this.placeOf(count + flight) < s + GATHERS) count++;
+    if (count + flight >= done[i + 1]) return null;
+    const from = this.placeOf(count + flight);
+    // It has landed from the last one.
+    if (from - leaps[i].s < leaps[i].extra / 2 + stride * 0.9) return null;
+    const room = next.s - next.extra / 2 - from;
+    const strides = Math.round((room - (LEAP.short + LEAP.long) / 2) / stride);
+    if (strides < 2) return null;
+    const extra = Math.min(Math.max(room - strides * stride, LEAP.short), LEAP.long);
+    return { s: from + extra / 2, extra, high: LEAP.high, lunge };
   }
 
   /** Metres of running between a leap and the next one. */

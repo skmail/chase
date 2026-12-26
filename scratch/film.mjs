@@ -1,5 +1,5 @@
 // A film of the running game, picture by picture, with its sound. Each piece is from..to in seconds of the watcher.
-//   node scratch/film.mjs <file.mp4> <from..to>...
+//   node scratch/film.mjs <file.mp4> <from..to>...      PLAY="right:14-15,leap:16" leads the lion, see player.js
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +16,7 @@ page.on('pageerror', (error) => console.error(error.message));
 await page.routeWebSocket(/.*/, () => {});
 await page.goto('http://localhost:5181/');
 await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 60_000 });
-await page.evaluate(() => chase.loop.stop());
+await page.evaluate(async (list) => { chase.loop.stop(); window.play = (await import('/scratch/player.js')).player(list); }, process.env.PLAY ?? '');
 const made = [];
 for (const [k, piece] of pieces.entries()) {
   const [from, to] = piece.split('..').map(Number);
@@ -28,6 +28,7 @@ for (const [k, piece] of pieces.entries()) {
     const pictures = await page.evaluate(async ({ start, many, fps }) => {
       const out = [];
       for (let j = 0; j < many; j++) {
+        play(chase.hand, start + j / fps);
         // All land that this moment needs, so that nothing depends on how fast this machine is.
         await chase.landAt(start + j / fps);
         chase.loop.show(start + j / fps);

@@ -101,6 +101,14 @@ export function asideOf(hunter: Hunter, lead: number, s: number): number {
   return comes + next.yields * softly(next.s - 16, next.s + 12, s);
 }
 
+/** The part of the player's way that a hunter takes, 0 to 1: the one that comes in takes it over, and the one that is tired leaves it. */
+export function heedsAt(hunter: Hunter, lead: number, s: number): number {
+  const entry = entryOf(hunter, lead);
+  const next = relayOf(entry + 1);
+  const comes = entry < 0 ? 1 : softly(relayOf(entry).s + FRESH.ahead + 1, relayOf(entry).s + FRESH.joins, s);
+  return comes * (1 - softly(next.s - 16, next.s + 12, s));
+}
+
 /** How much a relay is shown, 0 to 1, and to which side the fresh one lies. The camera goes back and up for it, so that both lions are in the picture. */
 export function relayView(lead: number): number {
   const { s, waits } = relayOf(nearestTo(lead));

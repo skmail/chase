@@ -8,7 +8,8 @@ const page = await browser.newPage();
 page.on('pageerror', (error) => console.error(error.message));
 await page.route('**/quiet.html', (route) => route.fulfill({ contentType: 'text/html', body: '<title>sound</title>' }));
 await page.goto('http://localhost:5181/quiet.html');
-const base64 = await page.evaluate(async ({ from, long }) => {
+const base64 = await page.evaluate(async ({ from, long, list }) => {
+  const play = (await import('/scratch/player.js')).player(list);
   const [{ AudioOut }, { makeEcho }, { Camera }, { ChaseSound, ECHOES, readSounds }, { Chase }, { chaseCar }, { heightAt, wayX }, { readBaked }] = await Promise.all(
     ['engine/audio/audio-out', 'engine/audio/echo', 'engine/camera/camera', 'game/sound/chase-sound', 'game/chase/chase', 'game/chase/chase-car', 'game/world/land', 'game/objects/baked-file'].map((path) => import(`/src/${path}.ts`)));
   const manifest = await (await fetch('/world/manifest.json')).json();
@@ -17,7 +18,7 @@ const base64 = await page.evaluate(async ({ from, long }) => {
   const context = new OfflineAudioContext(2, long * 48000, 48000);
   const sound = new ChaseSound(new AudioOut(context, 0.62), await readSounds(context), { echoes: ECHOES.map((echo) => makeEcho({ ...echo, rate: 48000 })), chase });
   const camera = new Camera();
-  const frame = (t) => { chase.at(from + t); chaseCar(camera, chase); sound.at(from + t, chase, camera); };
+  const frame = (t) => { play(chase.hand, from + t); chase.at(from + t); chaseCar(camera, chase); sound.at(from + t, chase, camera); };
   frame(0);
   for (let t = 1 / 60; t < long - 0.02; t += 1 / 60) void context.suspend(t).then(() => { frame(t); return context.resume(); });
   const made = await context.startRendering();
@@ -29,6 +30,6 @@ const base64 = await page.evaluate(async ({ from, long }) => {
   for (let i = 0; i < left.length; i++) { wav.setInt16(44 + i * 4, Math.max(-1, Math.min(1, left[i])) * 32767, true); wav.setInt16(46 + i * 4, Math.max(-1, Math.min(1, right[i])) * 32767, true); }
   const blob = new Blob([wav]);
   return await new Promise((done) => { const reader = new FileReader(); reader.onload = () => done(reader.result.split(',')[1]); reader.readAsDataURL(blob); });
-}, { from, long });
+}, { from, long, list: process.env.PLAY ?? '' });
 fs.writeFileSync(file, Buffer.from(base64, 'base64'));
 await browser.close();

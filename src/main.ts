@@ -14,6 +14,7 @@ import { Renderer } from './engine/render/renderer.ts';
 import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import { START } from './game/chase/entrance-times.ts';
 import type { Manifest } from './game/objects/baked-file.ts';
+import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
 import type { Jobs } from './jobs/registry.ts';
 
@@ -87,6 +88,7 @@ async function startRenderer(): Promise<void> {
 function* buildScene(): Generator<void, void> {
   scene = new ChaseScene({ device, renderer, files, pipelines, makeLand: (chunk) => pool.run('make land', { chunk }) });
   yield* scene.load();
+  listenToKeys(scene.chase.hand.wish);
 }
 
 /** Development only: a production build drops this function and the bridge with it. The load does not wait for it. */
@@ -101,7 +103,7 @@ function startDevTools(watch: GpuWatch): void {
     profiler.text(), watch.text(), timeline.text(), `GPU errors: ${errors.join('\n') || 'none'}`,
   ].join('\n');
   // For tools/harness/run.mjs.
-  Object.assign(globalThis, { chase: { profiler, device, get renderer() { return renderer; }, loop, debugInfo, landAt: (seconds: number) => scene.landAt(seconds), watchFrom: (view: Parameters<typeof watchFrom>[0]) => { scene.watch = watchFrom(view); } } });
+  Object.assign(globalThis, { chase: { profiler, device, get renderer() { return renderer; }, loop, debugInfo, get hand() { return scene.chase.hand; }, landAt: (seconds: number) => scene.landAt(seconds), watchFrom: (view: Parameters<typeof watchFrom>[0]) => { scene.watch = watchFrom(view); } } });
   void import('./dev/agent-bridge/install.ts').then(({ installAgentBridge }) => installAgentBridge({
     // Drawn in the same task as the read: a GPU canvas is empty after it.
     screenshot: () => { loop.show(); return canvas.toDataURL('image/jpeg', 0.85); },

@@ -9,10 +9,10 @@ choices from the brief, and write each decision here.
 
 | Question | Answer |
 |---|---|
-| Platform and input | Desktop browser with WebGPU. The controls are open |
+| Platform and input | Desktop browser with WebGPU. WASD and the arrows lead the lion, space is the leap. From the end of the entrance on: left and right steer in the free lane, up and down close the gap or fall back, space leaps in the next flight of the stride. The nose never comes nearer than 0.38 m: it never catches. While somebody plays the camera goes behind the lion. After 3 s without a key the film takes over again. No HUD |
 | Renderer | Our own, raw WebGPU and WGSL, no 3D library. TypeScript and Vite, exact versions in `package.json` |
 | Art direction | Stylised near-real: true proportions, soft edges, matte textured surfaces. Low warm sun, deep haze and few hues carry it |
-| The chase | A lion chases a gazelle, endless, only to watch: no controls, no HUD. The library has no gazelle, so its `deer` plays the part, tuned to the build and coat of a gazelle |
+| The chase | A lion chases a gazelle, endless, to watch or to lead the lion, no HUD. The library has no gazelle, so its `deer` plays the part, tuned to the build and coat of a gazelle |
 | Glow | The brief asks for a soft halo on sunbeams, splashes and twilight plants. Keep it gentle |
 | Full scale | Endless world from a seed, made ahead of the player and removed behind. Single player. About 40 active actors |
 | Technology from the start | World positions stay on the CPU in 64-bit numbers, and the GPU gets them relative to the camera. Generators are worker jobs. Repeated parts are instances. Pipelines compile asynchronously in the load |
@@ -136,6 +136,9 @@ Weak: the stretch of the gallop and very near views do not look like a photo yet
 Cost: 47 to 62 ms, and 84 ms in the yellow grass (2560 x 1440, busy machine). 30 fps is not met. The look comes first, then the same look is made fast.
 
 ## Handoff after box 5
+
+- Control: `hand.ts` writes the way of the player down along `s`, 3.2 m ahead of the lion, so that no planted foot moves; `Rhythm.leapSoon` puts a leap into the stride; `keys.ts` has the keys. Without a wish all is the pure film. `scratch/play.mjs` plays with real keys, `tests/hand.test.ts` holds the rules.
+- Render size: always full size, no automatic smaller picture.
 
 - Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.
 - Story: `relay.ts` (hunters in turns), `story.ts`, `drive.ts` and `chase-car.ts` (camera), `entrance.ts`. Life: `herds.ts`, `kinds.ts`, `stampede.ts`.

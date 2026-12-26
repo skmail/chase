@@ -7,10 +7,12 @@ import { LEGS, type Build, type LegName } from './build.ts';
 import { Climb } from './dive.ts';
 import { Rhythm } from './rhythm.ts';
 import { headAside, headUp } from './attention.ts';
-import { besideAt, glanceAt, SPEED, type Who } from './story.ts';
+import { besideAt, glanceAt, SPEED, type Leap, type Who } from './story.ts';
 
 const TURN = Math.PI * 2;
 const GRAVITY = 9.81;
+/** Metres after which nothing asks for a leap any more. */
+const LONG_AGO = 600;
 
 /** The land and the way that the animals run on. All are pure functions of the place. */
 export interface Land {
@@ -52,6 +54,8 @@ function swung(t: number, { stance, far, snatch }: { stance: number; far: number
 export class Runner {
   readonly pose: Pose;
   readonly rhythm: Rhythm;
+  /** Leaps that the player added. */
+  readonly added: Leap[] = [];
   readonly feet: Record<LegName, Foot>;
   /** Metres along the way. A 64-bit number, so an endless chase stays exact. The way goes along -z. */
   s = 0;
@@ -77,7 +81,7 @@ export class Runner {
     this.land = land;
     this.climb = who === 'lion' ? new Climb(land) : null;
     this.pose = new Pose(bones);
-    this.rhythm = new Rhythm(who, build);
+    this.rhythm = new Rhythm(who, build, this.added);
     const { pose } = this;
     const leg = (name: LegName) => new Leg(pose, name, name.endsWith('Front') ? build.legs.front : build.legs.hind);
     this.legs = { leftHind: leg('leftHind'), rightHind: leg('rightHind'), leftFront: leg('leftFront'), rightFront: leg('rightFront') };
@@ -106,6 +110,18 @@ export class Runner {
     climb.at(s).stand(this.lineAt(climb.middle));
     return climb.body(s);
   }
+
+  /** Leaps in the next flight of the stride, if there is room for it. */
+  leap(lunge: boolean): boolean {
+    const { added, s } = this;
+    const leap = this.rhythm.leapSoon(s, lunge);
+    if (!leap) return false;
+    while (added.length > 0 && added[0].s < s - LONG_AGO) added.shift();
+    added.push(leap);
+    return true;
+  }
+  /** The film goes on from another place. */
+  forgetLeaps(): void { this.added.length = 0; }
 
   /** The same for a foot that stands at a place of its way. */
   private under(way: number): number { return this.climb?.under(this.wayAt(way), way) ?? 0; }

@@ -31,6 +31,13 @@ const CLIMB = { up: 0.55, look: 0.6, far: 0.35, calm: 13 };
 const target: Vec3 = [0, 0, 0];
 const shares: Shares = [0, 0, 0, 0, 0];
 
+/** The camera goes along with this part of the way that the player takes, so that the lion moves in the picture too. */
+const HANDS = 0.6;
+/** The part of its angle that stays while somebody plays: from behind, right is right. */
+const LED = 0.3;
+/** Metres that it goes back then, so that the paws stay in the picture. */
+const LED_FAR = 1.1;
+
 /** 0 below 0 and even above it, without a corner. */
 const softly = (x: number): number => (x + Math.sqrt(x * x + 0.5)) / 2;
 
@@ -70,24 +77,25 @@ function overPlants(s: number): number {
 
 /** Somebody hunts them with a car, and the camera hangs on a stabiliser: one take that never cuts, never jitters, and is a pure function of the chase. */
 export function chaseCar(camera: Camera, chase: Chase): void {
-  const { seconds, lion, lead, gazelle, s, land } = chase;
+  const { seconds, lion, seen: lead, gazelle, s, land } = chase;
   const about = glide(seconds, 'about');
   const look = glide(seconds, 'look');
   const [, golden, , , night] = sharesAt(s, shares);
-  const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * Math.PI * 2;
+  const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * mix(1, LED, chase.hand.leads) * Math.PI * 2;
   const climbed = calm((at) => lion.raised(at), lead, CLIMB.calm);
   const relay = relayView(lead);
   const wide = Math.abs(relay);
-  const far = glide(seconds, 'far') + wide * RELAY.far + golden * ROOM + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2 + climbed * CLIMB.far;
+  const far = glide(seconds, 'far') + chase.hand.leads * LED_FAR + wide * RELAY.far + golden * ROOM + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2 + climbed * CLIMB.far;
   const middle = s + (lead + (gazelle.s - lead) * about - s) * ALONG;
   const own = middle - Math.cos(angle) * far;
-  const between = (at: number) => lion.lineAt(at) + (gazelle.lineAt(at) - lion.lineAt(at)) * 0.5;
+  const ofLion = (at: number) => lion.lineAt(at) + chase.hand.beside(at) * HANDS;
+  const between = (at: number) => mix(ofLion(at), gazelle.lineAt(at), 0.5);
   const x = calm(between, own, CALM.drive) + Math.sin(angle) * far;
   camera.position[0] = x;
   camera.position[1] = calmGround(chase, own, x - land.wayX(own)) + glide(seconds, 'high') + wide * RELAY.high + overPlants(own) + climbed * CLIMB.up;
   camera.position[2] = -own;
   const seen = lead + (gazelle.s - lead) * look;
-  const follow = (at: number) => lion.lineAt(at) + (gazelle.lineAt(at) - lion.lineAt(at)) * look;
+  const follow = (at: number) => mix(ofLion(at), gazelle.lineAt(at), look);
   target[0] = calm(follow, seen - CALM.late, CALM.look) + relay * RELAY.aside;
   target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP + night * MOON_UP + climbed * CLIMB.look;
   target[2] = -seen;
