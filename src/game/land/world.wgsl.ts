@@ -104,13 +104,18 @@ fn besideWay(place: vec3f) -> f32 {
 fn openAt(place: vec3f, beside: f32, normal: vec3f) -> f32 {
   let uv = vec2f((beside * 2.0 + 64.0) / 128.0, (world.eye.x - place.z) / ${MAP_ROWS}.0);
   var open = mix(1.0, textureSampleLevel(shadeMap, evenly, uv, 0.0).r, smoothstep(32.0, 26.0, abs(beside)));
-  for (var i = 0u; i < ${BODIES}u; i++) {
-    let to = world.bodies[i].xyz - place;
-    let r = world.bodies[i].w;
-    let far = dot(to, to);
-    if (far > r * r * 30.0) { continue; }
-    let d = sqrt(far);
-    open *= 1.0 - saturate(dot(normal, to / d) * 0.5 + 0.5) * min(r * r / far, 1.0) * 0.85;
+  for (var animal = 0u; animal < ${BODIES}u; animal += ${BODY}u) {
+    // One question for the whole animal: no ball of it reaches farther than this.
+    let trunk = world.bodies[animal].xyz - place;
+    if (dot(trunk, trunk) > 36.0) { continue; }
+    for (var i = animal; i < animal + ${BODY}u; i++) {
+      let to = world.bodies[i].xyz - place;
+      let r = world.bodies[i].w;
+      let far = dot(to, to);
+      if (far > r * r * 30.0) { continue; }
+      let d = sqrt(far);
+      open *= 1.0 - saturate(dot(normal, to / d) * 0.5 + 0.5) * min(r * r / far, 1.0) * 0.85;
+    }
   }
   return open;
 }
