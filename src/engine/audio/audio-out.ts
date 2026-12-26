@@ -20,7 +20,7 @@ export interface Shot {
   after: number;
 }
 
-/** Sounds at the same time. When all are busy, the one that ends first gives its place. */
+/** Sounds at the same time. When all are busy, the softest one gives its place, and a sound that is softer still is not heard at all. */
 const VOICES = 32;
 /** Seconds in which a moving sound glides to its new place: about two frames. */
 const GLIDE = 0.03;
@@ -30,7 +30,7 @@ const CLOSE = { from: 1.5, steep: 1.6 };
 /** Air and grass take the bright part of a sound: the highest tone in Hz beside the ear, and the metres in which half of it is lost. */
 const CLEAR = { most: 18000, half: 5, least: 1500 };
 
-interface Voice { panner: PannerNode; dull: BiquadFilterNode; isClose: boolean; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number }
+interface Voice { panner: PannerNode; dull: BiquadFilterNode; isClose: boolean; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number; /** How loud it was at the ear when it was planned. */ loud: number }
 
 /** `start`: from this second of the piece on. A second below 0 is so far in the future. */
 export interface Music { readonly level: AudioParam; readonly start: (from: number) => void }
@@ -48,7 +48,8 @@ export class AudioOut {
 
   constructor(context: BaseAudioContext, level: number) {
     this.context = context;
-    this.mix = new DynamicsCompressorNode(context, { threshold: -14, ratio: 5, knee: 12, attack: 0.004, release: 0.18 });
+    // It only catches a rare peak. When it works all the time, the whole wood pumps with each step.
+    this.mix = new DynamicsCompressorNode(context, { threshold: -9, ratio: 6, knee: 6, attack: 0.004, release: 0.18 });
     this.master = new GainNode(context, { gain: level });
     this.sent = new GainNode(context);
     this.master.connect(this.mix).connect(context.destination);
@@ -63,7 +64,7 @@ export class AudioOut {
     const dull = new BiquadFilterNode(context, { type: 'lowpass', frequency: CLEAR.most, Q: 0.5 });
     gain.connect(dull).connect(panner).connect(this.master);
     gain.connect(echo).connect(this.sent);
-    return { panner, dull, isClose: false, gain, echo, source: null, place: { x: 0, y: 0, s: 0 }, until: 0 };
+    return { panner, dull, isClose: false, gain, echo, source: null, place: { x: 0, y: 0, s: 0 }, until: 0, loud: 0 };
   }
 
   /** A place that gives sound back. The answer sets how much of it is heard. */
@@ -126,12 +127,26 @@ export class AudioOut {
   /** Seconds that the loudspeaker needs: long with a wireless one. */
   private late(): number { return (this.context as Partial<AudioContext>).outputLatency ?? 0; }
 
+  /** A free voice, or the one of the softest sound. A herd far away must never cut the step of the lion beside the camera. */
+  private voiceFor(loud: number): Voice | null {
+    const now = this.context.currentTime;
+    let softest = this.voices[0];
+    for (const voice of this.voices) {
+      if (voice.until <= now) return voice;
+      if (voice.loud < softest.loud) softest = voice;
+    }
+    return softest.loud < loud ? softest : null;
+  }
+
   play(shot: Shot, place: SoundPlace): void {
     const { context } = this;
     const now = context.currentTime;
     const start = now + Math.max(shot.after - this.late(), 0);
-    let voice = this.voices[0];
-    for (const other of this.voices) if (other.until < voice.until) voice = other;
+    const far = this.away(place);
+    const loud = shot.gain * (shot.isClose ? (shot.near / Math.max(far, CLOSE.from)) ** CLOSE.steep : shot.near / Math.max(far, shot.near));
+    const voice = this.voiceFor(loud);
+    if (!voice) return;
+    voice.loud = loud;
     voice.source?.disconnect();
     const source = new AudioBufferSourceNode(context, { buffer: shot.buffer, playbackRate: shot.rate });
     source.connect(voice.gain);
@@ -167,12 +182,15 @@ export class AudioOut {
 
   /** A step beside the camera is bright, and one far ahead is only a dull thud. */
   private clear({ dull, isClose, place }: Voice, glide: number): void {
-    const { context: { currentTime: now }, ears: [x, y, z] } = this;
-    const far = isClose ? Math.hypot(place.x - x, place.y - y, -place.s - z) : 0;
+    const { context: { currentTime: now } } = this;
+    const far = isClose ? this.away(place) : 0;
     const tone = Math.max(CLEAR.most * 0.5 ** (far / CLEAR.half), CLEAR.least);
     if (glide > 0) dull.frequency.setTargetAtTime(tone, now, glide);
     else dull.frequency.cancelScheduledValues(now).setValueAtTime(tone, now);
   }
+
+  /** Metres from the ears. */
+  private away(place: SoundPlace): number { return Math.hypot(place.x - this.ears[0], place.y - this.ears[1], -place.s - this.ears[2]); }
 
   /** Relative to the camera, so an endless world stays exact. */
   private put({ panner, place }: Pick<Voice, 'panner' | 'place'>, glide: number): void {

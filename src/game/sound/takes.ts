@@ -8,22 +8,24 @@ export const TAKES = {
   snort: { count: 2, seconds: 0.65 },
   wings: { count: 1, seconds: 1.3 },
   stones: { count: 1, seconds: 1.6 },
-  robin: { count: 2, seconds: 2.35 },
+  blackbird: { count: 2, seconds: 1.95 },
   pigeon: { count: 2, seconds: 2.05 },
   eagle: { count: 1, seconds: 1.0 },
   owl: { count: 1, seconds: 1.35 },
   frog: { count: 2, seconds: 0.85 },
   cricket: { count: 8, seconds: 0.3 },
-  'paw-earth': { count: 12, seconds: 0.24 },
-  'paw-sand': { count: 12, seconds: 0.26 },
-  'paw-mud': { count: 12, seconds: 0.26 },
-  'hoof-earth': { count: 12, seconds: 0.17 },
-  'hoof-sand': { count: 12, seconds: 0.18 },
-  'hoof-mud': { count: 12, seconds: 0.2 },
+  'paw-earth': { count: 10, seconds: 0.24 },
+  'paw-sand': { count: 9, seconds: 0.26 },
+  'paw-mud': { count: 10, seconds: 0.26 },
+  'hoof-earth': { count: 10, seconds: 0.16 },
+  'hoof-sand': { count: 10, seconds: 0.17 },
+  'hoof-mud': { count: 10, seconds: 0.18 },
+  heart: { count: 1, seconds: 0.3 },
+  swish: { count: 6, seconds: 0.62 },
 } as const;
 export type TakeName = keyof typeof TAKES;
 
-export const BEDS = ['forest', 'grassland', 'canyon', 'marsh', 'twilight', 'leaves', 'air', 'rustle'] as const;
+export const BEDS = ['forest', 'grassland', 'canyon', 'marsh', 'twilight', 'trees', 'air'] as const;
 export type BedName = (typeof BEDS)[number];
 /** Loops with a place in the world. */
 export const WATERS = ['waterfall', 'river'] as const;

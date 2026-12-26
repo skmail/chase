@@ -11,7 +11,7 @@ export interface Caller extends Omit<Kind, 'chance' | 'beside' | 'high'> { place
 const CRICKET: Kind = { take: 'cricket', chance: 0.5, beside: [3, 9], high: [0.1, 0.4], gain: 0.1, near: 3 };
 const LIVES: Record<WorldName, readonly Kind[]> = {
   forest: [
-    { take: 'robin', chance: 0.16, beside: [10, 22], high: [6, 11], gain: 0.13, near: 8 },
+    { take: 'blackbird', chance: 0.12, beside: [16, 34], high: [8, 14], gain: 0.2, near: 8 },
     { take: 'pigeon', chance: 0.14, beside: [16, 34], high: [9, 15], gain: 0.17, near: 9 },
   ],
   grassland: [CRICKET],

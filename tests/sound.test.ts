@@ -23,7 +23,7 @@ test('each world has its callers, the same ones each time, and they are sparse',
     assert.deepEqual(caller, callerOf(cell));
     if (caller) heard.set(caller.take, (heard.get(caller.take) ?? 0) + 1);
   }
-  for (const take of ['robin', 'pigeon', 'cricket', 'eagle', 'frog', 'owl', 'stones'] as const) assert.ok((heard.get(take) ?? 0) >= 10, `${take}: ${heard.get(take)}`);
+  for (const take of ['blackbird', 'pigeon', 'cricket', 'eagle', 'frog', 'owl', 'stones'] as const) assert.ok((heard.get(take) ?? 0) >= 10, `${take}: ${heard.get(take)}`);
   assert.ok([...heard.values()].reduce((a, b) => a + b) < cells * 0.65);
 });
 
