@@ -457,15 +457,15 @@ fn encode(color: vec3f) -> vec3f {
   return select(1.055 * pow(color, vec3f(1.0 / 2.4)) - 0.055, color * 12.92, color <= vec3f(0.0031308));
 }
 
-/** A print of a film. Its depth comes from colour and not from black: open shade that is cool, warm light, and more colour where there is little. */
+/** A print of a film, another one for each world. Its depth comes from colour and not from black: open shade that is cool, warm light, and more colour where there is little. */
 fn graded(color: vec3f) -> vec3f {
   let raised = color + 0.02 * color * (1.0 - color) * (1.0 - color) / (color + 0.035);
-  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.68);
+  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), look.contrast);
   let bright = dot(curved, vec3f(0.2126, 0.7152, 0.0722));
   let most = max(curved.r, max(curved.g, curved.b));
   let has = (most - min(curved.r, min(curved.g, curved.b))) / (most + 0.02);
-  let rich = max(mix(vec3f(bright), curved, 1.02 + 0.26 * (1.0 - has)), vec3f(0.0));
-  let tint = mix(vec3f(0.95, 0.985, 1.12), vec3f(1.04, 0.995, 0.95), smoothstep(0.03, 0.42, bright));
+  let rich = max(mix(vec3f(bright), curved, look.richness + 0.26 * (1.0 - has)), vec3f(0.0));
+  let tint = mix(look.shade, look.shine, smoothstep(0.03, 0.42, bright));
   return rich * tint;
 }
 

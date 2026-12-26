@@ -8,6 +8,7 @@ const FOREST: Look = {
   zenith: [0.3, 0.46, 0.58], horizon: [0.36, 0.46, 0.42], sunHaze: [0.74, 0.62, 0.38], sun: [1.3, 1.15, 0.85], depth: [0.2, 0.24, 0.18],
   sunLight: [6.4, 5.4, 4], bounce: [0.46, 0.48, 0.27],
   haze: 290, mist: 0.7, mistHigh: 3, roof: 1.45, leafLight: 0.9, wind: 0.3, exposure: 0.92, night: 0,
+  shade: [0.9, 0.99, 1.12], shine: [1.05, 1, 0.92], contrast: 0.7, richness: 1,
 };
 
 /** Late afternoon over golden hills: a low sun ahead, long shadows towards us, and dust that glows in the air. */
@@ -16,6 +17,7 @@ const GRASSLAND: Look = {
   zenith: [0.2, 0.38, 0.68], horizon: [0.62, 0.68, 0.72], sunHaze: [1.1, 0.88, 0.58], sun: [1.6, 1.25, 0.8], depth: [0.42, 0.31, 0.18],
   sunLight: [7.6, 5.9, 3.9], bounce: [0.78, 0.58, 0.3],
   haze: 620, mist: 0.3, mistHigh: 5, roof: 1.4, leafLight: 1.1, wind: 0.85, exposure: 0.66, night: 0,
+  shade: [0.88, 0.95, 1.2], shine: [0.96, 1.05, 0.98], contrast: 0.8, richness: 0.84,
 };
 
 /** A red canyon: one wall in the sun, one in shade, long shadows across the floor, and red light from the ground. */
@@ -24,6 +26,7 @@ const CANYON: Look = {
   zenith: [0.17, 0.34, 0.66], horizon: [0.66, 0.64, 0.62], sunHaze: [1, 0.86, 0.66], sun: [1.5, 1.2, 0.85], depth: [0.4, 0.2, 0.12],
   sunLight: [8.2, 6.2, 4.1], bounce: [1, 0.66, 0.5],
   haze: 520, mist: 0.4, mistHigh: 6, roof: 1.5, leafLight: 0.8, wind: 0.4, exposure: 0.72, night: 0,
+  shade: [0.88, 0.95, 1.2], shine: [1.03, 1, 0.97], contrast: 0.74, richness: 0.96,
 };
 
 /** A marsh after rain: a warm low sun breaks through thin cloud, over blue mist that hugs the wet ground. */
@@ -32,6 +35,7 @@ const MARSH: Look = {
   zenith: [0.27, 0.41, 0.56], horizon: [0.4, 0.5, 0.57], sunHaze: [1, 0.8, 0.54], sun: [1.4, 1.15, 0.8], depth: [0.3, 0.37, 0.42],
   sunLight: [5.2, 4.2, 2.9], bounce: [0.15, 0.16, 0.13],
   haze: 240, mist: 1.7, mistHigh: 1.6, roof: 1, leafLight: 0.95, wind: 0.35, exposure: 0.9, night: 0,
+  shade: [0.88, 1, 1.12], shine: [1.05, 1, 0.92], contrast: 0.66, richness: 1.02,
 };
 
 /** Deep blue evening: the last light comes from behind the old trees, and what glows on the ground is brighter than the sky. */
@@ -40,6 +44,7 @@ const TWILIGHT: Look = {
   zenith: [0.1, 0.17, 0.36], horizon: [0.13, 0.23, 0.42], sunHaze: [0.2, 0.26, 0.42], sun: [1.15, 1, 0.78], depth: [0.03, 0.05, 0.1],
   sunLight: [1.7, 2.15, 3.1], bounce: [0.26, 0.36, 0.5],
   haze: 190, mist: 0.75, mistHigh: 2, roof: 0.9, leafLight: 0.8, wind: 0.2, exposure: 1.35, night: 1,
+  shade: [0.92, 0.98, 1.14], shine: [1.02, 1, 0.98], contrast: 0.64, richness: 1.06,
 };
 
 /** The gate of the canyon: the walls are there, but the sun of the hills is low. So it comes high over the way here, and falls between the walls. */

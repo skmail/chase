@@ -34,16 +34,24 @@ export interface Look {
   exposure: number;
   /** 1 when the sun is a full moon: a wide disc, stars, and a path of light on water. */
   night: number;
+  /** The print of the film: what the dark and the bright places are multiplied with. */
+  shade: Rgb;
+  shine: Rgb;
+  /** The depth of its curve, 0 to 1, and how strong its colours are: 1 leaves them. */
+  contrast: number;
+  richness: number;
 }
 
-/** Floats of the `Look` struct in WGSL: nine vec4. */
-export const LOOK_FLOATS = 36;
+/** Floats of the `Look` struct in WGSL: eleven vec4. */
+export const LOOK_FLOATS = 44;
 const THIRDS = ['zenith', 'horizon', 'sunHaze', 'sun', 'depth', 'sunLight', 'bounce'] as const;
 const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as const;
 
 /** Where the exposure lies in the numbers of `writeLook`. */
 export const EXPOSURE = 3;
 const NIGHT = 32;
+const SHADE = 36;
+const SHINE = 40;
 /** How much the edge of the picture closes around its middle, and how much it flies past, 0 to 1. */
 export const TUNNEL = 33;
 export const RUSH = 34;
@@ -67,6 +75,12 @@ export function writeLook(out: Float32Array, looks: readonly Look[], parts: Arra
     out[2] -= Math.cos(look.sunYaw) * flat * part;
     out[EXPOSURE] += look.exposure * part;
     out[NIGHT] += look.night * part;
+    for (let c = 0; c < 3; c++) {
+      out[SHADE + c] += look.shade[c] * part;
+      out[SHINE + c] += look.shine[c] * part;
+    }
+    out[SHADE + 3] += look.contrast * part;
+    out[SHINE + 3] += look.richness * part;
     for (let k = 0; k < THIRDS.length; k++) {
       const color = look[THIRDS[k]];
       const o = 4 + k * 4;

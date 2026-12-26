@@ -24,6 +24,9 @@ struct Look {
   bounce: vec3f, wind: f32,
   // x: 1 when the sun is a full moon. y: how much the edge of the picture closes around its middle. z: how much it flies past. w: how fast the camera goes, 0 to 1.
   night: vec4f,
+  // The print of the film, see graded in lens.wgsl.ts.
+  shade: vec3f, contrast: f32,
+  shine: vec3f, richness: f32,
 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> look: Look;
