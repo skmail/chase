@@ -72,6 +72,16 @@ fn moonPath(place: vec3f, mirrored: vec3f, far: f32) -> vec3f {
   return look.sun * band * pieces * 1.5 * look.night.x;
 }
 
+/** The sun on the small sides of the waves: loose sparks near by, and a soft warm sheen far away. They scatter, and never stand in lines. */
+fn sunPath(at: vec2f, ray: vec3f, normal: vec3f, far: f32) -> f32 {
+  let half_ = normalize(look.sunDirection - ray);
+  let sheen = pow(saturate(dot(half_, normalize(normal + vec3f(0.0, 0.35, 0.0)))), 60.0);
+  let drift = view.eye.w * vec2f(0.5, -0.3);
+  // Two sizes of waves must both be right for a spark, so it is small, and seldom.
+  let sparks = smoothstep(0.52, 0.72, patches(at * vec2f(3.0, 5.0) + drift, 0.375)) * smoothstep(0.55, 0.8, patches(at * vec2f(7.0, 11.0) - drift * 2.0, 0.375));
+  return sheen * mix(0.12 + sparks * 1.5, 0.3, smoothstep(9.0, 34.0, far));
+}
+
 /** Water: it shows the sky, the bed through its shallow edge, and its own dark depth. A river runs, and breaks white at stones and over its fords. */
 @fragment fn water(in: Ground) -> @location(0) vec4f {
   let spot = landAt(in.place.xz);
@@ -108,11 +118,11 @@ fn moonPath(place: vec3f, mirrored: vec3f, far: f32) -> vec3f {
   let open = openAt(in.place, spot.beside, vec3f(0.0, 1.0, 0.0));
   let lit = look.sunLight * sunAt(in.place, normal);
   let around = skylight(vec3f(0.0, 1.0, 0.0), open);
-  // Three tones: the bed at the edge, green in the shallows, and dark in the deep.
-  let clear = mix(vec3f(0.045, 0.075, 0.06), vec3f(0.012, 0.026, 0.028), smoothstep(0.12, 0.8, deep));
+  // Three tones: the bed at the edge, green in the shallows, and blue-green in the deep.
+  let clear = mix(vec3f(0.055, 0.125, 0.095), vec3f(0.012, 0.058, 0.07), smoothstep(0.1, 1.1, deep));
   let murk = mix(clear, vec3f(0.06, 0.09, 0.084) * 0.33, marsh) * (lit * 0.3 + around) * 3.0;
   var light = mix(murk, sky * mix(0.45, 1.0, open), shine);
-  light += moonPath(in.place, mirrored, far) * open;
+  light += moonPath(in.place, mirrored, far) * open + sunPath(at, ray, normal, far) * gust * lit * open;
   let white = vec3f(0.4, 0.43, 0.43) * (lit * 0.3 + around);
   light = mix(light, white, broken * 0.8);
   // At its edge the water is thin: the bed shows through it.

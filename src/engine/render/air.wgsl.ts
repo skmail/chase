@@ -120,7 +120,7 @@ fn gustAt(at: vec2f) -> f32 {
  * becomes a clean mirror. Those sides also throw the look higher up: see WAVES_LIFT.
  */
 fn waterShine(facing: f32, gust: f32) -> f32 { return 0.03 + 0.97 * pow(1.0 - saturate(facing + 0.11 * gust), 5.0); }
-const WAVES_LIFT = 0.16;
+const WAVES_LIFT = 0.32;
 
 /** The sun in a surface: a small bright spot on a smooth one, a wide faint one on a rough one. */
 fn highlight(normal: vec3f, eye: vec3f, rough: f32, sun: f32) -> vec3f {
