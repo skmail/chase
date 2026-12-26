@@ -108,7 +108,7 @@ fn strandLight(normal: vec3f, way: vec3f, place: vec3f, lock: Lock) -> vec3f {
   let soft = saturate((form + 0.25) / 1.25) * mix(0.75, 1.0, around);
   let half_ = normalize(sun + eye);
   let bands = 0.3 * band(way, normal, half_, -0.12, 24.0) + 0.36 * band(way, normal, half_, 0.18, 9.0);
-  let through = pow(saturate(dot(-eye, sun)), 3.0) * 0.45 * smoothstep(0.35, 1.0, lock.down);
+  let through = pow(saturate(dot(-eye, sun) * 0.6 + 0.4), 3.0) * 1.3 * smoothstep(0.35, 1.0, lock.down);
   let seen = sunAt(place, normal) * (soft + bands * saturate(form + 0.4) + through);
   let open = openOf(normal) * mix(0.6, 1.0, lock.down);
   return seen * look.sunLight + skylight(normal, open);

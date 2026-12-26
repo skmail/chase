@@ -8,9 +8,38 @@ export const SKY_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}
   // A matte disc with a soft edge, about 1.6 degrees wide. No glow around it.
   let disc = smoothstep(0.99988, 0.99992, dot(ray, look.sunDirection)) * smoothstep(-0.002, 0.002, ray.y);
   let night = look.night.x;
-  if (night < 0.01) { return vec4f(mix(airAt(ray), look.sun, disc), 1.0); }
-  let air = mix(airAt(ray), look.sun, disc * (1.0 - night)) + starsAt(ray) * night;
+  if (night < 0.01) { return vec4f(clouded(mix(airAt(ray), look.sun, disc), ray), 1.0); }
+  let air = clouded(mix(airAt(ray), look.sun, disc * (1.0 - night)) + starsAt(ray) * night, ray);
   return vec4f(moonOver(air, ray, night), 1.0);
+}
+
+/** How thick the clouds are at a place of their layer. Large banks carry small heaps, and the wind moves them slowly. */
+fn cloudAt(p: vec2f) -> f32 {
+  let drift = vec2f(view.eye.w * 0.012, view.eye.w * 0.005);
+  var sum = 0.0;
+  var share = 0.52;
+  var at = vec3f(p + drift, view.eye.w * 0.006);
+  for (var k = 0; k < 5; k++) {
+    sum += lump(at) * share;
+    at = vec3f(at.x * 0.8 - at.y * 0.6, at.x * 0.6 + at.y * 0.8, at.z) * 2.07 + 3.7;
+    share *= 0.5;
+  }
+  return smoothstep(0.47, 0.78, sum);
+}
+/** Clouds are lit from the side of the sun: a bright seam there, a cool belly away from it. The haze takes them at the horizon. */
+fn clouded(sky: vec3f, ray: vec3f) -> vec3f {
+  let up = smoothstep(0.015, 0.16, ray.y);
+  if (up <= 0.0) { return sky; }
+  // A layer that bends down to the horizon, else the far clouds would be endless and thin.
+  let p = ray.xz / (ray.y + 0.16) * 1.5;
+  let thick = cloudAt(p);
+  if (thick <= 0.0) { return sky; }
+  let sunward = normalize(look.sunDirection.xz) * 0.22;
+  let behind = cloudAt(p + sunward);
+  let near = pow(saturate(dot(ray, look.sunDirection) * 0.5 + 0.5), 6.0);
+  let seam = saturate(1.0 - behind * 1.1) * (0.3 + 1.1 * near) + near * (1.0 - thick) * 0.7;
+  let body = mix(look.zenith, look.horizon, 0.62) * mix(1.12, 0.8, thick) + look.sunHaze * seam * 0.85;
+  return mix(sky, body, thick * up * 0.88);
 }
 
 fn dotted(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }

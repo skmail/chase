@@ -20,8 +20,8 @@ const GRASSLAND: Look = {
 const CANYON: Look = {
   sunYaw: -0.95, sunPitch: 0.6,
   zenith: [0.17, 0.34, 0.66], horizon: [0.66, 0.64, 0.62], sunHaze: [1, 0.86, 0.66], sun: [1.5, 1.2, 0.85], depth: [0.4, 0.2, 0.12],
-  sunLight: [7.4, 6.1, 4.6], bounce: [0.82, 0.5, 0.33],
-  haze: 520, mist: 0.4, mistHigh: 6, roof: 0.95, leafLight: 0.8, wind: 0.4, exposure: 0.8, night: 0,
+  sunLight: [8.2, 6.2, 4.1], bounce: [0.7, 0.46, 0.38],
+  haze: 520, mist: 0.4, mistHigh: 6, roof: 1.05, leafLight: 0.8, wind: 0.4, exposure: 0.72, night: 0,
 };
 
 /** A marsh after rain: a warm low sun breaks through thin cloud, over blue mist that hugs the wet ground. */
@@ -36,7 +36,7 @@ const MARSH: Look = {
 const TWILIGHT: Look = {
   sunYaw: 0.74, sunPitch: 0.135,
   zenith: [0.035, 0.07, 0.18], horizon: [0.09, 0.17, 0.33], sunHaze: [0.2, 0.26, 0.42], sun: [1.15, 1, 0.78], depth: [0.03, 0.05, 0.1],
-  sunLight: [0.75, 1.05, 1.8], bounce: [0.09, 0.14, 0.22],
+  sunLight: [1.25, 1.6, 2.4], bounce: [0.09, 0.14, 0.22],
   haze: 190, mist: 0.75, mistHigh: 2, roof: 0.9, leafLight: 0.8, wind: 0.2, exposure: 1.35, night: 1,
 };
 

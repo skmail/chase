@@ -73,15 +73,20 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let normal = relief(normalize(in.normal), in.world, in.uv, slope);
   return hazed(graded(coat, part.surface) * coatLight(in.world, normal, EXACT), in.world);
 }
+fn facing_(normal: vec3f) -> f32 { return dot(normal, look.sunDirection); }
 /** All light on a coat. Short fur: the points of the hairs catch the light of the sky at the rim of the body. */
 fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   let rim = pow(1.0 - saturate(dot(normal, -normalize(world_))), 3.0) * 0.35;
   // The hairs lie flat and have a silky sheen, in the colour of the coat.
   let facing = max(dot(normal, look.sunDirection), 0.0);
   var sun = 0.0;
-  if (facing > 0.0) { sun = sunBy(world_, normal, looks); }
+  let eye = -normalize(world_);
+  // Against the light the thin points of the hairs at the rim of the body let the sun through, and draw its outline.
+  let against = pow(saturate(0.5 - 0.5 * dot(eye, look.sunDirection)), 2.0);
+  let thin = pow(1.0 - saturate(dot(normal, eye)), 2.2) * against * saturate(facing_(normal) + 0.75);
+  if (facing > 0.0 || thin > 0.02) { sun = sunBy(world_, normalize(normal + look.sunDirection), looks); }
   let sheen = glossy(normal, world_, openOf(normal), 0.5, sun) * 2.2;
-  return sun * facing * look.sunLight + skylight(normal, openOf(normal)) + sheen + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
+  return sun * facing * look.sunLight + skylight(normal, openOf(normal)) + sheen + sun * thin * 2.4 * look.sunLight + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
 }
 
 @fragment fn skin(in: Corner) -> @location(0) vec4f {

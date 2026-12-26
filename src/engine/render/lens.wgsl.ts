@@ -90,7 +90,7 @@ fn beamsAt(ahead: f32, screen: vec2f, start: f32) -> vec3f {
   let strength = 0.35 + 1.5 * pow(facing, 4.0);
   // A bank has the light of the air behind it, and where the mist is open the land shows through.
   let air = airAt(vec3f(towards.x, max(towards.y, 0.0), towards.z));
-  return look.sunLight * sum * strength * 0.24 + air * clamp(banks * 1.5, -0.2, 0.5);
+  return look.sunLight * sum * strength * 0.36 + air * clamp(banks * 1.5, -0.2, 0.5);
 }
 
 /** A place of the scene. Each point here has the distance of the first of four points of the scene. */
