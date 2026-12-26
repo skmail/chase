@@ -10,6 +10,9 @@ export const layersAt = (far: number): number => Math.min(Math.max((LAYERS * ALL
 /** Metres from the camera at which the fur is gone, with room for the length of the body. */
 export const FUR_ENDS = 10.5;
 
+/** Bytes of a `Root`, see below. */
+export const ROOT_BYTES = 112;
+
 /**
  * Short fur in layers over the skin of the head, neck and back. Each layer shows only the hairs that are still there at its height, so the outline is
  * soft. The fur gets long at the cheeks, where the mane begins: the coat goes over into the mane there and has no border.
@@ -31,6 +34,7 @@ struct Hair {
   @location(10) @interpolate(flat) mane: f32,
   // The corners lie closer together than the edge of a shadow is wide, so the light goes from corner to corner.
   @location(11) light: vec3f,
+  @location(12) air: vec4f,
 }
 
 /** How long the fur is, in metres. rest is against the nose and the mouth. */
@@ -46,36 +50,64 @@ fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   return mix(0.009, head, isHead) + 0.03 * woolAt(rest) * mane;
 }
 
+/** The root of the hairs at a corner: where it is now, how a hair rises and how it bends, all in metres relative to the camera, its light, and the air before it with the part of the light that comes through. */
+struct Root { place: vec3f, long: f32, rises: vec3f, parted: f32, bends: vec3f, clear: f32, light: vec3f, normal: vec3f, rest: vec3f, air: vec3f }
+@group(2) @binding(1) var<storage, read_write> rooted: array<Root>;
+@group(2) @binding(2) var<uniform> owner: vec4u;
+@group(2) @binding(1) var<storage, read> roots: array<Root>;
+
+@compute @workgroup_size(64) fn rootsOf(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= arrayLength(&rooted)) { return; }
+  let actor = owner.x;
+  let first = packedAt(id.x);
+  let face = faceOf(actor);
+  let still = faced(first, actor, false);
+  let bones_ = vec4f(f32(actor * ${ACTOR_BONES}u), 0.0, 0.0, 1.0);
+  let found = movedAt(still, bones_, vec4f(0.0));
+  var out: Root;
+  out.rest = restOf(first.position, actor, false);
+  out.long = furLong(out.rest, mirrored(faceSpace(first.position, face)), face.mane) * face.joint.w;
+  // It is combed from the nose to the back and a little down.
+  let comb = vec3f(-1.0, -0.35, 0.0);
+  let flat_ = comb - first.normal * dot(comb, first.normal);
+  var grown = still;
+  grown.position = still.position + first.normal * 0.75 * out.long;
+  out.rises = movedAt(grown, bones_, vec4f(0.0)).position - found.position;
+  grown.position = still.position + flat_ * 0.9 * out.long;
+  out.bends = movedAt(grown, bones_, vec4f(0.0)).position - found.position;
+  out.place = found.position;
+  out.normal = found.normal;
+  out.parted = jawAt(out.rest);
+  out.light = coatLight(out.place + out.rises * 0.5 + out.bends * 0.25, normalize(found.normal), Looks(5.0, 4.0, 8.0, 0.0));
+  let ray = normalize(out.place);
+  out.air = airAt(vec3f(ray.x, max(ray.y, 0.0), ray.z));
+  out.clear = clearTo(out.place);
+  rooted[id.x] = out;
+}
+
 @vertex fn furCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Hair {
   let actor = number / 64u;
   // The highest layer comes first: it hides the lower ones before those are painted.
   let layers = boneAt(actor * ${ACTOR_BONES}u + ${FACE_BONE + 1}u)[2].x;
   let height = (ceil(layers) - f32(number % 64u)) / layers;
   let first = packedAt(index);
+  let root = roots[index];
   let face = faceOf(actor);
-  let still = faced(first, actor, false);
-  let rest = restOf(first.position, actor, false);
-  let long = furLong(rest, mirrored(faceSpace(first.position, face)), face.mane) * face.joint.w;
-  // It is combed from the nose to the back and a little down.
-  let comb = vec3f(-1.0, -0.35, 0.0);
-  let flat_ = comb - first.normal * dot(comb, first.normal);
-  var grown = still;
-  grown.position += (first.normal * height * 0.75 + flat_ * height * height * 0.9) * long;
-  let found = movedAt(grown, vec4f(f32(actor * ${ACTOR_BONES}u), 0.0, 0.0, 1.0), vec4f(0.0));
   var out: Hair;
-  out.world = found.position;
-  out.clip = view.projection * vec4f(found.position, 1.0);
-  out.normal = found.normal;
-  out.uv = found.uv;
-  out.color = found.color * 2.0;
-  out.spot = found.spot;
-  out.rest = rest;
+  out.world = root.place + (root.rises + root.bends * height) * height;
+  out.clip = view.projection * vec4f(out.world, 1.0);
+  out.normal = root.normal;
+  out.uv = first.uv;
+  out.color = first.color * 2.0;
+  out.spot = first.spot;
+  out.rest = root.rest;
   out.root = vec4f(first.position, height);
-  out.long = long;
+  out.long = root.long;
   out.open = face.lips.x;
-  out.parted = jawAt(rest);
+  out.parted = root.parted;
   out.mane = face.mane;
-  out.light = coatLight(found.position, normalize(found.normal), Looks(5.0, 4.0, 8.0, 0.0));
+  out.light = root.light;
+  out.air = vec4f(root.air, root.clear);
   return out;
 }
 
@@ -109,7 +141,7 @@ fn furHash(cell: vec3f) -> vec2f {
   let gold = mix(vec3f(1.0), vec3f(1.04, 0.97, 0.86) * (0.7 + 0.6 * bunch), smoothstep(0.012, 0.032, in.long));
   // Very short hair hides no light, so it goes over into the bare skin without an edge.
   let depth = smoothstep(0.003, 0.011, in.long);
-  let light = hazed(graded(coat, part.surface) * in.light, in.world) * mix(1.0, mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y), depth) * gold;
+  let light = mix(in.air.rgb, graded(coat, part.surface) * in.light, in.air.a) * mix(1.0, mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y), depth) * gold;
   return vec4f(light, alpha);
 }
 `;

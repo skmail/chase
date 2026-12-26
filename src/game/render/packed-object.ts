@@ -7,17 +7,18 @@ export interface PackedPart {
   /** Its corners have a colour pattern of their own, such as the face of a lion. */
   patterned: boolean;
   count: number;
+  corners: number;
   indices: { buffer: GPUBuffer; format: GPUIndexFormat } | null;
   group: GPUBindGroup;
 }
 
 /** The bindings of group 1, in the order of `READER` in world-objects/pack/reader.ts. */
 export function packedLayout(device: GPUDevice): GPUBindGroupLayout {
-  const { VERTEX, FRAGMENT } = GPUShaderStage;
-  const list = { visibility: VERTEX, buffer: { type: 'read-only-storage' as const } };
+  const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
+  const list = { visibility: VERTEX | COMPUTE, buffer: { type: 'read-only-storage' as const } };
   const picture = { visibility: FRAGMENT, texture: {} };
   const sampler = { visibility: FRAGMENT, sampler: {} };
-  const numbers = { visibility: VERTEX | FRAGMENT, buffer: {} };
+  const numbers = { visibility: VERTEX | FRAGMENT | COMPUTE, buffer: {} };
   const kinds: Omit<GPUBindGroupLayoutEntry, 'binding'>[] = [numbers, sampler, picture, picture, picture, sampler, picture, numbers, list, list, list, list, picture];
   return device.createBindGroupLayout({ label: 'packed part', entries: kinds.map((kind, binding) => ({ binding, ...kind })) });
 }
@@ -75,7 +76,7 @@ export class PackedLoader {
       part.pattern ? this.texture(label, bytes, part.pattern) : this.noPicture, how, list(part.corners), list(part.tints), list(part.records), list(part.holds), cover,
     ];
     return {
-      name: part.name, hair: part.strands, patterned: part.pattern !== null, count: part.count,
+      name: part.name, hair: part.strands, patterned: part.pattern !== null, count: part.count, corners: part.corners[1] / 16,
       indices: part.indices && { buffer: this.buffer(label, bytes, part.indices.blob, INDEX), format: part.indices.format },
       group: this.device.createBindGroup({ label, layout: this.layout, entries: resources.map((resource, binding) => ({ binding, resource })) }),
     };

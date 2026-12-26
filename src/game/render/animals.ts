@@ -3,8 +3,8 @@ import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { ANIMALS_WGSL } from './animals.wgsl.ts';
 import { ACTOR_BONES, FACE_BONE } from './hair.wgsl.ts';
+import { Coat, makeCoatPipelines, type CoatPipelines } from './coat.ts';
 import { FUR_ENDS, layersAt } from './fur.wgsl.ts';
-import { MOUTH } from './mouth.wgsl.ts';
 import type { PackedPart } from './packed-object.ts';
 
 /** `READER` wants 16 bytes before the bones. The second number says that whole matrices follow. */
@@ -14,7 +14,7 @@ const ACTOR_FLOATS = ACTOR_BONES * BONE_FLOATS;
 /** Where the bones of an actor begin in the list. */
 export const actorStart = (actor: number): number => HEAD_FLOATS + actor * ACTOR_FLOATS;
 
-export interface AnimalPipelines { skin: GPURenderPipeline; patterned: GPURenderPipeline; eye: GPURenderPipeline; fur: GPURenderPipeline; mouth: GPURenderPipeline; hair: GPURenderPipeline; skinShadow: GPURenderPipeline; hairShadow: GPURenderPipeline; bones: GPUBindGroupLayout }
+export interface AnimalPipelines { skin: GPURenderPipeline; patterned: GPURenderPipeline; eye: GPURenderPipeline; coat: CoatPipelines; hair: GPURenderPipeline; skinShadow: GPURenderPipeline; hairShadow: GPURenderPipeline; bones: GPUBindGroupLayout }
 
 export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, world }: Record<'frame' | 'packed' | 'world', GPUBindGroupLayout>): Promise<AnimalPipelines> {
   const bones = device.createBindGroupLayout({ label: 'bones', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
@@ -28,21 +28,13 @@ export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, wo
     depthStencil: SOLID,
     multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: entryPoint === 'hair' },
   });
-  const fur = device.createRenderPipelineAsync({
-    label: 'animal short fur', layout, vertex: { module, entryPoint: 'furCorner' },
-    fragment: { module, entryPoint: 'fur', constants: { hasPattern: 0 }, targets: [COVERED] },
-    primitive: { cullMode: 'back' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: true },
-  });
-  const mouth = device.createRenderPipelineAsync({
-    label: 'inside of a mouth', layout, vertex: { module, entryPoint: 'insideCorner' }, fragment: { module, entryPoint: 'inside', targets: [{ format: SCENE_FORMAT }] },
-    primitive: { cullMode: 'none' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES },
-  });
+  const coat = makeCoatPipelines(device, { layout, module, frame, packed, world });
   const cast = (label: string, isHair: boolean) => device.createRenderPipelineAsync({
     label, layout, vertex: { module, entryPoint: 'corner' }, ...(isHair && { fragment: { module, entryPoint: 'hairShadow', targets: [] } }),
     primitive: { cullMode: isHair ? 'none' : 'back' }, depthStencil: CASTER,
   });
   const [skinShadow, hairShadow, skin, patterned, eye, hair] = await Promise.all([cast('animal skin shadow', false), cast('animal hair shadow', true), make('animal skin', 'skin', false), make('animal skin with a pattern', 'skin', true), make('animal eye', 'eye', false), make('animal hair', 'hair', false)]);
-  return { fur: await fur, mouth: await mouth, skin, patterned, eye, hair, skinShadow, hairShadow, bones };
+  return { coat: await coat, skin, patterned, eye, hair, skinShadow, hairShadow, bones };
 }
 
 /** One animal in the world. Its number is its place in the list of all bones. */
@@ -82,6 +74,7 @@ export class Animals implements Drawing {
   private readonly pipelines: AnimalPipelines;
   private readonly buffer: GPUBuffer;
   private readonly group: GPUBindGroup;
+  private readonly coats: Coat[] = [];
 
   constructor(device: GPUDevice, pipelines: AnimalPipelines, actors: readonly Actor[]) {
     this.device = device;
@@ -95,6 +88,16 @@ export class Animals implements Drawing {
 
   prepare(): void { this.device.queue.writeBuffer(this.buffer, 0, this.bones); }
 
+  /** Load work, when the parts of all animals are there. */
+  dress(): void {
+    for (const [number, { coat }] of this.actors.entries()) if (coat) this.coats.push(new Coat(this.device, this.pipelines.coat, { number, part: coat, bones: this.buffer }));
+  }
+
+  light(pass: GPUComputePassEncoder): void {
+    pass.setBindGroup(3, this.world!);
+    for (const coat of this.coats) if (this.actors[coat.number].layers > 0) coat.grow(pass);
+  }
+
   cast(pass: GPURenderPassEncoder): void {
     const { skinShadow, hairShadow } = this.pipelines;
     this.bind(pass);
@@ -103,18 +106,13 @@ export class Animals implements Drawing {
 
   draw(pass: GPURenderPassEncoder): void {
     this.bind(pass);
+    for (const coat of this.coats) if (this.actors[coat.number].layers > 0) coat.drawMouth(pass);
     // The fur comes before the skin below it, which is then painted only where it is seen.
-    for (let number = 0; number < this.actors.length; number++) {
-      const { coat, layers } = this.actors[number];
-      if (!coat || layers === 0) continue;
-      pass.setBindGroup(1, coat.group);
-      pass.setPipeline(this.pipelines.mouth);
-      pass.draw(MOUTH.corners, MOUTH.pieces, 0, number * 64);
-      pass.setPipeline(this.pipelines.fur);
-      if (!coat.indices) { pass.draw(coat.count, Math.ceil(layers), 0, number * 64); continue; }
-      pass.setIndexBuffer(coat.indices.buffer, coat.indices.format);
-      pass.drawIndexed(coat.count, Math.ceil(layers), 0, 0, number * 64);
+    for (const coat of this.coats) {
+      const { layers } = this.actors[coat.number];
+      if (layers > 0) coat.drawFur(pass, layers);
     }
+    pass.setBindGroup(2, this.group);
     this.show(pass, this.pipelines);
   }
 

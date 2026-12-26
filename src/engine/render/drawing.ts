@@ -2,11 +2,12 @@ import { SCENE_FORMAT } from '../gpu/open-gpu.ts';
 
 /**
  * Something in the scene. Group 0 is set already and holds the frame, see frame.wgsl.ts. The drawing sets its own pipeline and the other groups.
- * `prepare` runs before all passes: uploads and compute work. `cast` draws into one shadow picture, with the sun as the camera in group 0.
+ * `prepare` runs before all passes: uploads and compute work. `light` is compute work that reads the shadow pictures of this frame. `cast` draws into one shadow picture, with the sun as the camera in group 0.
  */
 export interface Drawing {
   prepare?: (encoder: GPUCommandEncoder) => void;
   cast?: (pass: GPURenderPassEncoder, cascade: number) => void;
+  light?: (pass: GPUComputePassEncoder) => void;
   draw: (pass: GPURenderPassEncoder) => void;
 }
 

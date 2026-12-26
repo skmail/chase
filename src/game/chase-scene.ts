@@ -122,6 +122,7 @@ export class ChaseScene {
     }
     this.land = new LandView(device, pipelines.world, { ring: this.ring, pictures, mostThings: MOST_THINGS });
     this.animals.world = this.land.group;
+    this.animals.dress();
     const things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
     const beasts: LoadedThing[] = [];
     for (const id of LIFE_OBJECTS) beasts.push({ object: this.file(id), levels: yield* loader.load(this.file(id), LIFE_LEVELS) });

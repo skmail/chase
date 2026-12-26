@@ -11,6 +11,8 @@ import { SHADOW_SIZE, SunView } from './sun-view.ts';
 /** A target that lives only inside one pass needs no memory on a card that draws in tiles. An older browser does not know the flag. */
 const IN_PASS = (GPUTextureUsage as { TRANSIENT_ATTACHMENT?: number }).TRANSIENT_ATTACHMENT ?? 0;
 
+const LIGHT_PASS: GPUComputePassDescriptor = { label: 'light' };
+
 interface Pipelines { sky: GPURenderPipeline; lens: LensPipelines; bounds: GPUComputePipeline[] }
 
 function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
@@ -156,6 +158,10 @@ export class Renderer {
       shadow.end();
     }
     this.shadows.bounds.measure(encoder, this.shadows.groups[0]);
+    const light = encoder.beginComputePass(LIGHT_PASS);
+    light.setBindGroup(0, this.frameGroup);
+    for (const drawing of this.drawings) drawing.light?.(light);
+    light.end();
     const scene = encoder.beginRenderPass(this.scenePass);
     scene.setBindGroup(0, this.frameGroup);
     for (const drawing of this.drawings) drawing.draw(scene);
