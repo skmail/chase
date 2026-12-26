@@ -235,7 +235,25 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
   if (out.fade < -0.5 || out.fade > 0.5) { out.clip = vec4f(0.0, 0.0, -1.0, 1.0); }
   return out;
 }
-@vertex fn leafCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Shown { return stand(index, lists[number], true); }
+/** A corner of a leaf carries what changes slowly over it: the light of the sky, and the air before it with the part of the light that comes through. */
+struct Leafy {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) uv: vec2f,
+  @location(3) color: vec3f,
+  @location(4) sky: vec3f,
+  @location(5) air: vec4f,
+  /** fade, own, glow, open: see Shown. */
+  @location(6) traits: vec4f,
+}
+@vertex fn leafCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Leafy {
+  let stood = stand(index, lists[number], true);
+  let ray = normalize(stood.world);
+  let air = vec4f(airAt(vec3f(ray.x, max(ray.y, 0.0), ray.z)), clearTo(stood.world));
+  return Leafy(stood.clip, stood.world, stood.normal, stood.uv, stood.color, stood.glow.rgb + skylight(normalize(stood.normal), stood.open), air, vec4f(stood.fade, stood.own, stood.glow.w, stood.open));
+}
+@vertex fn leafCast(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Shown { return stand(index, lists[number], true); }
 
 fn pointOf(in: Shown) -> Point { return Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot); }
 
@@ -271,7 +289,7 @@ fn natural(color: vec3f, own: f32) -> vec3f {
 /** The relief of a leaf is seen only on the first level of detail. Behind that a leaf is as small as a point of the screen. */
 override hasRelief: bool = true;
 struct Blade { color: vec3f, normal: vec3f }
-fn bladeAt(in: Shown) -> Blade {
+fn bladeAt(in: Leafy) -> Blade {
   let first = textureSample(firstMap, smoothly, in.uv);
   let second = textureSample(secondMap, smoothly, in.uv).rgb;
   let looked = textureSampleLevel(palette, once, vec2f((first.r * 255.0 + 0.5) / 256.0, 0.5), 0.0).rgb * second * (255.0 / 128.0);
@@ -281,26 +299,26 @@ fn bladeAt(in: Shown) -> Blade {
   return Blade(color, relief(normal, in.world, in.uv, slopeOf(in.uv, stored(first))));
 }
 
-@fragment fn leaf(in: Shown) -> @location(0) vec4f {
+@fragment fn leaf(in: Leafy) -> @location(0) vec4f {
   // Most of a card is empty. So its cover comes first, and only where a leaf is all pictures of it are read.
   let cover = coverOf(0.2 + 0.8 * textureSample(coverMap, smoothly, in.uv).r, in.uv, in.world);
   // The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves.
   let grain = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))));
-  let isGone = select((grain < -in.fade), (grain < in.fade), (in.fade > 0.0));
+  let isGone = select((grain < -in.traits.x), (grain < in.traits.x), (in.traits.x > 0.0));
   // What comes right before the camera goes away softly: it would hide the whole picture.
   let isNear = grain > smoothstep(0.45, 1.3, length(in.world));
   if (cover < 0.04 || isGone || isNear) { discard; }
   let blade = bladeAt(in);
   let normal = blade.normal;
-  let color = natural(graded(blade.color * in.color, part.surface), in.own);
+  let color = natural(graded(blade.color * in.color, part.surface), in.traits.y);
   let sun = sunOnLeaf(in.world, normal);
   let toSun = dot(normal, look.sunDirection);
   // A leaf is a lamp when the sun is behind it: yellow-green, and strongest when we look towards the sun.
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
   let warm = color * vec3f(1.1, 1.2, 0.45) + vec3f(0.006, 0.008, 0.001);
-  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + skylight(normal, in.open) + in.glow.rgb) + lampOf(color, in.glow.w) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.open);
-  return vec4f(hazed(light, in.world), cover);
+  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + in.sky) + lampOf(color, in.traits.z) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.traits.w);
+  return vec4f(mix(in.air.rgb, light, in.air.a), cover);
 }
 
 @fragment fn leafShadow(in: Shown) {

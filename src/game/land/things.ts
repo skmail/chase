@@ -40,7 +40,7 @@ export async function makeThingPipelines(device: GPUDevice, layouts: { frame: GP
     const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [isLeaf ? COVERED : { format: SCENE_FORMAT }], ...(!isShadow && { constants: { hasPattern: Number(style === 'patterned'), hasRelief: Number(style === 'leaf') } }) };
     return device.createRenderPipelineAsync({
       label: `${style} things${isShadow ? ' shadow' : ''}`, layout,
-      vertex: { module, entryPoint: isLeaf ? 'leafCorner' : 'solidCorner' },
+      vertex: { module, entryPoint: isLeaf ? (isShadow ? 'leafCast' : 'leafCorner') : 'solidCorner' },
       // A solid shadow needs no colour work at all.
       ...((isLeaf || !isShadow) && { fragment }),
       primitive: { cullMode: isLeaf ? 'none' : 'back' }, depthStencil: isShadow ? CASTER : SOLID,
