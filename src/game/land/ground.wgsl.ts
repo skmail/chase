@@ -253,9 +253,14 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   }
   // The pictures lie flat on the land: their x is x, and their y is z.
   let near = exp(-far / 60.0) * smoothstep(SLOPES_END, SLOPES_END * 0.6, far);
-  let normal = normalize(up + vec3f(-soil.slope.x, 0.0, -soil.slope.y) * -1.5 * near);
+  // Beside water the ground is dark and wet, and in the marsh water stands in its hollows and shows the sky.
+  let over_ = spot.height - spot.water;
+  let damp = max(smoothstep(0.42, 0.03, over_ + (small - 0.5) * 0.25) * (1.0 - 0.45 * spot.shares.z), spot.shares.w * 0.6);
+  let pool = spot.shares.w * smoothstep(0.47, 0.53, wide * 0.5 + (1.0 - soil.high) * 0.3 + broad * 0.22) * smoothstep(0.9, 0.985, up.y);
+  let normal = normalize(up + vec3f(-soil.slope.x, 0.0, -soil.slope.y) * -1.5 * near * (1.0 - 0.96 * pool));
   let open = openAt(in.place, spot.beside, up) * mix(1.0, soil.open, near);
-  let color = soil.color * (0.8 + 0.4 * broad) * mix(1.0, 0.6, spot.wet);
-  return vec4f(hazed(color * (daylight(normal, in.place, open) + glowAt(in.place, spot.beside, normal, 0.0)), in.place), 1.0);
+  let color = soil.color * (0.8 + 0.4 * broad) * mix(1.0, 0.6, spot.wet) * mix(1.0, 0.5, max(damp, pool));
+  let rough = mix(mix(0.98, 0.84, saturate(soil.high)), 0.42, damp) * (1.0 - 0.9 * pool);
+  return vec4f(hazed(surfaced(color, in.place, normal, open, rough) + color * glowAt(in.place, spot.beside, normal, 0.0), in.place), 1.0);
 }
 `;

@@ -36,7 +36,8 @@ fn openOf(normal: vec3f) -> f32 { return mix(0.45, 1.0, smoothstep(-0.9, 0.4, no
 fn lit(in: Point, seen: Picture, facing: f32) -> vec3f {
   let normal = relief(normalize(in.normal) * facing, in.world, in.uv, seen.slope);
   let tint = tintAt(in, textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
-  return hazed(graded(seen.color.rgb * tint, part.surface) * (daylight(normal, in.world, openOf(normal)) + glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor)), in.world);
+  let color = graded(seen.color.rgb * tint, part.surface);
+  return hazed(surfaced(color, in.world, normal, openOf(normal), 0.72) + color * glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor), in.world);
 }
 
 @fragment fn skin(in: Point, @builtin(front_facing) isFront: bool) -> @location(0) vec4f {

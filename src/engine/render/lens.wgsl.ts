@@ -13,7 +13,8 @@ struct Lens {
   // Metres that the camera moved since then, and how many of these moves fit into the time that the film is open.
   moved: vec3f, open: f32,
   // Everything between these two distances is sharp. The height of still water relative to the camera.
-  near: f32, far: f32, water: f32,
+  // Then 1 when the picture before this one shows the same scene.
+  near: f32, far: f32, water: f32, lasts: f32,
   movers: array<Mover, 3>,
 }
 
@@ -125,13 +126,33 @@ fn creasesAt(at: vec2f, ahead: f32, grain: f32) -> f32 {
     let near = dot(to, to);
     hidden += max(dot(to, normal) - 0.006 - 0.0015 * ahead, 0.0) / (sqrt(near) * 0.6 + near + 0.004) * saturate(1.3 - near / (reach * reach));
   }
-  return pow(saturate(1.0 - hidden * 1.7 / TAPS), 1.35);
+  return pow(saturate(1.0 - hidden * 2.3 / TAPS), 1.35);
+}
+
+/** A thin thing throws no shadow in the large pictures of the sun, so its foot would float. From each point a short way goes towards the sun, over what the screen shows. */
+const TOUCH = 0.7;
+fn touchedAt(at: vec2f, ahead: f32, grain: f32) -> f32 {
+  if (ahead > 45.0 || look.sunDirection.y < 0.02) { return 1.0; }
+  let here = placeAt(at) * 0.998;
+  let size = vec2f(textureDimensions(ahead_));
+  let long = TOUCH * (0.6 + ahead * 0.05);
+  for (var k = 0.0; k < 9.0; k += 1.0) {
+    let part = (k + 0.4 + grain) / 9.4;
+    let place = here + look.sunDirection * long * part * part + vec3f(0.0, 0.008, 0.0);
+    let clip = view.projection * vec4f(place, 1.0);
+    if (clip.w < 0.1) { break; }
+    let uv = uvOf(clip);
+    if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) { break; }
+    let over = clip.w - textureLoad(ahead_, vec2u(uv * size), 0).r;
+    if (over > 0.012 + 0.003 * ahead && over < 0.45) { return mix(0.42 + 0.3 * part, 1.0, smoothstep(30.0, 45.0, ahead)); }
+  }
+  return 1.0;
 }
 
 @fragment fn shades(in: Cover) -> @location(0) vec4f {
   let ahead = textureLoad(ahead_, vec2u(in.position.xy), 0).r;
   let grain = grainAt(in.position.xy);
-  return vec4f(beamsAt(ahead, in.screen, grain), creasesAt(in.position.xy, ahead, grain));
+  return vec4f(beamsAt(ahead, in.screen, grain), creasesAt(in.position.xy, ahead, grain) * touchedAt(in.position.xy, ahead, grain));
 }
 `;
 
@@ -266,6 +287,95 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
 }
 `;
 
+/** Where a place of this picture was in the last one, before the division. The animals carry their places with them. */
+const MOVED_WGSL = /* wgsl */ `
+fn wasAt(screen: vec2f, ahead: f32) -> vec4f {
+  let place = rayOf(screen) * ahead;
+  var moved = lens.moved;
+  for (var k = 0u; k < 3u; k++) {
+    let mover = lens.movers[k];
+    let inside = smoothstep(mover.place.w, mover.place.w * 0.8, length(place - mover.place.xyz)) * smoothstep(0.02, 0.12, place.y - mover.moved.w);
+    moved -= mover.moved.xyz * inside;
+  }
+  return lens.before * vec4f(place + moved, 1.0);
+}
+`;
+
+/**
+ * Many pictures become one: each looks through another part of a point, and what they saw follows the places on the screen. So an edge gets the looks
+ * of about ten pictures. Alpha: metres straight ahead, of this picture.
+ */
+export const STEADY_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
+@group(1) @binding(0) var<uniform> lens: Lens;
+@group(1) @binding(1) var aired: texture_2d<f32>;
+@group(1) @binding(2) var before: texture_2d<f32>;
+@group(1) @binding(3) var softly: sampler;
+${MOVED_WGSL}
+/** Bright points count less, else one of them would flicker for many pictures. Then brightness and two colours, in which the cloud of near colours is small. */
+fn toCloud(light: vec3f) -> vec3f {
+  let c = light / (1.0 + max(light.r, max(light.g, light.b)));
+  return vec3f(dot(c, vec3f(0.25, 0.5, 0.25)), dot(c, vec3f(0.5, 0.0, -0.5)), dot(c, vec3f(-0.25, 0.5, -0.25)));
+}
+fn fromCloud(c: vec3f) -> vec3f {
+  let light = max(vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z), vec3f(0.0));
+  return light / max(1.0 - max(light.r, max(light.g, light.b)), 0.004);
+}
+/** A sharp look between the points: five looks of the card for sixteen points. A soft one would blur the picture a little more each time. */
+fn sharpAt(uv: vec2f, size: vec2f) -> vec3f {
+  let at = uv * size;
+  let middle = floor(at - 0.5) + 0.5;
+  let f = at - middle;
+  let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  let w3 = f * f * (-0.5 + 0.5 * f);
+  let w12 = w1 + w2;
+  let a = (middle - 1.0) / size;
+  let b = (middle + w2 / w12) / size;
+  let c = (middle + 2.0) / size;
+  var sum = vec4f(0.0);
+  sum += vec4f(textureSampleLevel(before, softly, vec2f(b.x, a.y), 0.0).rgb, 1.0) * w12.x * w0.y;
+  sum += vec4f(textureSampleLevel(before, softly, vec2f(a.x, b.y), 0.0).rgb, 1.0) * w0.x * w12.y;
+  sum += vec4f(textureSampleLevel(before, softly, b, 0.0).rgb, 1.0) * w12.x * w12.y;
+  sum += vec4f(textureSampleLevel(before, softly, vec2f(c.x, b.y), 0.0).rgb, 1.0) * w3.x * w12.y;
+  sum += vec4f(textureSampleLevel(before, softly, vec2f(b.x, c.y), 0.0).rgb, 1.0) * w12.x * w3.y;
+  return max(sum.rgb / sum.a, vec3f(0.0));
+}
+@fragment fn steady(in: Cover) -> @location(0) vec4f {
+  let at = vec2i(in.position.xy);
+  let size = vec2i(textureDimensions(aired));
+  let here = textureLoad(aired, at, 0);
+  if (lens.lasts < 0.5) { return here; }
+  let own = toCloud(here.rgb);
+  var mean = own;
+  var square = own * own;
+  // An edge moves with what stands in front.
+  var ahead = here.a;
+  for (var k = 0; k < 9; k++) {
+    if (k == 4) { continue; }
+    let near = textureLoad(aired, clamp(at + vec2i(k % 3, k / 3) - 1, vec2i(0), size - 1), 0);
+    let c = toCloud(near.rgb);
+    mean += c;
+    square += c * c;
+    ahead = min(ahead, near.a);
+  }
+  mean /= 9.0;
+  let spread = sqrt(max(square / 9.0 - mean * mean, vec3f(0.0)));
+  let clip = wasAt(in.screen, ahead);
+  let uv = uvOf(clip);
+  if (clip.w < 0.05 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return here; }
+  let old = toCloud(sharpAt(uv, vec2f(size)));
+  // What the last pictures saw may not lie outside of the colours around: else it is another thing, and would leave a trail.
+  let off = (old - mean) / max(spread * 1.15, vec3f(0.0008));
+  let far = max(abs(off.x), max(abs(off.y), abs(off.z)));
+  let kept = select(old, mean + (old - mean) / far, far > 1.0);
+  // On a fast way over the screen the film is drawn out anyway, and the newest picture is the true one.
+  let fast = length((uvOf(vec4f(in.screen, 0.0, 1.0)) - uv) * vec2f(size));
+  let share = mix(0.09, 0.2, saturate(fast / 60.0));
+  return vec4f(fromCloud(mix(kept, own, share)), here.a);
+}
+`;
+
 /** One size smaller, softly. */
 export const SMALLER_WGSL = /* wgsl */ `${FRAME_WGSL}
 @group(1) @binding(0) var larger: texture_2d<f32>;
@@ -303,16 +413,10 @@ export const OUTPUT_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
 @group(1) @binding(2) var veiled: texture_2d<f32>;
 @group(1) @binding(3) var softly: sampler;
 
+${MOVED_WGSL}
 /** How far a place moved on the screen while the film was open. */
 fn moveOf(screen: vec2f, ahead: f32) -> vec2f {
-  let place = rayOf(screen) * ahead;
-  var moved = lens.moved;
-  for (var k = 0u; k < 3u; k++) {
-    let mover = lens.movers[k];
-    let inside = smoothstep(mover.place.w, mover.place.w * 0.8, length(place - mover.place.xyz)) * smoothstep(0.02, 0.12, place.y - mover.moved.w);
-    moved -= mover.moved.xyz * inside;
-  }
-  let was = lens.before * vec4f(place + moved, 1.0);
+  let was = wasAt(screen, ahead);
   if (was.w < 0.05) { return vec2f(0.0); }
   let step = (screen - was.xy / was.w) * vec2f(0.5, -0.5) * lens.open;
   return step * min(1.0, 0.035 / max(length(step), 0.0001));
@@ -347,14 +451,25 @@ fn encode(color: vec3f) -> vec3f {
 
 /** A print of a film. Its depth comes from colour and not from black: open shade that is cool, warm light, and more colour where there is little. */
 fn graded(color: vec3f) -> vec3f {
-  let raised = color + 0.05 * color * (1.0 - color) * (1.0 - color) / (color + 0.035);
-  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.42);
+  let raised = color + 0.02 * color * (1.0 - color) * (1.0 - color) / (color + 0.035);
+  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.68);
   let bright = dot(curved, vec3f(0.2126, 0.7152, 0.0722));
   let most = max(curved.r, max(curved.g, curved.b));
   let has = (most - min(curved.r, min(curved.g, curved.b))) / (most + 0.02);
   let rich = max(mix(vec3f(bright), curved, 1.02 + 0.26 * (1.0 - has)), vec3f(0.0));
   let tint = mix(vec3f(0.95, 0.985, 1.12), vec3f(1.04, 0.995, 0.95), smoothstep(0.03, 0.42, bright));
   return rich * tint;
+}
+
+/** The mean of many pictures is a little soft: the difference to the points around comes back, but no point goes beyond what stands around it. */
+fn crispAt(uv: vec2f, here: vec3f, size: vec2f) -> vec3f {
+  let a = textureSampleLevel(aired, softly, uv + vec2f(1.0, 0.0) / size, 0.0).rgb;
+  let b = textureSampleLevel(aired, softly, uv - vec2f(1.0, 0.0) / size, 0.0).rgb;
+  let c = textureSampleLevel(aired, softly, uv + vec2f(0.0, 1.0) / size, 0.0).rgb;
+  let d = textureSampleLevel(aired, softly, uv - vec2f(0.0, 1.0) / size, 0.0).rgb;
+  let low = min(min(min(a, b), min(c, d)), here);
+  let high = max(max(max(a, b), max(c, d)), here);
+  return clamp(here + (here - (a + b + c + d) * 0.25) * 0.9, low * 0.92, high * 1.06);
 }
 
 const MOST_TAPS = 14.0;
@@ -366,7 +481,7 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let drawn = moveOf(screen, here.a) + screen * vec2f(0.5, -0.5) * edge * look.night.z * 0.11;
   let soft = softOf(here.a) + edge * look.night.y * 0.006;
   // Less than a point: nothing to do.
-  if (length(drawn * size) < 1.0 && soft * size.y < 0.6) { return here.rgb; }
+  if (length(drawn * size) < 1.0 && soft * size.y < 0.6) { return crispAt(uv, here.rgb, size); }
   // Each point that the light runs over is looked at once: a short way needs fewer looks than a long one.
   let taps = clamp(ceil(length(drawn * size) + soft * soft * size.y * size.y * 3.0), 4.0, MOST_TAPS);
   var sum = vec4f(here.rgb, 1.0);
@@ -386,7 +501,7 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
   let grain = grainAt(in.position.xy);
   // Light that spreads in the glass: a veil, not a glow.
-  let light = mix(onFilm(uv, in.screen, grain), textureSampleLevel(veiled, softly, uv, 0.0).rgb, 0.03) * look.exposure;
+  let light = mix(onFilm(uv, in.screen, grain), textureSampleLevel(veiled, softly, uv, 0.0).rgb, 0.07) * look.exposure;
   let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
   var film = graded(saturate(neutral(light * corner)));
   // The eye of a hunter: only the middle stays clear and warm, and the edge gets dark, soft and without colour.

@@ -59,7 +59,7 @@ fn isShadeSeen(middle: vec3f, radius: f32) -> bool {
 }
 
 /** In the full run a thing flies by in a streak: its second level comes at half the distance, and the coarse ones, that show a thicker form, only a little earlier. */
-fn hurried() -> vec2f { return 1.0 + look.night.w * vec2f(1.0, 0.2); }
+fn hurried() -> vec2f { return 1.0 + look.night.w * vec2f(0.45, 0.0); }
 
 /** The two levels of a thing in a view, and how far the second one has come: x is 9 when it is not there. */
 fn levelsOf(view_: u32, kind: Kind, place: vec3f, thing: Thing) -> vec3f {
@@ -301,6 +301,15 @@ struct Leafy {
 
 fn pointOf(in: Shown) -> Point { return Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot); }
 
+/** The gloss of a leaf. There are many layers of them, so the light of the sky comes from the corners. */
+fn waxed(normal: vec3f, in: Leafy, sun: f32) -> vec3f {
+  let eye = -normalize(in.world);
+  let facing = dot(normal, eye);
+  let edge = 1.0 - abs(facing);
+  let share = 0.022 + 0.16 * edge * edge * edge * edge;
+  return (in.sky * share + highlight(normal * sign(facing), eye, 0.48, sun)) * saturate(in.traits.w * 1.4 - 0.4) * 0.6;
+}
+
 /** A thing that glows is brightest in its own strong colours. */
 fn lampOf(color: vec3f, glow: f32) -> vec3f { return color * color * glow * 9.0 * max(1.0 - dot(look.sunLight, vec3f(0.12)), 0.0); }
 
@@ -309,7 +318,9 @@ fn solidLight(in: Shown) -> vec4f {
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   let tint = tintAt(pointOf(in), textureSampleLevel(patternMap, once, in.spot, 0.0).rgb);
   let color = graded(seen.color.rgb * tint, part.surface) * (0.86 + 0.28 * in.own);
-  return vec4f(hazed(color * (daylight(normal, in.world, in.open) + in.glow.rgb) + lampOf(color, in.glow.w), in.world), 1.0);
+  // Dark wood and stone are denser and smoother than pale ones.
+  let rough = mix(0.5, 0.85, smoothstep(0.02, 0.3, brightness(color)));
+  return vec4f(hazed(surfaced(color, in.world, normal, in.open, rough) + color * in.glow.rgb + lampOf(color, in.glow.w), in.world), 1.0);
 }
 
 /** The same pattern in each frame, so that a level that comes covers exactly the points that the other one leaves. */
@@ -373,7 +384,9 @@ fn bladeAt(in: Leafy) -> Blade {
   let towards = pow(saturate(dot(normalize(in.world), look.sunDirection)), 4.0);
   let through = look.leafLight * (0.3 + 1.5 * towards) * saturate(0.6 - toSun * 0.4);
   let warm = color * vec3f(1.1, 1.2, 0.45) + vec3f(0.006, 0.008, 0.001);
-  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + in.sky) + lampOf(color, in.traits.z) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.traits.w);
+  let light = color * (saturate(toSun * 0.75 + 0.25) * sun * look.sunLight + in.sky) + lampOf(color, in.traits.z) + warm * through * sun * look.sunLight * mix(0.5, 1.0, in.traits.w)
+    // The skin of a leaf is wax. A card has two sides, and the one that we see has the gloss.
+    + waxed(normal, in, sun);
   return vec4f(mix(in.air.rgb, light, in.air.a), cover);
 }
 

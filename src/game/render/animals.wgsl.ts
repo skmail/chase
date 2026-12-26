@@ -76,7 +76,12 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
 /** All light on a coat. Short fur: the points of the hairs catch the light of the sky at the rim of the body. */
 fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   let rim = pow(1.0 - saturate(dot(normal, -normalize(world_))), 3.0) * 0.35;
-  return daylightBy(normal, world_, openOf(normal), looks) + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
+  // The hairs lie flat and have a silky sheen, in the colour of the coat.
+  let facing = max(dot(normal, look.sunDirection), 0.0);
+  var sun = 0.0;
+  if (facing > 0.0) { sun = sunBy(world_, normal, looks); }
+  let sheen = glossy(normal, world_, openOf(normal), 0.5, sun) * 2.2;
+  return sun * facing * look.sunLight + skylight(normal, openOf(normal)) + sheen + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
 }
 
 @fragment fn skin(in: Corner) -> @location(0) vec4f {

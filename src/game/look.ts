@@ -24,12 +24,12 @@ const CANYON: Look = {
   haze: 520, mist: 0.4, mistHigh: 6, roof: 0.95, leafLight: 0.8, wind: 0.4, exposure: 0.8, night: 0,
 };
 
-/** A cool marsh: a pale sun behind thin cloud, and blue-grey mist that hugs the wet ground. */
+/** A marsh after rain: a warm low sun breaks through thin cloud, over blue mist that hugs the wet ground. */
 const MARSH: Look = {
-  sunYaw: -0.5, sunPitch: 0.4,
-  zenith: [0.4, 0.5, 0.58], horizon: [0.42, 0.5, 0.55], sunHaze: [0.62, 0.61, 0.55], sun: [1, 0.98, 0.9], depth: [0.3, 0.37, 0.42],
-  sunLight: [2.3, 2.3, 2.1], bounce: [0.12, 0.15, 0.16],
-  haze: 170, mist: 2, mistHigh: 1.6, roof: 1, leafLight: 0.7, wind: 0.35, exposure: 0.95, night: 0,
+  sunYaw: -0.5, sunPitch: 0.33,
+  zenith: [0.27, 0.41, 0.56], horizon: [0.4, 0.5, 0.57], sunHaze: [1, 0.8, 0.54], sun: [1.4, 1.15, 0.8], depth: [0.3, 0.37, 0.42],
+  sunLight: [5.2, 4.2, 2.9], bounce: [0.15, 0.16, 0.13],
+  haze: 240, mist: 1.7, mistHigh: 1.6, roof: 1, leafLight: 0.95, wind: 0.35, exposure: 0.9, night: 0,
 };
 
 /** Deep blue evening: the last light comes from behind the old trees, and what glows on the ground is brighter than the sky. */

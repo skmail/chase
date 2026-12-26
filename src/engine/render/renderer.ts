@@ -181,10 +181,16 @@ export class Renderer {
     camera.writeView(view, this.canvas.width / this.canvas.height, seconds);
     shadows.sun.aim(camera, look);
     view.set(shadows.sun.matrices, 32);
-    device.queue.writeBuffer(this.viewBuffer, 0, view);
     device.queue.writeBuffer(this.lookBuffer, 0, look);
     shadows.write(device, view);
     this.lens.write(camera, view, seconds);
+    // The picture looks through another part of its points each time, see STEADY_WGSL. Only the projection moves: rays and shadows stay.
+    const { aside } = this.lens;
+    for (let k = 0; k < 3; k++) {
+      view[12 + k * 4] += (aside[0] * 2 / this.canvas.width) * view[15 + k * 4];
+      view[13 + k * 4] += (aside[1] * 2 / this.canvas.height) * view[15 + k * 4];
+    }
+    device.queue.writeBuffer(this.viewBuffer, 0, view);
   }
 
   /** The browser reports the exact pixels of the canvas. Rounded CSS sizes can be one pixel off, which blurs the whole picture. */

@@ -1,6 +1,6 @@
 import type { Camera, Vec3 } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { AIRED_WGSL, DISTANCES_WGSL, EVENED_WGSL, OUTPUT_WGSL, SHADES_WGSL, SMALLER_WGSL, VEIL_WGSL } from './lens.wgsl.ts';
+import { AIRED_WGSL, DISTANCES_WGSL, EVENED_WGSL, OUTPUT_WGSL, SHADES_WGSL, SMALLER_WGSL, STEADY_WGSL, VEIL_WGSL } from './lens.wgsl.ts';
 
 const HALOS = 4;
 const MOVERS = 3;
@@ -10,7 +10,19 @@ const OPEN = 1 / 150;
 /** A longer time between two pictures is a cut: nothing is drawn out over it. */
 const CUT = 0.3;
 
-type Name = 'distances' | 'shades' | 'evened' | 'aired' | 'smaller' | 'veil' | 'output';
+/** Places in a point that are looked through, one in each picture. */
+const LOOKS = 16;
+/** Halton: numbers from 0 to 1 that fill the space evenly, whenever one stops. */
+function spreadOut(index: number, base: number): number {
+  let [sum, part] = [0, 1];
+  for (let i = index; i > 0; i = Math.floor(i / base)) {
+    part /= base;
+    sum += part * (i % base);
+  }
+  return sum;
+}
+
+type Name = 'distances' | 'shades' | 'evened' | 'aired' | 'steady' | 'smaller' | 'veil' | 'output';
 export type LensPipelines = Record<Name, GPURenderPipeline>;
 /** The distances need more steps than a number of 16 bits has. */
 const DISTANCE: GPUTextureFormat = 'r32float';
@@ -29,16 +41,17 @@ export async function makeLensPipelines({ device, format }: Gpu, frame: GPUBindG
       vertex: { module, entryPoint: 'cover' }, fragment: { module, entryPoint: label, targets: [{ format: into }] },
     });
   };
-  const [distances, shades, evened, aired, smaller, veil, output] = await Promise.all([
+  const [distances, shades, evened, aired, steady, smaller, veil, output] = await Promise.all([
     make('distances', DISTANCES_WGSL, { entries: [depth(0)], into: DISTANCE }),
     make('shades', SHADES_WGSL, { entries: [distance(0)], into: SCENE_FORMAT }),
     make('evened', EVENED_WGSL, { entries: [distance(0), picture(1)], into: SCENE_FORMAT }),
     make('aired', AIRED_WGSL, { entries: [uniform, depth(1), picture(2), picture(3), sampler(4), distance(5)], into: SCENE_FORMAT }),
+    make('steady', STEADY_WGSL, { entries: [uniform, picture(1), picture(2), sampler(3)], into: SCENE_FORMAT }),
     make('smaller', SMALLER_WGSL, { entries: [picture(0), sampler(1)], into: SCENE_FORMAT }),
     make('veil', VEIL_WGSL, { entries: [picture(0), sampler(1)], into: SCENE_FORMAT }),
     make('output', OUTPUT_WGSL, { entries: [uniform, picture(1), picture(2), sampler(3)], into: format }),
   ]);
-  return { distances, shades, evened, aired, smaller, veil, output };
+  return { distances, shades, evened, aired, steady, smaller, veil, output };
 }
 
 interface Pass { pass: GPURenderPassDescriptor; pipeline: GPURenderPipeline; group: GPUBindGroup }
@@ -56,8 +69,13 @@ export class Lens {
   private readonly buffer: GPUBuffer;
   private readonly sampler: GPUSampler;
   private textures: GPUTexture[] = [];
-  private passes: Pass[] = [];
-  private outputGroup: GPUBindGroup | undefined;
+  /** The passes of a picture, and the group of the last one. Two of each: a picture reads what the one before it wrote. */
+  private ways: { passes: Pass[]; output: GPUBindGroup }[] = [];
+  private turn = 0;
+  /** Pictures since the last cut. */
+  private count = 0;
+  /** Where in a point this picture looks, in points from its middle. */
+  readonly aside: [x: number, y: number] = [0, 0];
   private seconds = Number.NaN;
   private readonly eye: Vec3 = [0, 0, 0];
   private readonly projection = new Float32Array(16);
@@ -90,27 +108,33 @@ export class Lens {
       return device.createTexture({ label, size, format, usage, mipLevelCount: Math.min(mipLevelCount, 1 + Math.floor(Math.log2(Math.max(...size)))) });
     };
     const [distances, shades, evened, aired, halo, veil] = [make('distances', 2, { format: DISTANCE }), make('shades', 2), make('evened', 2), make('aired', 1), make('halo', 4, { mipLevelCount: HALOS }), make('veil', 4)];
-    this.textures = [distances, shades, evened, aired, halo, veil];
+    const steady = [make('steady 0', 1), make('steady 1', 1)];
+    this.textures = [distances, shades, evened, aired, halo, veil, ...steady];
+    this.count = 0;
     const uniform: GPUBindingResource = { buffer: this.buffer };
     const pass = (pipeline: GPURenderPipeline, view: GPUTextureView, resources: GPUBindingResource[]): Pass => ({
       pipeline, group: device.createBindGroup({ label: pipeline.label, layout: pipeline.getBindGroupLayout(1), entries: resources.map((resource, binding) => ({ binding, resource })) }),
       pass: { label: pipeline.label, colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] },
     });
     const [depths, far] = [depth.createView(), distances.createView()];
-    this.passes = [
+    const first = [
       pass(pipelines.distances, far, [depths]),
       pass(pipelines.shades, shades.createView(), [far]),
       pass(pipelines.evened, evened.createView(), [far, shades.createView()]),
       pass(pipelines.aired, aired.createView(), [uniform, depths, scene.createView(), evened.createView(), sampler, far]),
     ];
-    for (let level = 0; level < halo.mipLevelCount; level++) {
-      const larger = level === 0 ? aired.createView() : halo.createView({ baseMipLevel: level - 1, mipLevelCount: 1 });
-      this.passes.push(pass(pipelines.smaller, halo.createView({ baseMipLevel: level, mipLevelCount: 1 }), [larger, sampler]));
-    }
-    this.passes.push(pass(pipelines.veil, veil.createView(), [halo.createView(), sampler]));
-    this.outputGroup = device.createBindGroup({
-      label: 'output', layout: pipelines.output.getBindGroupLayout(1),
-      entries: [uniform, aired.createView(), veil.createView(), sampler].map((resource, binding) => ({ binding, resource })),
+    this.ways = steady.map((into, turn) => {
+      const passes = [...first, pass(pipelines.steady, into.createView(), [uniform, aired.createView(), steady[1 - turn].createView(), sampler])];
+      for (let level = 0; level < halo.mipLevelCount; level++) {
+        const larger = level === 0 ? into.createView() : halo.createView({ baseMipLevel: level - 1, mipLevelCount: 1 });
+        passes.push(pass(pipelines.smaller, halo.createView({ baseMipLevel: level, mipLevelCount: 1 }), [larger, sampler]));
+      }
+      passes.push(pass(pipelines.veil, veil.createView(), [halo.createView(), sampler]));
+      const output = device.createBindGroup({
+        label: 'output', layout: pipelines.output.getBindGroupLayout(1),
+        entries: [uniform, into.createView(), veil.createView(), sampler].map((resource, binding) => ({ binding, resource })),
+      });
+      return { passes, output };
     });
   }
 
@@ -121,6 +145,7 @@ export class Lens {
     if (seconds !== this.seconds) {
       const passed = seconds - this.seconds;
       const open = passed > 0 && passed < CUT ? OPEN / passed : 0;
+      this.count = open > 0 ? this.count + 1 : 0;
       numbers.set(this.projection, 0);
       for (let k = 0; k < 3; k++) numbers[16 + k] = open > 0 ? position[k] - eye[k] : 0;
       numbers[19] = open;
@@ -133,7 +158,8 @@ export class Lens {
       for (let k = 0; k < 16; k++) this.projection[k] = view[12 + k];
       for (let k = 0; k < 3; k++) eye[k] = position[k];
       this.seconds = seconds;
-    }
+    } else this.count = 0;
+    this.lookAside();
     numbers[20] = this.near;
     numbers[21] = this.far;
     numbers[22] = this.water - position[1];
@@ -146,10 +172,19 @@ export class Lens {
     this.device.queue.writeBuffer(this.buffer, 0, numbers);
   }
 
+  /** Each picture looks through another place in its points. The first one after a cut stands alone, and looks through the middle. */
+  private lookAside(): void {
+    const { numbers, count, aside } = this;
+    this.turn = 1 - this.turn;
+    numbers[23] = count > 0 ? 1 : 0;
+    for (const [k, base] of [2, 3].entries()) aside[k] = count > 0 ? spreadOut((count % LOOKS) + 1, base) - 0.5 : 0;
+  }
+
   /** From the scene picture to the screen. */
   draw(encoder: GPUCommandEncoder, frame: GPUBindGroup, screen: GPURenderPassDescriptor): void {
-    for (const { pass, pipeline, group } of this.passes) this.cover(encoder.beginRenderPass(pass), pipeline, [frame, group]);
-    this.cover(encoder.beginRenderPass(screen), this.pipelines.output, [frame, this.outputGroup!]);
+    const { passes, output } = this.ways[this.turn];
+    for (const { pass, pipeline, group } of passes) this.cover(encoder.beginRenderPass(pass), pipeline, [frame, group]);
+    this.cover(encoder.beginRenderPass(screen), this.pipelines.output, [frame, output]);
   }
 
   private cover(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, groups: readonly GPUBindGroup[]): void {

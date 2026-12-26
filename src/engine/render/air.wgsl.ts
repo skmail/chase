@@ -97,7 +97,7 @@ fn skylight(normal: vec3f, open: f32) -> vec3f {
   let sky = airAt(normalize(normal + vec3f(0.0, 1.001, 0.0))) * look.roof;
   // Hills, walls and grass around a place stand in its sky, so level ground gets some of their light too.
   // Light goes from surface to surface many times, so no shade in daylight is black.
-  let many = 1.0 + 0.55 * (1.0 - look.night.x);
+  let many = 1.0 + 0.32 * (1.0 - look.night.x);
   return mix(look.bounce, sky + look.bounce * 0.45, normal.y * 0.5 + 0.5) * mix(open, 1.0, 0.2) * many;
 }
 
@@ -108,6 +108,50 @@ fn daylightBy(normal: vec3f, place: vec3f, open: f32, looks: Looks) -> vec3f {
   var sun = 0.0;
   if (facing > 0.0) { sun = facing * sunBy(place, normal, looks); }
   return sun * look.sunLight + skylight(normal, open);
+}
+
+/** The sun in a surface: a small bright spot on a smooth one, a wide faint one on a rough one. */
+fn highlight(normal: vec3f, eye: vec3f, rough: f32, sun: f32) -> vec3f {
+  let facing = dot(normal, look.sunDirection);
+  if (sun <= 0.0 || facing <= 0.0) { return vec3f(0.0); }
+  let half_ = normalize(look.sunDirection + eye);
+  let seen = clamp(dot(normal, eye), 0.05, 1.0);
+  let a = max(rough * rough, 0.03);
+  let peak = dot(normal, half_);
+  let d = peak * peak * (a * a - 1.0) + 1.0;
+  let k = (rough + 1.0) * (rough + 1.0) / 8.0;
+  let hides = 0.25 / ((facing * (1.0 - k) + k) * (seen * (1.0 - k) + k));
+  let bent = 0.04 + 0.96 * (1.0 - rough) * (1.0 - rough) * pow(1.0 - saturate(dot(eye, half_)), 5.0);
+  // The look gives the sun as a white matte surface throws it back, so pi stands in both and falls out.
+  return min(facing * a * a / (d * d) * hides * bent, 2.5) * sun * look.sunLight;
+}
+
+/**
+ * What a smooth surface throws back, on top of its own colour: the sun as a highlight, and the sky of this world as its surroundings. rough: 0 is a
+ * mirror, 1 is dry earth. sun: the part of the sun that reaches the place, without the angle. All of it is the light of cloth, leaf, stone and water, never metal.
+ */
+fn glossy(normal: vec3f, place: vec3f, open: f32, rough: f32, sun: f32) -> vec3f {
+  let eye = -normalize(place);
+  let seen = clamp(dot(normal, eye), 0.05, 1.0);
+  // The sky around: a rough surface sees all of it at once, a smooth one only the part in its mirror.
+  let back = reflect(-eye, normal);
+  let mirror = mix(look.bounce, airAt(normalize(vec3f(back.x, max(back.y, 0.0) + 0.02, back.z))) * look.roof, smoothstep(-0.25, 0.12, back.y));
+  let around = mix(mirror, skylight(normal, 1.0), rough * rough);
+  let c = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
+  let edge = min(c.x * c.x, exp2(-9.28 * seen)) * c.x + c.y;
+  // At a flat angle only a smooth surface becomes a mirror: a rough one hides its own far sides.
+  let smooth_ = 1.0 - rough;
+  let share = (0.04 * (-1.04 * edge + c.z) + 1.04 * edge + c.w) * mix(0.3, 1.0, saturate(smooth_ * 2.0));
+  let hidden = saturate(pow(seen + open, exp2(-16.0 * rough - 1.0)) - 1.0 + open);
+  return around * max(share, 0.0) * hidden + highlight(normal, eye, rough, sun);
+}
+
+/** All light that comes back from a surface: its own colour in the light of sun and sky, and its gloss. */
+fn surfaced(color: vec3f, place: vec3f, normal: vec3f, open: f32, rough: f32) -> vec3f {
+  let facing = max(dot(normal, look.sunDirection), 0.0);
+  var sun = 0.0;
+  if (facing > 0.0) { sun = sunAt(place, normal); }
+  return color * (sun * facing * look.sunLight + skylight(normal, open)) + glossy(normal, place, open, rough, sun);
 }
 
 /** The part of the light that comes through the air from a place: the haze is even, and the mist lies on the ground. */

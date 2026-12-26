@@ -14,7 +14,7 @@ for (const [i, view] of views.entries()) {
   const [url, wide, whole] = await page.evaluate(async ([second, px, py]) => {
     chase.loop.stop();
     await chase.landAt(second);
-    for (let k = 6; k >= 0; k--) chase.loop.show(second - k / 30);
+    for (let k = 14; k >= 0; k--) chase.loop.show(second - k / 30);
     const game = document.querySelector('#game');
     const piece = document.createElement('canvas');
     [piece.width, piece.height] = [1240, 800];
