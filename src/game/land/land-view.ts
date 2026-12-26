@@ -16,13 +16,13 @@ import { BODIES, BODY, MAP_ROWS, SLOTS, TRAIL, TREADERS } from './world.wgsl.ts'
 
 const WIDE = COLUMNS + 1;
 const TRAILS = 4 + SLOTS * 4 + BODIES * 4;
-const TREAD = TRAILS + TRAIL * 3;
+const TREAD = TRAILS + TRAIL * 4;
 const WORLD_FLOATS = TREAD + TREADERS * 4;
 /** Metres from the camera within which a herd bends the plants, and the radius of one of its animals. */
 const HERD = { far: 32, wide: 0.24 };
 /** Balls of the trunk of an animal: the bone, and the radius in metres. The feet follow after them. */
-const TRUNK = { lion: [['pelvis', 0.3], ['chest', 0.33]], lioness: [['pelvis', 0.27], ['chest', 0.29]], gazelle: [['pelvis', 0.19], ['chest', 0.19]] } as const;
-const FOOT = { lion: 0.1, lioness: 0.09, gazelle: 0.045 } as const;
+const TRUNK = { lion: [['pelvis', 0.3], ['chest', 0.33]], lioness: [['pelvis', 0.27], ['chest', 0.29]], gazelle: [['pelvis', 0.19], ['chest', 0.19]], cub: [['pelvis', 0.11], ['chest', 0.12]] } as const;
+const FOOT = { lion: 0.1, lioness: 0.09, gazelle: 0.045, cub: 0.045 } as const;
 
 export function worldLayout(device: GPUDevice): GPUBindGroupLayout {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
@@ -98,7 +98,7 @@ export class LandView {
   }
 
   /** The numbers of this frame. */
-  see({ position: [x, y, z] }: Camera, { lion, lioness, gazelle }: Chase, seconds: number, herds: Roster): void {
+  see({ position: [x, y, z] }: Camera, { lion, lioness, gazelle, cub }: Chase, seconds: number, herds: Roster): void {
     const { numbers, ring } = this;
     // 64-bit numbers: the rest within the maps is exact, however long the chase runs.
     const s = -z;
@@ -118,9 +118,11 @@ export class LandView {
     this.putBodies(0, 'lion', lion, z);
     this.putBodies(BODY, 'gazelle', gazelle, z);
     this.putBodies(BODY * 2, 'lioness', lioness, z);
+    this.putBodies(BODY * 3, 'cub', cub, z);
     this.putTrail(0, lion);
     this.putTrail(1, gazelle);
     this.putTrail(2, lioness);
+    this.putTrail(3, cub);
     this.putHerds(s, seconds, herds);
     this.device.queue.writeBuffer(this.buffer, 0, numbers);
   }

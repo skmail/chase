@@ -28,6 +28,9 @@ final class Probe: NSObject, WKScriptMessageHandler {
     setup.userContentController.addUserScript(WKUserScript(source: SCRIPT, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     setup.userContentController.add(self, name: "say")
     web = WKWebView(frame: NSRect(x: 0, y: 0, width: 390, height: 844), configuration: setup)
+    // A window that nobody sees is slowed down, and then the load takes for ever.
+    let brake = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+    if web.responds(to: brake) { typealias Set = @convention(c) (AnyObject, Selector, Bool) -> Void; unsafeBitCast(web.method(for: brake), to: Set.self)(web, brake, false) }
     // Far outside of the screen, so that it covers nothing.
     window = NSWindow(contentRect: NSRect(x: -3000, y: 0, width: 390, height: 844), styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = web
@@ -58,6 +61,8 @@ final class Probe: NSObject, WKScriptMessageHandler {
 }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "probe")
+setvbuf(stdout, nil, _IOLBF, 0)
 let probe = Probe()
 probe.start()
 app.run()

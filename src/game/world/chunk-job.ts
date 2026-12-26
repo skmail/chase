@@ -221,7 +221,7 @@ function plantObstacles(planter: Planter, chunk: number): void {
   for (const { s: from, side } of stampedesIn(chunk * CHUNK, (chunk + 1) * CHUNK)) {
     for (let s = Math.max(from, chunk * CHUNK - 4); s < Math.min(from + RUN, (chunk + 1) * CHUNK + 4); s += 3) for (const d of [LANE.near, LANE.far]) planter.take(s, d * side, 3.2);
   }
-  for (const { s, d } of clearedAt(chunk * CHUNK, (chunk + 1) * CHUNK)) planter.take(s, d, 1.6);
+  for (const { s, d } of clearedAt(chunk * CHUNK, (chunk + 1) * CHUNK)) planter.take(s, d, 2.4);
   for (let index = Math.max(near - 2, 1); index <= near + 2; index++) {
     const { s, d, id, scale, turn } = obstacleOf(index);
     if (hasPerch(index)) {

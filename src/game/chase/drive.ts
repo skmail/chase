@@ -80,8 +80,8 @@ export function glide(seconds: number, key: keyof Shot): number {
 
 /** In the high golden grass it stays close behind them: from the side the stalks cover the legs. This is the share of each angle that is left. */
 export const TIGHT = 0.35;
-/** For a relay of the lions it goes so far back and up, opens its lens by so many radians, and shows so many metres more to each side for each metre ahead: the fresh one comes from one side, the tired one leaves to the other, and the gazelle runs between them. */
-export const RELAY = { far: 4, high: 0.7, fov: 0.28, aside: 0.24 };
+/** For a relay of the lions it goes so far back and up, opens its lens by so many radians, and shows so many metres more to each side for each metre ahead: the fresh one comes past it on one side, and the tired one falls back on the other. */
+export const RELAY = { far: 3, high: 0.6, fov: 0.12, aside: 0.16 };
 const shares: Shares = [0, 0, 0, 0, 0];
 
 /** How far the picture is turned away from the way, as a slope to the right: a large form of the land lies where the camera looks. */

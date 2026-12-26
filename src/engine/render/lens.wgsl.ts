@@ -3,6 +3,8 @@ import { FRAME_WGSL } from './frame.wgsl.ts';
 
 /** Metres that stand for the sky. */
 const ENDLESS = '9000.0';
+/** Animals that run with the camera. */
+export const MOVERS = 4;
 
 const LENS_WGSL = /* wgsl */ `
 /** place: relative to the camera, and its radius. moved: metres since the last picture, and the height of the ground below it. */
@@ -15,7 +17,7 @@ struct Lens {
   // Everything between these two distances is sharp. The height of still water relative to the camera.
   // Then 1 when the picture before this one shows the same scene.
   near: f32, far: f32, water: f32, lasts: f32,
-  movers: array<Mover, 3>,
+  movers: array<Mover, ${MOVERS}>,
 }
 
 /** Along a pixel, for each metre straight ahead. */
@@ -283,8 +285,9 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
     // The water mirrors the sky already: what stands in front of the sky takes its place.
     let shine = waterShine(dot(-place / far, normal), gust);
     let sky = airAt(normalize(vec3f(along.x, abs(along.y) + 0.02, along.z)));
-    // Dark water shows a little more than a clean mirror would.
-    let share = min(shine * 1.4 + 0.04, 1.0) * covered * seen.a * clearTo(place);
+    // Only calm water is a mirror. Where the wind goes over it, each thing on the shore is broken into so many pieces that the sky wins.
+    let clean = mix(1.0, 0.28, gust) * mix(1.0, 0.45, smoothstep(25.0, 120.0, far));
+    let share = min(shine * 1.4 + 0.04, 1.0) * clean * covered * seen.a * clearTo(place);
     light = max(light + (seen.rgb - sky * 0.8) * share, light * 0.25);
   }
   light = max(light + shades.rgb, light * 0.7);
@@ -297,7 +300,7 @@ const MOVED_WGSL = /* wgsl */ `
 fn wasAt(screen: vec2f, ahead: f32) -> vec4f {
   let place = rayOf(screen) * ahead;
   var moved = lens.moved;
-  for (var k = 0u; k < 3u; k++) {
+  for (var k = 0u; k < ${MOVERS}u; k++) {
     let mover = lens.movers[k];
     let inside = smoothstep(mover.place.w, mover.place.w * 0.8, length(place - mover.place.xyz)) * smoothstep(0.02, 0.12, place.y - mover.moved.w);
     moved -= mover.moved.xyz * inside;

@@ -1,8 +1,8 @@
 import type { Bone } from '../../engine/animation/skeleton.ts';
 import { smooth } from '../world/noise.ts';
-import { GAZELLE, LION, LIONESS, type Build } from './build.ts';
+import { CUB, GAZELLE, LION, LIONESS, type Build } from './build.ts';
 import { Hand } from './hand.ts';
-import { asideOf, heedsAt, hunterAt, wearyAt, type Hunter } from './relay.ts';
+import { asideOf, cubAt, heedsAt, hunterAt, wearyAt, type Hunter } from './relay.ts';
 import { Runner, type Land } from './runner.ts';
 import { wayAfter } from './dive.ts';
 import { BEGIN } from './entrance-times.ts';
@@ -77,6 +77,8 @@ export class Chase {
   readonly lion: Runner;
   readonly lioness: Runner;
   readonly gazelle: Runner;
+  /** The cub of the lioness, always a bit behind her. */
+  readonly cub: Runner;
   /** The even run between the gazelle and its hunter. The camera follows it. */
   s = 0;
   /** Where the hunter of the story is. */
@@ -91,7 +93,7 @@ export class Chase {
   /** What the player does with the hunter. */
   readonly hand = new Hand();
 
-  constructor(bones: Record<AnimalName, readonly Bone[]>, land: Land) {
+  constructor(bones: Record<AnimalName | 'cub', readonly Bone[]>, land: Land) {
     const { hand } = this;
     this.land = land;
     this.male = new HuntingLion('lion', LION, { bones: bones.lion, land, hand });
@@ -99,6 +101,8 @@ export class Chase {
     this.lion = this.male.run;
     this.lioness = this.female.run;
     this.gazelle = new Runner('gazelle', GAZELLE, bones.gazelle, land);
+    this.cub = new Runner('lion', CUB, bones.cub, land);
+    this.cub.aside = (s) => this.lioness.aside(s) + cubAt(this.lead).beside;
   }
 
   /** The one that is nearer to the gazelle. */
@@ -121,6 +125,7 @@ export class Chase {
     this.gazelle.run(gazelle, isRunning ? 1 : paceOf('gazelle', seconds));
     this.male.at(seconds, this.lead);
     this.female.at(seconds, this.lead);
+    this.cub.run(this.lioness.s - cubAt(this.lead).behind, this.female.pace);
     this.leap();
   }
 

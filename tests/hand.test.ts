@@ -14,7 +14,7 @@ function bonesOf(id: string): Bone[] {
   const file = gunzipSync(readFileSync(`.baked/${manifest[id]}`));
   return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton;
 }
-const bones = { lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') };
+const bones = { lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle'), cub: bonesOf('cub') };
 const made = (): Chase => new Chase(bones, { wayX, height: () => 0 });
 const STEP = 1 / 60;
 const FROM = 9;

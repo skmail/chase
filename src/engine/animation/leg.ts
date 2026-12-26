@@ -11,6 +11,8 @@ export interface LegStyle {
 
 /** The last bones cannot be completely straight: near it a small step of the foot turns the knee far. */
 const STRAIGHT = 0.992;
+/** Metres before its full length in which a leg becomes stiff. */
+const GIVES = 0.006;
 /** Nor folded flat: a part of the two bones together. */
 const FLAT = 0.42;
 
@@ -62,7 +64,9 @@ export class Leg {
     const roll = Math.atan2(local[2] * down + local[1] * aside, aside * local[2] - local[1] * down) * -1;
     const wanted = Math.hypot(local[0], down);
     const most = (two + three) * STRAIGHT;
-    const far = Math.min(wanted, one + most - 0.001);
+    // A leg never snaps straight: in the last bit of its reach it comes to its end more and more slowly.
+    const soft = one + most - 0.001 - GIVES;
+    const far = wanted < soft ? wanted : soft + GIVES * (1 - Math.exp((soft - wanted) / GIVES));
     this.missed = wanted - far;
     const line = Math.atan2(local[0], down);
     const [footX, footDown] = [Math.sin(line) * far, Math.cos(line) * far];

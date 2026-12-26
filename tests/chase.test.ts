@@ -19,7 +19,7 @@ function bonesOf(id: string): Bone[] {
   const file = gunzipSync(readFileSync(`.baked/${manifest[id]}`));
   return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton;
 }
-const chase = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: () => 0 });
+const chase = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle'), cub: bonesOf('cub') }, { wayX, height: () => 0 });
 const STEP = 1 / 240;
 /** One round of the worlds is long: these are a start, a later part, and a day later. */
 const FROM = [9, 200, 86_400];
@@ -83,7 +83,7 @@ for (const who of ['lion', 'lioness', 'gazelle'] as const) {
       }
       return most;
     };
-    const [wide, fine] = [largest(1 / 480), largest(1 / 1920)];
+    const [wide, fine] = [largest(1 / 960), largest(1 / 3840)];
     for (const [b, { name }] of runner.pose.bones.entries()) assert.ok(fine[b] < Math.max(wide[b] * 0.6, 0.002), `${name}: ${wide[b]} and ${fine[b]}`);
   });
 
@@ -123,7 +123,7 @@ test('the lion never touches the gazelle, comes near, and falls back, at the spe
 test('the chase car drives without a jump, stays behind the lion, and never comes into an animal or the ground', () => {
   const camera = new Camera();
   // The real land: the camera must not feel its bumps.
-  const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
+  const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle'), cub: bonesOf('cub') }, { wayX, height: heightAt });
   let last: number[] = [];
   let speed: number[] = [];
   let wasChase = false;
@@ -162,7 +162,7 @@ test('the entrance goes over into the chase without a jump, and no foot slides w
 });
 
 test('in a relay the fresh lion takes over, and no animal runs into another one', () => {
-  const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
+  const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle'), cub: bonesOf('cub') }, { wayX, height: heightAt });
   const led = new Set<string>();
   for (let t = 9; t < 700; t += 1 / 30) {
     drive.at(t);

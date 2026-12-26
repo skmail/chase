@@ -1,9 +1,8 @@
 import type { Camera, Vec3 } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { AIRED_WGSL, DISTANCES_WGSL, EVENED_WGSL, OUTPUT_WGSL, SHADES_WGSL, SMALLER_WGSL, STEADY_WGSL, VEIL_WGSL } from './lens.wgsl.ts';
+import { AIRED_WGSL, DISTANCES_WGSL, EVENED_WGSL, OUTPUT_WGSL, SHADES_WGSL, SMALLER_WGSL, STEADY_WGSL, VEIL_WGSL, MOVERS } from './lens.wgsl.ts';
 
 const HALOS = 4;
-const MOVERS = 3;
 const FLOATS = 16 + 4 + 4 + MOVERS * 8;
 /** Seconds that the film is open for one picture. */
 const OPEN = 1 / 150;

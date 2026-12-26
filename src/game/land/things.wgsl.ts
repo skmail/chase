@@ -4,7 +4,7 @@ import { READER } from '../../world-objects/pack/reader.ts';
 import { COMMON } from '../../world-objects/shader.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
 import { CHUNK } from '../world/land.ts';
-import { BODY, TRAIL, TREADERS, SLOTS, worldWgsl } from './world.wgsl.ts';
+import { BODIES, BODY, TRAIL, TREADERS, SLOTS, worldWgsl } from './world.wgsl.ts';
 
 /** Pictures in which things are drawn: the camera and three shadows. */
 export const VIEWS = 4;
@@ -207,7 +207,7 @@ fn pressed(aside: f32, behind: f32, wide: f32) -> vec3f {
 /** What the animals do to a small plant. The first two balls of each of the three are its trunk. */
 fn brushed(place: vec3f, up: f32) -> vec3f {
   var push = vec3f(0.0);
-  for (var animal = 0u; animal < 3u; animal++) {
+  for (var animal = 0u; animal < ${BODIES / BODY}u; animal++) {
     let i = animal * ${BODY}u;
     let behind = place.z - (world.bodies[i].z + world.bodies[i + 1u].z) * 0.5;
     if (behind < -1.8 || behind > ${TRAIL}.0) { continue; }

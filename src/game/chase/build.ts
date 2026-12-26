@@ -74,6 +74,17 @@ export const LIONESS: Build = {
   legs: { front: { bulge: 1, follow: 0.55, fold: 1.6 }, hind: { bulge: -1, follow: 0.75, fold: 1.76 } },
 };
 
+/** The same build in another size, in longer bounds for it: a small one must hurry. */
+const sized = (build: Build, size: number, stride: number): Build => {
+  const both = ({ front, hind }: { front: number; hind: number }) => ({ front: front * size, hind: hind * size });
+  return {
+    ...build, stride, middle: build.middle * size, nose: build.nose * size, rump: build.rump * size, low: build.low * size, bob: build.bob * size * 1.8, skid: 0,
+    stance: both(build.stance), narrow: both(build.narrow), ahead: both(build.ahead), lift: both(build.lift), toe: { ahead: build.toe.ahead * size, down: build.toe.down * size }, blade: { slide: build.blade.slide * size, rise: build.blade.rise * size },
+  };
+};
+/** It runs after its mother on short legs: more strides than hers, each with a hop. */
+export const CUB: Build = sized({ ...LIONESS, rock: 0.24, neck: { low: -0.2, head: 0.05 }, tail: { lift: 0.75, wave: 0.3, curve: 0.05 } }, 0.4, 2.7);
+
 /** Light: high bounds on thin straight legs, and an even back. */
 export const GAZELLE: Build = {
   middle: -0.3, nose: 1.05, rump: 0.43,

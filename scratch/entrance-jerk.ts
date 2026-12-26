@@ -10,7 +10,7 @@ import { heightAt } from '../src/game/world/land.ts';
 import { wayX } from '../src/game/world/way.ts';
 const names = JSON.parse(fs.readFileSync(new URL('../.baked/manifest.json', import.meta.url), 'utf8'));
 const bones = (id: string) => { const b = zlib.gunzipSync(fs.readFileSync(new URL(`../.baked/${names[id]}`, import.meta.url))); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()).rig.skeleton; };
-const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
+const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle'), cub: bones('cub') }, { wayX, height: heightAt });
 const camera = new Camera();
 const at = (t: number) => { chase.at(t); chaseCar(camera, chase); const car = -camera.position[2]; entranceCamera(camera, chase); return [-camera.position[2], car, chase.lion.s, chase.s, Math.sin(chase.lion.yaw), Math.cos(chase.lion.yaw)]; };
 const h = 1 / 60;

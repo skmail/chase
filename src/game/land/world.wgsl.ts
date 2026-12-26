@@ -7,7 +7,7 @@ export const SLOTS = 16;
 /** Balls of the two animals that take the light of the sky from the ground: two for each body, and one for each foot. */
 /** Balls of one animal: two of its trunk, and its feet. */
 export const BODY = 6;
-export const BODIES = BODY * 3;
+export const BODIES = BODY * 4;
 /** Metres behind each hunter and the gazelle for which the plants know where it ran. */
 export const TRAIL = 32;
 /** Animals of a running herd that the plants near the camera feel. */
@@ -23,7 +23,7 @@ struct World {
   // Metres relative to the camera, and the radius.
   bodies: array<vec4f, ${BODIES}>,
   // For each of the three animals: metres beside the camera at which it ran, one number for each metre behind it.
-  trails: array<vec4f, ${(TRAIL / 4) * 3}>,
+  trails: array<vec4f, ${(TRAIL / 4) * 4}>,
   // Animals of a herd: metres relative to the camera, and the radius. The radius is 0 where there is none, and after the first of these no more follow.
   treaders: array<vec4f, ${TREADERS}>,
 }

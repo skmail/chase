@@ -44,7 +44,7 @@ const FREE = 0.7;
 // In the entrance the lens creeps through the undergrowth with the lion.
 test('the camera of the chase never goes through a plant or a stone, in two rounds of the worlds', () => {
   const bones = (id: string) => read(id).head.rig!.skeleton;
-  const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
+  const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle'), cub: bones('cub') }, { wayX, height: heightAt });
   const camera = new Camera();
   const chunks = new Map<number, Float32Array>();
   const met = new Map<string, string>();

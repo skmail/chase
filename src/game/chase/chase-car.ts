@@ -102,7 +102,7 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const [, golden, , , night] = sharesAt(s, shares);
   const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * mix(1, LED, chase.hand.leads) * Math.PI * 2;
   const climbed = calm((at) => lion.raised(at), lead, CLIMB.calm);
-  const wide = Math.abs(relayView(lead));
+  const wide = relayView(lead);
   // In an upright picture it is nearer, so that the two do not become small.
   const nearer = Math.sqrt(Math.min(Math.max(camera.aspect, 0.55), 1));
   const far = glide(seconds, 'far') * nearer + chase.hand.leads * LED_FAR + wide * RELAY.far + golden * ROOM + climbed * CLIMB.far;
