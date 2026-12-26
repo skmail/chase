@@ -1,4 +1,5 @@
 import type { Draw, Pixel } from "../../../kit/draw.ts";
+import { drawing, noise, num, type Num, when } from "../../../kit/drawing.ts";
 
 const rise = (from: number, to: number, value: number) => {
   const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
@@ -6,6 +7,7 @@ const rise = (from: number, to: number, value: number) => {
 };
 type Colour = readonly [number, number, number];
 const shade = ([r, g, b]: Colour, light: number, warm = 0): Colour => [r * light * (1 + warm * 0.5), g * light, b * light * (1 - warm)];
+const shadeDrawn = ([r, g, b]: readonly [Num, Num, Num], light: Num, warm: Num): [Num, Num, Num] => [r.times(light).times(warm.times(0.5).plus(1)), g.times(light), b.times(light).times(num(1).minus(warm))];
 
 export const GROUNDS = ["asphalt", "concrete", "cobbles", "paving", "gravel", "dirt"] as const;
 export type GroundName = (typeof GROUNDS)[number];
@@ -20,43 +22,43 @@ export const GROUND_SIZES: Record<GroundName, { metres: number; reliefDepth: num
 };
 
 /** Stones in tar. The wheels have worn the tar off their tops, and age opens fine cracks. */
-export const asphaltPixel: Pixel = (x, y, noise, base, vars) => {
-  const [age, cracks] = [Number(vars.age), Number(vars.cracks)];
+export const asphaltPixel = drawing(({ x, y, base, setting }) => {
+  const [age, cracks] = [setting("age"), setting("cracks")];
   const cloud = noise.fbm(x, y, { across: 3, up: 2, octaves: 4 });
   const patch = noise.fbm(x, y, { across: 14, up: 11, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 130, up: 130, octaves: 3 });
-  const stone = noise.cells(x + grain * 2, y, 230, 230);
-  const top = rise(0.05, 0.4, stone.edge) * (0.35 + 0.65 * stone.id);
-  const pale = stone.id > 0.86 ? 0.2 + age * 0.16 : 0;
-  const bend = noise.fbm(x, y, { across: 20, up: 20, octaves: 4 }) * 26;
-  const web = noise.cells(x + bend, y - bend, 11, 9);
-  const open = cracks * rise(0.02, 0.14, noise.fbm(x, y, { across: 4, up: 3, octaves: 3 }) + cracks * 0.34 - 0.2);
-  const crack = open * (1 - rise(0.006, 0.03, web.edge));
-  const light = 0.94 + cloud * 0.13 + patch * 0.11 + grain * 0.13 + (top - 0.3) * 0.17 + pale - crack * 0.3;
-  const [r, g, b] = shade(base, light, 0.03 + cloud * 0.03);
-  return [r, g, b, 0.45 + top * 0.24 + grain * 0.14 + patch * 0.1 + cloud * 0.05 - crack * 0.26];
-};
+  const stone = noise.cells(x.plus(grain.times(2)), y, 230, 230);
+  const top = stone.edge.soft(0.05, 0.4).times(stone.id.times(0.65).plus(0.35));
+  const pale = when(stone.id.above(0.86), age.times(0.16).plus(0.2), 0);
+  const bend = noise.fbm(x, y, { across: 20, up: 20, octaves: 4 }).times(26);
+  const web = noise.cells(x.plus(bend), y.minus(bend), 11, 9);
+  const open = cracks.times(noise.fbm(x, y, { across: 4, up: 3, octaves: 3 }).plus(cracks.times(0.34)).minus(0.2).soft(0.02, 0.14));
+  const crack = open.times(num(1).minus(web.edge.soft(0.006, 0.03)));
+  const light = cloud.times(0.13).plus(0.94).plus(patch.times(0.11)).plus(grain.times(0.13)).plus(top.minus(0.3).times(0.17)).plus(pale).minus(crack.times(0.3));
+  const [r, g, b] = shadeDrawn(base, light, cloud.times(0.03).plus(0.03));
+  return [r, g, b, top.times(0.24).plus(0.45).plus(grain.times(0.14)).plus(patch.times(0.1)).plus(cloud.times(0.05)).minus(crack.times(0.26))];
+});
 
 /** Cast slabs with a brushed face and a filled joint around each one. */
-export const concretePixel: Pixel = (x, y, noise, base, vars) => {
-  const [age, cracks] = [Number(vars.age), Number(vars.cracks)];
+export const concretePixel = drawing(({ x, y, base, setting }) => {
+  const [age, cracks] = [setting("age"), setting("cracks")];
   const cloud = noise.fbm(x, y, { across: 3, up: 3, octaves: 4 });
   const patch = noise.fbm(x, y, { across: 17, up: 13, octaves: 4 });
   const brush = noise.fbm(x, y, { across: 10, up: 190, octaves: 3 });
   const grain = noise.fbm(x, y, { across: 150, up: 150, octaves: 3 });
   const pore = noise.cells(x, y, 120, 120);
-  const pit = pore.id > 0.8 ? 1 - rise(0.1, 0.5, pore.edge) : 0;
-  const wander = noise.fbm(x, y, { across: 40, up: 40, octaves: 3 }) * 2.4;
-  const away = Math.min(Math.min(x, 1024 - x), Math.min(y, 1024 - y)) + wander;
-  const joint = 1 - rise(2.4, 5, away);
-  const rim = 1 - rise(5, 26, away);
-  const bend = noise.fbm(x, y, { across: 14, up: 14, octaves: 4 }) * 34;
-  const web = noise.cells(x + bend, y - bend, 5, 4);
-  const crack = cracks * (1 - rise(0.004, 0.014, web.edge)) * rise(-0.1, 0.1, cloud + cracks * 0.3 - 0.1);
-  const light = 0.97 + cloud * (0.08 + age * 0.09) + patch * (0.07 + age * 0.08) + brush * 0.07 + grain * 0.1 - pit * 0.08 - joint * 0.26 - rim * age * 0.09 - crack * 0.4;
-  const [r, g, b] = shade(base, light, 0.02 + patch * 0.04 + joint * 0.05);
-  return [r, g, b, 0.62 + brush * 0.1 + grain * 0.12 + patch * 0.08 + cloud * 0.05 - pit * 0.12 - joint * 0.18 - crack * 0.26];
-};
+  const pit = when(pore.id.above(0.8), num(1).minus(pore.edge.soft(0.1, 0.5)), 0);
+  const wander = noise.fbm(x, y, { across: 40, up: 40, octaves: 3 }).times(2.4);
+  const away = x.min(num(1024).minus(x)).min(y.min(num(1024).minus(y))).plus(wander);
+  const joint = num(1).minus(away.soft(2.4, 5));
+  const rim = num(1).minus(away.soft(5, 26));
+  const bend = noise.fbm(x, y, { across: 14, up: 14, octaves: 4 }).times(34);
+  const web = noise.cells(x.plus(bend), y.minus(bend), 5, 4);
+  const crack = cracks.times(num(1).minus(web.edge.soft(0.004, 0.014))).times(cloud.plus(cracks.times(0.3)).minus(0.1).soft(-0.1, 0.1));
+  const light = cloud.times(age.times(0.09).plus(0.08)).plus(0.97).plus(patch.times(age.times(0.08).plus(0.07))).plus(brush.times(0.07)).plus(grain.times(0.1)).minus(pit.times(0.08)).minus(joint.times(0.26)).minus(rim.times(age).times(0.09)).minus(crack.times(0.4));
+  const [r, g, b] = shadeDrawn(base, light, patch.times(0.04).plus(0.02).plus(joint.times(0.05)));
+  return [r, g, b, brush.times(0.1).plus(0.62).plus(grain.times(0.12)).plus(patch.times(0.08)).plus(cloud.times(0.05)).minus(pit.times(0.12)).minus(joint.times(0.18)).minus(crack.times(0.26))];
+});
 
 const chance = (a: number, b: number) => {
   const value = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -106,39 +108,39 @@ export const cobblePixel = stones(16, 14, 1);
 export const pavingPixel = stones(8, 5, 0.2);
 
 /** Loose stones of many sizes, pressed into sand. */
-export const gravelPixel: Pixel = (x, y, noise, base, vars) => {
-  const age = Number(vars.age);
+export const gravelPixel = drawing(({ x, y, base, setting }) => {
+  const age = setting("age");
   const cloud = noise.fbm(x, y, { across: 3, up: 2, octaves: 4 });
   const patch = noise.fbm(x, y, { across: 12, up: 9, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 140, up: 140, octaves: 3 });
-  const push = noise.fbm(x, y, { across: 60, up: 60, octaves: 2 }) * 7;
-  const large = noise.cells(x + push, y - push, 58, 58);
-  const small = noise.cells(x - push, y + push, 130, 130);
-  const isLarge = large.id > 0.62 - patch * 0.3;
-  const big = isLarge ? rise(0.04, 0.42, large.edge) : 0;
-  const little = rise(0.04, 0.4, small.edge) * (0.4 + small.id * 0.6);
-  const own = big > 0.15 ? 0.84 + (large.id - 0.6) * 0.75 + big * 0.12 : 0.74 + small.id * 0.3 * little + little * 0.08;
-  const light = own + cloud * 0.12 + patch * 0.1 + grain * 0.15 - age * 0.03;
-  const [r, g, b] = shade(base, light, 0.03 + ((big > 0.15 ? large.id : small.id) - 0.5) * 0.12);
-  return [r, g, b, 0.22 + Math.max(big * 0.62, little * 0.3) + grain * 0.12 + patch * 0.06];
-};
+  const push = noise.fbm(x, y, { across: 60, up: 60, octaves: 2 }).times(7);
+  const large = noise.cells(x.plus(push), y.minus(push), 58, 58);
+  const small = noise.cells(x.minus(push), y.plus(push), 130, 130);
+  const isLarge = large.id.above(num(0.62).minus(patch.times(0.3)));
+  const big = when(isLarge, large.edge.soft(0.04, 0.42), 0);
+  const little = small.edge.soft(0.04, 0.4).times(small.id.times(0.6).plus(0.4));
+  const own = when(big.above(0.15), large.id.minus(0.6).times(0.75).plus(0.84).plus(big.times(0.12)), small.id.times(0.3).times(little).plus(0.74).plus(little.times(0.08)));
+  const light = own.plus(cloud.times(0.12)).plus(patch.times(0.1)).plus(grain.times(0.15)).minus(age.times(0.03));
+  const [r, g, b] = shadeDrawn(base, light, when(big.above(0.15), large.id, small.id).minus(0.5).times(0.12).plus(0.03));
+  return [r, g, b, big.times(0.62).max(little.times(0.3)).plus(0.22).plus(grain.times(0.12)).plus(patch.times(0.06))];
+});
 
 /** Trodden earth: hard and pale where it is dry, with small stones in it and fine cracks. */
-export const dirtPixel: Pixel = (x, y, noise, base, vars) => {
-  const cracks = Number(vars.cracks);
+export const dirtPixel = drawing(({ x, y, base, setting }) => {
+  const cracks = setting("cracks");
   const cloud = noise.fbm(x, y, { across: 3, up: 2, octaves: 4 });
   const patch = noise.fbm(x, y, { across: 13, up: 8, octaves: 5 });
   const clod = noise.fbm(x, y, { across: 45, up: 38, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 150, up: 150, octaves: 3 });
-  const push = noise.fbm(x, y, { across: 50, up: 50, octaves: 2 }) * 8;
-  const pebble = noise.cells(x + push, y - push, 64, 64);
-  const isStone = pebble.id > 0.87 ? rise(0.08, 0.4, pebble.edge) : 0;
-  const web = noise.cells(x + patch * 30, y - patch * 30, 22, 20);
-  const crack = cracks * 0.8 * (1 - rise(0.01, 0.05, web.edge)) * rise(0, 0.2, cloud);
-  const light = 0.96 + cloud * 0.17 + patch * 0.17 + clod * 0.16 + grain * 0.14 + isStone * 0.24 - crack * 0.3;
-  const [r, g, b] = shade(base, light, 0.03 + patch * 0.08 - isStone * 0.12);
-  return [r, g, b, 0.42 + patch * 0.16 + clod * 0.24 + grain * 0.12 + isStone * 0.24 - crack * 0.25];
-};
+  const push = noise.fbm(x, y, { across: 50, up: 50, octaves: 2 }).times(8);
+  const pebble = noise.cells(x.plus(push), y.minus(push), 64, 64);
+  const isStone = when(pebble.id.above(0.87), pebble.edge.soft(0.08, 0.4), 0);
+  const web = noise.cells(x.plus(patch.times(30)), y.minus(patch.times(30)), 22, 20);
+  const crack = cracks.times(0.8).times(num(1).minus(web.edge.soft(0.01, 0.05))).times(cloud.soft(0, 0.2));
+  const light = cloud.times(0.17).plus(0.96).plus(patch.times(0.17)).plus(clod.times(0.16)).plus(grain.times(0.14)).plus(isStone.times(0.24)).minus(crack.times(0.3));
+  const [r, g, b] = shadeDrawn(base, light, patch.times(0.08).plus(0.03).minus(isStone.times(0.12)));
+  return [r, g, b, patch.times(0.16).plus(0.42).plus(clod.times(0.24)).plus(grain.times(0.12)).plus(isStone.times(0.24)).minus(crack.times(0.25))];
+});
 
 export const GROUND_PIXELS: Record<GroundName, Pixel> = { asphalt: asphaltPixel, concrete: concretePixel, cobbles: cobblePixel, paving: pavingPixel, gravel: gravelPixel, dirt: dirtPixel };
 

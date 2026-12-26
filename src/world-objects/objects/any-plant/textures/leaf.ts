@@ -1,31 +1,31 @@
-import type { Pixel } from "../../../kit/draw.ts";
 import type { TextureSpec } from "../../../kit/texture.ts";
+import { drawing, noise, num, type Num } from "../../../kit/drawing.ts";
 
 /** The midrib runs up the left edge of the tile, so u = 0 is the middle of every leaf. */
-const pixel: Pixel = (x, y, noise, base, vars) => {
-  const [long, bands, spots] = [Number(vars.long), Number(vars.bands), Number(vars.spots)];
-  const vein = 1 - Number(vars.smooth) * 0.85;
-  const across = Math.min(x, 1024 - x);
+const pixel = drawing(({ x, y, base, setting }) => {
+  const [long, bands, spots] = [setting("long"), setting("bands"), setting("spots")];
+  const vein = num(1).minus(setting("smooth").times(0.85));
+  const across = x.min(num(1024).minus(x));
   const bend = noise.fbm(x, y, { across: 5, up: 5, octaves: 3 });
-  const cloud = noise.fbm(x + 200, y, { across: 3, up: 3, octaves: 4 });
+  const cloud = noise.fbm(x.plus(200), y, { across: 3, up: 3, octaves: 4 });
   // Side veins leave the midrib forwards and get thinner towards the edge.
-  const place = (((y - across * 0.62 - (across / 60) * bend * 9 + 2048) % 114) + 114) % 114;
-  const side = Math.exp(-((Math.min(place, 114 - place) / 5.5) ** 2)) * Math.max(1 - across / 460, 0.15) * (1 - long) * vein;
-  const rib = Math.exp(-((across / 9) ** 2)) * vein;
-  const fibre = noise.fbm(x, y, { across: 90, up: 3, octaves: 3 }) * long;
-  const net = Math.min(noise.cells(x + bend * 14, y, 64, 64).edge * 2.4, 0.5) * (1 - long * 0.8) * vein;
+  const place = y.minus(across.times(0.62)).minus(across.over(60).times(bend).times(9)).plus(2048).rest(114).plus(114).rest(114);
+  const side = place.min(num(114).minus(place)).over(5.5).pow(2).times(-1).exp().times(num(1).minus(across.over(460)).max(0.15)).times(num(1).minus(long)).times(vein);
+  const rib = across.over(9).pow(2).times(-1).exp().times(vein);
+  const fibre = noise.fbm(x, y, { across: 90, up: 3, octaves: 3 }).times(long);
+  const net = noise.cells(x.plus(bend.times(14)), y, 64, 64).edge.times(2.4).min(0.5).times(num(1).minus(long.times(0.8))).times(vein);
   const grain = noise.fbm(x, y, { across: 130, up: 130, octaves: 3 });
-  const band = Math.max(Math.min(noise.fbm(x + bend * 60, y + bend * 40, { across: 4, up: 22, octaves: 3 }) * 2.6 + 0.35, 1), 0) * bands;
-  const pale = Math.min(rib * 0.5 + side * 0.34, 0.6);
-  const light = 0.95 + cloud * 0.24 + net * 0.1 + grain * 0.2 + fibre * 0.3 + band * 0.55;
-  const old = Math.min(Math.max((noise.fbm(x, y + 400, { across: 6, up: 6, octaves: 4 }) - 0.42 + spots * 0.45) * 3, 0), 1) * Math.min(spots * 1.6, 0.8);
-  const mix = (from: number, line: number, yellow: number) => {
-    const living = from * light + (line - from) * pale;
-    return living + (yellow * (0.85 + grain * 0.3) - living) * old;
+  const band = noise.fbm(x.plus(bend.times(60)), y.plus(bend.times(40)), { across: 4, up: 22, octaves: 3 }).times(2.6).plus(0.35).min(1).max(0).times(bands);
+  const pale = rib.times(0.5).plus(side.times(0.34)).min(0.6);
+  const light = cloud.times(0.24).plus(0.95).plus(net.times(0.1)).plus(grain.times(0.2)).plus(fibre.times(0.3)).plus(band.times(0.55));
+  const old = noise.fbm(x, y.plus(400), { across: 6, up: 6, octaves: 4 }).minus(0.42).plus(spots.times(0.45)).times(3).clamp().times(spots.times(1.6).min(0.8));
+  const mix = (from: Num, line: number, yellow: number) => {
+    const living = from.times(light).plus(num(line).minus(from).times(pale));
+    return living.plus(grain.times(0.3).plus(0.85).times(yellow).minus(living).times(old));
   };
-  const height = 0.42 + net * 0.18 + rib * 0.25 + side * 0.18 + cloud * 0.12 + fibre * 0.25 + grain * 0.16;
-  return [mix(base[0], 176, 178), mix(base[1], 192, 156), mix(base[2], 122, 74), Math.min(Math.max(height, 0), 1)];
-};
+  const height = net.times(0.18).plus(0.42).plus(rib.times(0.25)).plus(side.times(0.18)).plus(cloud.times(0.12)).plus(fibre.times(0.25)).plus(grain.times(0.16));
+  return [mix(base[0], 176, 178), mix(base[1], 192, 156), mix(base[2], 122, 74), height.clamp()];
+});
 
 const round = (value: number) => Math.round(value * 4) / 4;
 

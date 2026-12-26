@@ -1,33 +1,34 @@
 /** Loose ground: sand, snow, gravel and round pebbles. */
 import type { Pixel } from "../../../kit/draw.ts";
 import { once, stoneAt, stoneBed, type Stone } from "./laid.ts";
+import { drawing, noise } from "../../../kit/drawing.ts";
 
 const TURN = Math.PI * 2;
 
 /** Ripples of wind and water, a hand apart. They fork and fade, and one side is steeper. */
-export const sand: Pixel = (x, y, noise, [r, g, b]) => {
+export const sand = drawing(({ x, y, base: [r, g, b] }) => {
   const sway = noise.fbm(x, y, { across: 3, up: 4, octaves: 3 });
-  const fork = noise.fbm(x + 400, y + 100, { across: 6, up: 9, octaves: 2 });
-  const phase = (y / 1024) * 15 + sway * 1.5 + fork * 0.5;
-  const wave = Math.sin(phase * TURN + 0.55 * Math.sin(phase * TURN));
-  const strength = 0.55 + 0.75 * noise.fbm(x, y + 500, { across: 4, up: 4, octaves: 2 });
+  const fork = noise.fbm(x.plus(400), y.plus(100), { across: 6, up: 9, octaves: 2 });
+  const phase = y.over(1024).times(15).plus(sway.times(1.5)).plus(fork.times(0.5));
+  const wave = phase.times(TURN).plus(phase.times(TURN).sin().times(0.55)).sin();
+  const strength = noise.fbm(x, y.plus(500), { across: 4, up: 4, octaves: 2 }).times(0.75).plus(0.55);
   const soft = noise.fbm(x, y, { across: 18, up: 18, octaves: 3 });
   const grain = noise.fbm(x, y, { across: 120, up: 120, octaves: 3 });
-  const height = 0.5 + wave * 0.3 * Math.min(Math.max(strength, 0.12), 1) + soft * 0.1 + grain * 0.05;
-  const light = 1 + (height - 0.5) * 0.07 + soft * 0.045 + grain * 0.055 + sway * 0.03;
-  return [r * light, g * light, b * (light - soft * 0.02), height];
-};
+  const height = wave.times(0.3).times(strength.clamp(0.12, 1)).plus(0.5).plus(soft.times(0.1)).plus(grain.times(0.05));
+  const light = height.minus(0.5).times(0.07).plus(1).plus(soft.times(0.045)).plus(grain.times(0.055)).plus(sway.times(0.03));
+  return [r.times(light), g.times(light), b.times(light.minus(soft.times(0.02))), height];
+});
 
 /** Snow a day old: the wind made it smooth, with low drifts and a fine crust. */
-export const snow: Pixel = (x, y, noise, [r, g, b]) => {
-  const sway = noise.fbm(x, y, { across: 3, up: 3, octaves: 2 }) * 70;
-  const drift = noise.fbm(x + sway, y, { across: 5, up: 9, octaves: 3 });
-  const crust = noise.fbm(x, y + sway, { across: 26, up: 34, octaves: 4 });
+export const snow = drawing(({ x, y, base: [r, g, b] }) => {
+  const sway = noise.fbm(x, y, { across: 3, up: 3, octaves: 2 }).times(70);
+  const drift = noise.fbm(x.plus(sway), y, { across: 5, up: 9, octaves: 3 });
+  const crust = noise.fbm(x, y.plus(sway), { across: 26, up: 34, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 110, up: 110, octaves: 3 });
-  const light = 0.985 + drift * 0.035 + crust * 0.028 + grain * 0.028;
+  const light = drift.times(0.035).plus(0.985).plus(crust.times(0.028)).plus(grain.times(0.028));
   // Hollows take the blue of the sky.
-  return [r * (light + drift * 0.02), g * (light + drift * 0.007), b * light, 0.5 + drift * 0.4 + crust * 0.13 + grain * 0.05];
-};
+  return [r.times(light.plus(drift.times(0.02))), g.times(light.plus(drift.times(0.007))), b.times(light), drift.times(0.4).plus(0.5).plus(crust.times(0.13)).plus(grain.times(0.05))];
+});
 
 /** The colour of a stone: most are grey, some are warm, a few are light. */
 function toneOf({ id, hue }: Stone, [r, g, b]: readonly [number, number, number], spread: number): [number, number, number] {

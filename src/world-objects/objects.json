@@ -450,6 +450,7 @@
   },
   {
     "name": "forest-debris",
+    "version": "1.0.0",
     "family": "nature/ground",
     "meta": {
       "title": "Forest debris",

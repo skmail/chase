@@ -4,6 +4,7 @@ import { bladeAt, bladeBed } from "./blades.ts";
 import { meadow as short } from "./grown.ts";
 import { once, stoneAt, stoneBed } from "./laid.ts";
 import { chips } from "./loose.ts";
+import { drawing, noise, num, type Num, when } from "../../../kit/drawing.ts";
 
 const TURN = Math.PI * 2;
 const smooth = (from: number, to: number, value: number) => {
@@ -79,18 +80,18 @@ export const needles: Pixel = (x, y, noise, [r, g, b]) => {
 };
 
 /** Heavy clay: smooth where it was pressed, torn where it stuck to something, with a few cracks from drying. */
-export const clay: Pixel = (x, y, noise, [r, g, b]) => {
-  const bend = noise.fbm(x, y, { across: 4, up: 4, octaves: 3 }) * 70;
-  const slab = noise.cells(x + bend, y - bend, 6, 7);
-  const torn = smooth(0.05, 0.3, noise.fbm(x + 300, y, { across: 8, up: 8, octaves: 3 }));
+export const clay = drawing(({ x, y, base: [r, g, b] }) => {
+  const bend = noise.fbm(x, y, { across: 4, up: 4, octaves: 3 }).times(70);
+  const slab = noise.cells(x.plus(bend), y.minus(bend), 6, 7);
+  const torn = noise.fbm(x.plus(300), y, { across: 8, up: 8, octaves: 3 }).soft(0.05, 0.3);
   const rough = noise.fbm(x, y, { across: 34, up: 34, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 80, up: 80, octaves: 3 });
-  const line = noise.cells(x + bend * 0.5 + rough * 9, y + rough * 9, 9, 9);
-  const crack = (1 - smooth(0.012, 0.05, line.edge)) * smooth(0, 0.3, noise.fbm(x, y + 700, { across: 5, up: 5, octaves: 2 }));
-  const lump = smooth(0, 0.5, slab.edge) * 0.16 + (slab.id - 0.5) * 0.12;
-  const light = 1 + (slab.id - 0.5) * 0.08 + torn * rough * 0.18 + grain * 0.04 - crack * 0.24;
-  return [r * light, g * light * (1 - torn * 0.02), b * light * (1 - torn * 0.05), 0.46 + lump + rough * (0.05 + torn * 0.24) + grain * 0.02 - crack * 0.3];
-};
+  const line = noise.cells(x.plus(bend.times(0.5)).plus(rough.times(9)), y.plus(rough.times(9)), 9, 9);
+  const crack = num(1).minus(line.edge.soft(0.012, 0.05)).times(noise.fbm(x, y.plus(700), { across: 5, up: 5, octaves: 2 }).soft(0, 0.3));
+  const lump = slab.edge.soft(0, 0.5).times(0.16).plus(slab.id.minus(0.5).times(0.12));
+  const light = slab.id.minus(0.5).times(0.08).plus(1).plus(torn.times(rough).times(0.18)).plus(grain.times(0.04)).minus(crack.times(0.24));
+  return [r.times(light), g.times(light).times(num(1).minus(torn.times(0.02))), b.times(light).times(num(1).minus(torn.times(0.05))), lump.plus(0.46).plus(rough.times(torn.times(0.24).plus(0.05))).plus(grain.times(0.02)).minus(crack.times(0.3))];
+});
 
 const steps = once(() => stoneBed({ sizes: [{ from: 44, to: 62, tries: 240 }, { from: 24, to: 40, tries: 420 }], broken: 0.1, crowded: 0.3, seed: 61 }));
 /** Snow that many feet went over: flat pressed hollows, broken rims, and a little dirt. */
@@ -106,55 +107,55 @@ export const troddenSnow: Pixel = (x, y, noise, [r, g, b]) => {
 };
 
 /** Old snow on wet soil. The sun eats round holes into it, and the last of it is grey and coarse. */
-export const meltingSnow: Pixel = (x, y, noise, [r, g, b]) => {
+export const meltingSnow = drawing(({ x, y, base: [r, g, b] }) => {
   const broad = noise.fbm(x, y, { across: 4, up: 4, octaves: 3 });
-  const holes = noise.fbm(x + 100, y + 40, { across: 13, up: 13, octaves: 4 });
+  const holes = noise.fbm(x.plus(100), y.plus(40), { across: 13, up: 13, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 90, up: 90, octaves: 3 });
-  const thick = 0.24 + broad * 0.62 + holes * 0.5;
-  const cover = smooth(-0.015, 0.03, thick);
-  const soil = 0.42 + holes * 0.1 + grain * 0.06;
-  const light = 0.95 + smooth(0, 0.35, thick) * 0.05 + holes * 0.03 + grain * 0.035;
-  const mix = (snow: number, wet: number) => wet + (snow - wet) * cover;
-  return [mix(r * light, 196 * soil), mix(g * light, 178 * soil), mix(b * light * 1.005, 158 * soil), 0.2 + holes * 0.06 + grain * 0.03 + cover * (0.2 + Math.min(Math.max(thick, 0), 0.7) * 0.6)];
-};
+  const thick = broad.times(0.62).plus(0.24).plus(holes.times(0.5));
+  const cover = thick.soft(-0.015, 0.03);
+  const soil = holes.times(0.1).plus(0.42).plus(grain.times(0.06));
+  const light = thick.soft(0, 0.35).times(0.05).plus(0.95).plus(holes.times(0.03)).plus(grain.times(0.035));
+  const mix = (snow: Num, wet: Num) => wet.plus(snow.minus(wet).times(cover));
+  return [mix(r.times(light), soil.times(196)), mix(g.times(light), soil.times(178)), mix(b.times(light).times(1.005), soil.times(158)), holes.times(0.06).plus(0.2).plus(grain.times(0.03)).plus(cover.times(thick.clamp(0, 0.7).times(0.6).plus(0.2)))];
+});
 
 /** Ice on still water: smooth and dark, with white cracks, frozen bubbles, and a breath of snow. */
-export const ice: Pixel = (x, y, noise, [r, g, b]) => {
+export const ice = drawing(({ x, y, base: [r, g, b] }) => {
   const deep = noise.fbm(x, y, { across: 3, up: 3, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 80, up: 80, octaves: 3 });
-  const [bx, by] = [noise.fbm(x, y, { across: 6, up: 6, octaves: 4 }) * 50, noise.fbm(x + 500, y, { across: 6, up: 6, octaves: 4 }) * 50];
-  const wide = noise.cells(x + bx, y + by, 3, 3);
-  const fine = noise.cells(x + by, y + bx + 200, 8, 8);
-  const crack = (1 - smooth(0.004, 0.022, wide.edge)) * 0.8;
-  const veil = smooth(0.14, 0.01, wide.edge) * 0.25 * (0.5 + deep);
-  const hair = (1 - smooth(0.003, 0.02, fine.edge)) * 0.3 * smooth(-0.1, 0.25, deep);
+  const [bx, by] = [noise.fbm(x, y, { across: 6, up: 6, octaves: 4 }).times(50), noise.fbm(x.plus(500), y, { across: 6, up: 6, octaves: 4 }).times(50)];
+  const wide = noise.cells(x.plus(bx), y.plus(by), 3, 3);
+  const fine = noise.cells(x.plus(by), y.plus(bx).plus(200), 8, 8);
+  const crack = num(1).minus(wide.edge.soft(0.004, 0.022)).times(0.8);
+  const veil = wide.edge.soft(0.14, 0.01).times(0.25).times(deep.plus(0.5));
+  const hair = num(1).minus(fine.edge.soft(0.003, 0.02)).times(0.3).times(deep.soft(-0.1, 0.25));
   const bubble = noise.cells(x, y, 40, 40);
-  const round = bubble.id > 0.9 ? smooth(0.35, 0.7, bubble.edge) * 0.2 : 0;
-  const snow = smooth(0.12, 0.4, noise.fbm(x + 800, y + 300, { across: 5, up: 4, octaves: 5 })) * 0.55;
-  const white = Math.min(crack + veil + hair + round + snow, 1);
-  const light = 0.93 + deep * 0.12 + grain * 0.025 + (wide.id - 0.5) * 0.06;
-  const to = (value: number, bright: number) => value * light + (bright - value * light) * white * 0.75;
-  return [to(r, 226), to(g, 234), to(b, 240), 0.5 + deep * 0.06 + (wide.id - 0.5) * 0.12 + snow * 0.22 + grain * 0.03 - crack * 0.2];
-};
+  const round = when(bubble.id.above(0.9), bubble.edge.soft(0.35, 0.7).times(0.2), 0);
+  const snow = noise.fbm(x.plus(800), y.plus(300), { across: 5, up: 4, octaves: 5 }).soft(0.12, 0.4).times(0.55);
+  const white = crack.plus(veil).plus(hair).plus(round).plus(snow).min(1);
+  const light = deep.times(0.12).plus(0.93).plus(grain.times(0.025)).plus(wide.id.minus(0.5).times(0.06));
+  const to = (value: Num, bright: number) => value.times(light).plus(num(bright).minus(value.times(light)).times(white).times(0.75));
+  return [to(r, 226), to(g, 234), to(b, 240), deep.times(0.06).plus(0.5).plus(wide.id.minus(0.5).times(0.12)).plus(snow.times(0.22)).plus(grain.times(0.03)).minus(crack.times(0.2))];
+});
 
 /** Cooled lava: the skin was pushed together into ropes while it was soft, and then broke into plates. `glow` lights the cracks. */
-export const lava: Pixel = (x, y, noise, [r, g, b], vars) => {
-  const [bx, by] = [noise.fbm(x, y, { across: 5, up: 5, octaves: 4 }) * 60, noise.fbm(x + 400, y, { across: 5, up: 5, octaves: 4 }) * 60];
-  const plate = noise.cells(x + bx, y + by, 5, 5);
+export const lava = drawing(({ x, y, base: [r, g, b], setting }) => {
+  const [bx, by] = [noise.fbm(x, y, { across: 5, up: 5, octaves: 4 }).times(60), noise.fbm(x.plus(400), y, { across: 5, up: 5, octaves: 4 }).times(60)];
+  const plate = noise.cells(x.plus(bx), y.plus(by), 5, 5);
   const grain = noise.fbm(x, y, { across: 70, up: 70, octaves: 4 });
   const pore = noise.cells(x, y, 90, 90);
-  const flow = noise.fbm(x + plate.id * 700, y + plate.id * 300, { across: 3, up: 3, octaves: 3 });
-  const rope = 1 - Math.abs(Math.sin((flow * 9 + plate.id * 5) * Math.PI));
-  const folded = smooth(0.3, 0.75, plate.id);
-  const wide = 0.02 + 0.05 * smooth(-0.3, 0.4, flow);
-  const open = 1 - smooth(wide * 0.4, wide * 1.7, plate.edge);
-  const pit = pore.id > 0.75 ? smooth(0.2, 0.6, pore.edge) : 0;
-  const light = 0.95 + (plate.id - 0.5) * 0.16 + (1 - rope) * folded * 0.12 + grain * 0.12 - pit * 0.1 - open * 0.25;
-  const height = 0.6 + (plate.id - 0.5) * 0.14 + (1 - rope * rope) * folded * 0.2 + grain * 0.07 - pit * 0.04 - open * 0.5;
-  const hot = Number(vars.glow ?? 0) * (1 - smooth(wide * 0.6, wide * 3.4, plate.edge)) * (0.75 + grain * 0.5);
-  const to = (value: number, warm: number) => value * light + (warm - value * light) * Math.min(hot, 1);
+  const flow = noise.fbm(x.plus(plate.id.times(700)), y.plus(plate.id.times(300)), { across: 3, up: 3, octaves: 3 });
+  const rope = num(1).minus(flow.times(9).plus(plate.id.times(5)).times(Math.PI).sin().abs());
+  const folded = plate.id.soft(0.3, 0.75);
+  const wide = flow.soft(-0.3, 0.4).times(0.05).plus(0.02);
+  const open = num(1).minus(plate.edge.soft(wide.times(0.4), wide.times(1.7)));
+  const pit = when(pore.id.above(0.75), pore.edge.soft(0.2, 0.6), 0);
+  const light = plate.id.minus(0.5).times(0.16).plus(0.95).plus(num(1).minus(rope).times(folded).times(0.12)).plus(grain.times(0.12)).minus(pit.times(0.1)).minus(open.times(0.25));
+  const height = plate.id.minus(0.5).times(0.14).plus(0.6).plus(num(1).minus(rope.times(rope)).times(folded).times(0.2)).plus(grain.times(0.07)).minus(pit.times(0.04)).minus(open.times(0.5));
+  const hot = setting("glow", 0).times(num(1).minus(plate.edge.soft(wide.times(0.6), wide.times(3.4)))).times(grain.times(0.5).plus(0.75));
+  const to = (value: Num, warm: number) => value.times(light).plus(num(warm).minus(value.times(light)).times(hot.min(1)));
   return [to(r, 226), to(g, 106), to(b, 44), height];
-};
+});
 
 const clods = once(() => stoneBed({ sizes: [{ from: 22, to: 38, tries: 420 }, { from: 11, to: 21, tries: 2600 }, { from: 5, to: 10, tries: 7000 }], broken: 0.62, crowded: 0.3, seed: 71 }));
 /** Ridges of the plough across the tile. The mesh makes their form, see `waveOf` in kinds.ts. */

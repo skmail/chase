@@ -1,6 +1,7 @@
 /** Metals by how they were made: dipped in zinc, rolled, cast, brushed. Matte, as everything here. */
 import { UNITS, type Pixel } from "../draw.ts";
 import { clamp, count, MOST_CELLS, setting, step } from "./shapes.ts";
+import { drawing, noise, num, type Num, when } from "../drawing.ts";
 
 /** Rust begins at points, has a hard edge, lifts the metal, and runs down with the rain. */
 function rustAt(x: number, y: number, noise: Parameters<Pixel>[2], amount: number): { rust: number; run: number; shade: number } {
@@ -106,3 +107,18 @@ export const hammeredSteel: Pixel = (x, y, noise, base, vars) => {
   const height = 0.55 + wave * 0.24 * hammer + polish * 0.012 - pit * 0.1 + skin * (0.05 + grain * 0.16);
   return [mixed(base[0] * (tone + brown * 0.1), 66, 112), mixed(base[1] * tone, 50, 74), mixed(base[2] * (tone - brown * 0.18), 41, 50), clamp(height)];
 };
+
+/** Steel from a grinding wheel: hair-thin lines around it, faint clouds of oil, and rust that starts in spots and joins. */
+export const groundSteel = drawing(({ x, y, base, setting }) => {
+  const [rust, worn] = [setting("rust", 0), setting("worn", 0.2)];
+  const lines = noise.fbm(x, y, { across: 4, up: 250, octaves: 2 });
+  const fine = noise.fbm(x, y, { across: 230, up: 230, octaves: 2 });
+  const cloud = noise.fbm(x, y, { across: 4, up: 3, octaves: 4 });
+  const edge = num(1.02).minus(rust.times(1.2));
+  const skin = when(rust.is(0), 0, noise.fbm(x, y, { across: 9, up: 7, octaves: 5 }).plus(cloud.times(0.25)).plus(fine.times(0.2)).soft(edge.minus(0.12), edge.plus(0.2)));
+  const dust = noise.fbm(x, y, { across: 26, up: 26, octaves: 4 }).soft(-0.2, 0.5);
+  const tone = lines.times(0.013).plus(1).plus(fine.times(0.012)).plus(cloud.times(0.03)).minus(worn.times(cloud.max(0)).times(0.22));
+  const crust = fine.times(0.18).plus(1).plus(cloud.times(0.12));
+  const mixed = (steel: Num, old: number, orange: number) => steel.times(tone).times(num(1).minus(skin)).plus(dust.times((orange - old)).plus(old).times(crust).times(skin));
+  return [mixed(base[0], 70, 118), mixed(base[1], 52, 76), mixed(base[2], 42, 50), lines.times(0.014).plus(0.55).plus(skin.times(fine.times(0.2).plus(0.1)))];
+});

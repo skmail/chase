@@ -3,6 +3,7 @@ import type { Pixel } from "../../../kit/draw.ts";
 import { createRng } from "../../../kit/rng.ts";
 import { bladeAt, bladeBed } from "./blades.ts";
 import { lay, nearTo, once, type Body } from "./laid.ts";
+import { drawing, noise, num } from "../../../kit/drawing.ts";
 
 const smooth = (from: number, to: number, value: number) => {
   const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
@@ -98,19 +99,19 @@ export const forestFloor: Pixel = (x, y, noise, [r, g, b]) => {
 };
 
 /** Bare rock that ice and rain wore down: shallow steps along the old layers, a few joints, and pale lichen. */
-export const rock: Pixel = (x, y, noise, [r, g, b]) => {
+export const rock = drawing(({ x, y, base: [r, g, b] }) => {
   const bend = noise.fbm(x, y, { across: 3, up: 3, octaves: 3 });
   const broad = noise.fbm(x, y, { across: 7, up: 7, octaves: 5 });
   const grain = noise.fbm(x, y, { across: 64, up: 64, octaves: 5 });
   // Broken layers: the height goes up in steps with worn edges.
-  const level = (bend * 1.5 + broad * 0.75 + 2) * 2.6;
-  const ledge = smooth(0.5, 0.95, level % 1) * smooth(1, 0.97, level % 1);
-  const step = Math.floor(level) + smooth(0.78, 0.98, level % 1);
-  const line = noise.fbm(x + bend * 90, y - bend * 40, { across: 3, up: 2, octaves: 3 });
-  const joint = smooth(0.05, 0, Math.abs(line)) * smooth(-0.1, 0.12, noise.fbm(x, y + 300, { across: 5, up: 5, octaves: 2 }));
-  const cover = noise.fbm(x + 500, y, { across: 11, up: 11, octaves: 5 });
-  const lichen = smooth(0.2, 0.34, cover) * 0.6;
-  const light = 1 + broad * 0.12 + bend * 0.05 + grain * 0.075 + ledge * 0.05 - joint * 0.1 + lichen * 0.07;
-  const height = 0.14 + (step / 10.4) * 0.72 + broad * 0.2 + grain * 0.045 - joint * 0.08 + lichen * 0.015;
-  return [r * light * (1 + bend * 0.03 - lichen * 0.01), g * light * (1 + lichen * 0.03), b * light * (1 - bend * 0.03 - lichen * 0.07), height];
-};
+  const level = bend.times(1.5).plus(broad.times(0.75)).plus(2).times(2.6);
+  const ledge = level.rest(1).soft(0.5, 0.95).times(level.rest(1).soft(1, 0.97));
+  const step = level.floor().plus(level.rest(1).soft(0.78, 0.98));
+  const line = noise.fbm(x.plus(bend.times(90)), y.minus(bend.times(40)), { across: 3, up: 2, octaves: 3 });
+  const joint = line.abs().soft(0.05, 0).times(noise.fbm(x, y.plus(300), { across: 5, up: 5, octaves: 2 }).soft(-0.1, 0.12));
+  const cover = noise.fbm(x.plus(500), y, { across: 11, up: 11, octaves: 5 });
+  const lichen = cover.soft(0.2, 0.34).times(0.6);
+  const light = broad.times(0.12).plus(1).plus(bend.times(0.05)).plus(grain.times(0.075)).plus(ledge.times(0.05)).minus(joint.times(0.1)).plus(lichen.times(0.07));
+  const height = step.over(10.4).times(0.72).plus(0.14).plus(broad.times(0.2)).plus(grain.times(0.045)).minus(joint.times(0.08)).plus(lichen.times(0.015));
+  return [r.times(light).times(bend.times(0.03).plus(1).minus(lichen.times(0.01))), g.times(light).times(lichen.times(0.03).plus(1)), b.times(light).times(num(1).minus(bend.times(0.03)).minus(lichen.times(0.07))), height];
+});

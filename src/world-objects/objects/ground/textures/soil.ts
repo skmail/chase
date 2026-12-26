@@ -1,6 +1,7 @@
 /** Bare soil: earth, mud, dry cracked earth and ash. */
 import type { Draw, Pixel } from "../../../kit/draw.ts";
 import { once, stoneAt, stoneBed } from "./laid.ts";
+import { drawing, noise, num } from "../../../kit/drawing.ts";
 
 /** Everything stands in the pixels, so nothing is drawn over them. */
 export const nothing: Draw = () => undefined;
@@ -48,23 +49,23 @@ export const mud: Pixel = (x, y, noise, [r, g, b]) => {
 };
 
 /** Clay that dried and shrank. The plates are a hand wide, their rims curl up a little, and dust lies in the gaps. */
-export const cracked: Pixel = (x, y, noise, [r, g, b]) => {
+export const cracked = drawing(({ x, y, base: [r, g, b] }) => {
   const grain = noise.fbm(x, y, { across: 60, up: 60, octaves: 4 });
   const clouds = noise.fbm(x, y, { across: 6, up: 6, octaves: 3 });
-  const [wx, wy] = [x + noise.fbm(x, y, { across: 15, up: 15, octaves: 5 }) * 26, y + noise.fbm(x + 500, y, { across: 15, up: 15, octaves: 5 }) * 26];
+  const [wx, wy] = [x.plus(noise.fbm(x, y, { across: 15, up: 15, octaves: 5 }).times(26)), y.plus(noise.fbm(x.plus(500), y, { across: 15, up: 15, octaves: 5 }).times(26))];
   const large = noise.cells(wx, wy, 7, 7);
-  const small = noise.cells(wx + 200, wy + 70, 15, 15);
+  const small = noise.cells(wx.plus(200), wy.plus(70), 15, 15);
   // Each crack opened by another amount.
-  const wide = 0.018 + 0.075 * smooth(-0.35, 0.5, noise.fbm(x, y + 300, { across: 9, up: 9, octaves: 3 }));
-  const gap = 1 - smooth(wide * 0.35, wide * 1.6, large.edge);
+  const wide = noise.fbm(x, y.plus(300), { across: 9, up: 9, octaves: 3 }).soft(-0.35, 0.5).times(0.075).plus(0.018);
+  const gap = num(1).minus(large.edge.soft(wide.times(0.35), wide.times(1.6)));
   // Second cracks run through some of the plates only, and are thin.
-  const hair = (1 - smooth(0.015, 0.075, small.edge)) * smooth(-0.15, 0.3, noise.fbm(x + 800, y, { across: 8, up: 8, octaves: 2 })) * 0.6;
-  const open = Math.max(gap, hair);
-  const curl = smooth(0.34, 0.06, large.edge) * 0.1;
-  const light = 1 + (large.id - 0.5) * 0.07 + clouds * 0.08 + grain * 0.06 + curl * 0.45;
-  const deep = 1 - open * 0.3;
-  return [r * light * deep, g * light * deep * (1 - open * 0.03), b * light * deep * (1 - open * 0.06), 0.72 + curl + (large.id - 0.5) * 0.07 + clouds * 0.05 + grain * 0.035 - open * 0.55];
-};
+  const hair = num(1).minus(small.edge.soft(0.015, 0.075)).times(noise.fbm(x.plus(800), y, { across: 8, up: 8, octaves: 2 }).soft(-0.15, 0.3)).times(0.6);
+  const open = gap.max(hair);
+  const curl = large.edge.soft(0.34, 0.06).times(0.1);
+  const light = large.id.minus(0.5).times(0.07).plus(1).plus(clouds.times(0.08)).plus(grain.times(0.06)).plus(curl.times(0.45));
+  const deep = num(1).minus(open.times(0.3));
+  return [r.times(light).times(deep), g.times(light).times(deep).times(num(1).minus(open.times(0.03))), b.times(light).times(deep).times(num(1).minus(open.times(0.06))), curl.plus(0.72).plus(large.id.minus(0.5).times(0.07)).plus(clouds.times(0.05)).plus(grain.times(0.035)).minus(open.times(0.55))];
+});
 
 const cinders = once(() => stoneBed({ sizes: [{ from: 6, to: 12, tries: 130 }, { from: 2.2, to: 5, tries: 1500 }], broken: 0.8, crowded: 0, seed: 23 }));
 /** Fine ash that settled in soft heaps, with some burnt crumbs in it. */

@@ -1,5 +1,6 @@
 import type { Pixel } from "../../../kit/draw.ts";
 import type { TextureSpec } from "../../../kit/texture.ts";
+import { drawing, noise } from "../../../kit/drawing.ts";
 
 const nothing = () => {};
 const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
@@ -30,29 +31,29 @@ export const stoneTexture = (veins: number, layers: number): TextureSpec => ({
 });
 
 /** Twisted straw. */
-const twist: Pixel = (x, y, noise, [r, g, b]) => {
-  const fibre = noise.fbm(x + y * 2, y, { across: 90, up: 12, octaves: 3 });
-  const strand = Math.abs(((((x * 6 + y * 24) / 1024) % 1) + 1) % 1 - 0.5) * 2;
-  const light = 0.92 + 0.12 * strand + fibre * 0.14 + noise.fbm(x, y, { across: 200, up: 200, octaves: 1 }) * 0.04;
-  return [r * light, g * light, b * light, 0.25 + strand * 0.45 + fibre * 0.18];
-};
+const twist = drawing(({ x, y, base: [r, g, b] }) => {
+  const fibre = noise.fbm(x.plus(y.times(2)), y, { across: 90, up: 12, octaves: 3 });
+  const strand = x.times(6).plus(y.times(24)).over(1024).rest(1).plus(1).rest(1).minus(0.5).abs().times(2);
+  const light = strand.times(0.12).plus(0.92).plus(fibre.times(0.14)).plus(noise.fbm(x, y, { across: 200, up: 200, octaves: 1 }).times(0.04));
+  return [r.times(light), g.times(light), b.times(light), strand.times(0.45).plus(0.25).plus(fibre.times(0.18))];
+});
 export const ropeTexture: TextureSpec = { metres: 0.4, reliefDepth: 0.005, pixel: twist, draw: nothing, relief: nothing };
 
 /** Galvanised steel that has gone dull. */
-const dull: Pixel = (x, y, noise, [r, g, b]) => {
+const dull = drawing(({ x, y, base: [r, g, b] }) => {
   const cloud = noise.fbm(x, y, { across: 7, up: 7, octaves: 4 });
   const fine = noise.fbm(x, y, { across: 110, up: 110, octaves: 2 });
-  const light = 1 + cloud * 0.1 + fine * 0.05;
-  return [r * light * (1 + cloud * 0.03), g * light, b * light, 0.5 + cloud * 0.12 + fine * 0.12];
-};
+  const light = cloud.times(0.1).plus(1).plus(fine.times(0.05));
+  return [r.times(light).times(cloud.times(0.03).plus(1)), g.times(light), b.times(light), cloud.times(0.12).plus(0.5).plus(fine.times(0.12))];
+});
 export const steelTexture: TextureSpec = { metres: 0.7, reliefDepth: 0.0012, pixel: dull, draw: nothing, relief: nothing };
 
 /** Wood without bark, silver from sun and water, with long open grain. */
-const drift: Pixel = (x, y, noise, [r, g, b]) => {
-  const sway = noise.fbm(x, y, { across: 5, up: 3, octaves: 2 }) * 14;
-  const grain = noise.fbm(x + sway, y, { across: 70, up: 5, octaves: 3 });
-  const crack = clamp((noise.ridged(x + sway, y, { across: 18, up: 2, octaves: 2 }) - 0.86) * 7);
-  const light = 1 + grain * 0.18 - crack * 0.35;
-  return [r * light, g * light, b * light, 0.6 + grain * 0.2 - crack * 0.45];
-};
+const drift = drawing(({ x, y, base: [r, g, b] }) => {
+  const sway = noise.fbm(x, y, { across: 5, up: 3, octaves: 2 }).times(14);
+  const grain = noise.fbm(x.plus(sway), y, { across: 70, up: 5, octaves: 3 });
+  const crack = noise.ridged(x.plus(sway), y, { across: 18, up: 2, octaves: 2 }).minus(0.86).times(7).clamp();
+  const light = grain.times(0.18).plus(1).minus(crack.times(0.35));
+  return [r.times(light), g.times(light), b.times(light), grain.times(0.2).plus(0.6).minus(crack.times(0.45))];
+});
 export const driftTexture: TextureSpec = { metres: 0.6, reliefDepth: 0.003, pixel: drift, draw: nothing, relief: nothing };

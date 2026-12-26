@@ -5,8 +5,8 @@
 import type { Pixel, TextureVars } from "./draw.ts";
 import type { TextureSpec } from "./texture.ts";
 
-export { castConcrete, leather, mouldedPlastic, wovenCloth } from "./material/made.ts";
-export { brushedMetal, castIron, hammeredSteel, paintedMetal, zincMetal } from "./material/metal.ts";
+export { castConcrete, fineMould, leather, mouldedPlastic, wovenCloth } from "./material/made.ts";
+export { brushedMetal, castIron, groundSteel, hammeredSteel, paintedMetal, zincMetal } from "./material/metal.ts";
 export { sawnWood } from "./material/wood.ts";
 
 const nothing = () => undefined;

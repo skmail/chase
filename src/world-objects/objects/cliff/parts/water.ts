@@ -1,10 +1,10 @@
 /** Water that comes over the top, falls along its bed and stands in a small pool at the foot. */
 import * as MATHS from "../../../maths/index.ts";
-import type { Pixel } from "../../../kit/draw.ts";
 import type { TextureSpec } from "../../../kit/texture.ts";
 import { clamp, cloud, mix, step } from "./noise.ts";
 import type { RunRock } from "./run.ts";
 import type { Bent } from "./skin.ts";
+import { drawing, noise } from "../../../kit/drawing.ts";
 
 const COLUMNS = 6;
 /** Height of the rock at a place, seen from above. */
@@ -93,14 +93,14 @@ export function waterOf(rock: RunRock, bent: Bent, width: number): MATHS.BufferG
 }
 
 /** Threads of falling water: they part and meet again, and none is a straight stripe. */
-const falling: Pixel = (x, y, noise, [r, g, b]) => {
-  const bend = noise.fbm(x, y, { across: 6, up: 2, octaves: 2 }) * 40;
-  const thread = noise.fbm(x + bend, y, { across: 26, up: 3, octaves: 3 });
-  const torn = noise.fbm(x + bend * 0.5, y, { across: 14, up: 9, octaves: 3 });
+const falling = drawing(({ x, y, base: [r, g, b] }) => {
+  const bend = noise.fbm(x, y, { across: 6, up: 2, octaves: 2 }).times(40);
+  const thread = noise.fbm(x.plus(bend), y, { across: 26, up: 3, octaves: 3 });
+  const torn = noise.fbm(x.plus(bend.times(0.5)), y, { across: 14, up: 9, octaves: 3 });
   const fine = noise.fbm(x, y, { across: 210, up: 70, octaves: 2 });
-  const white = clamp(0.4 + thread * 0.9 + torn * 0.6);
-  const light = 0.86 + white * 0.26 + fine * 0.03;
-  return [r * light, g * light, b * light, 0.45 + thread * 0.25 + torn * 0.15 + fine * 0.012];
-};
+  const white = thread.times(0.9).plus(0.4).plus(torn.times(0.6)).clamp();
+  const light = white.times(0.26).plus(0.86).plus(fine.times(0.03));
+  return [r.times(light), g.times(light), b.times(light), thread.times(0.25).plus(0.45).plus(torn.times(0.15)).plus(fine.times(0.012))];
+});
 const nothing = () => undefined;
 export const waterTexture: TextureSpec = { metres: 2, reliefDepth: 0.02, pixel: falling, draw: nothing, relief: nothing, tuning: { wear: 0.1, gaps: 0.15 } };

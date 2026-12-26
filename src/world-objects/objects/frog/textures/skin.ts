@@ -1,6 +1,7 @@
 /** The skin of a frog: smooth and wet, grained, or with warts. Colours come from the corners of the mesh. */
 import type { Pixel } from "../../../kit/draw.ts";
 import { Known } from "../../../kit/known.ts";
+import { drawing, noise } from "../../../kit/drawing.ts";
 
 export const SKINS = ["smooth", "grained", "bumpy"] as const;
 const rise = (a: number, b: number, t: number): number => {
@@ -40,7 +41,7 @@ export const frogPixel: Pixel = (x, y, noise, [r, g, b], vars) => {
   return [r * light, g * light, b * light, Math.min(Math.max(0.3 + cloud * 0.11 + amount * 0.22 * small + grain * 0.42 * large + fine * 0.04, 0.02), 0.98)];
 };
 /** Wet and even: eyes, webs and the sac. */
-export const wetPixel: Pixel = (x, y, noise, [r, g, b]) => {
-  const light = 1 + noise.fbm(x, y, { across: 14, up: 14, octaves: 3 }) * 0.05;
-  return [r * light, g * light, b * light, 0.5 + noise.fbm(x, y, { across: 40, up: 40, octaves: 2 }) * 0.08];
-};
+export const wetPixel = drawing(({ x, y, base: [r, g, b] }) => {
+  const light = noise.fbm(x, y, { across: 14, up: 14, octaves: 3 }).times(0.05).plus(1);
+  return [r.times(light), g.times(light), b.times(light), noise.fbm(x, y, { across: 40, up: 40, octaves: 2 }).times(0.08).plus(0.5)];
+});

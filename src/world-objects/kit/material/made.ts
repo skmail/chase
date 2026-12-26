@@ -1,6 +1,7 @@
 /** Leather, plastic, concrete and woven cloth, by their own structure. */
 import { UNITS, type Pixel } from "../draw.ts";
 import { clamp, count, MOST_CELLS, setting, step } from "./shapes.ts";
+import { drawing, noise } from "../drawing.ts";
 
 /** Skin has small plates with creases between them, larger folds where it bends, and pores. `size`: plates in a metre, `worn` 0 to 1. */
 export const leather: Pixel = (x, y, noise, base, vars) => {
@@ -62,3 +63,13 @@ export const wovenCloth: Pixel = (x, y, noise, base, vars) => {
   const tone = 0.82 + over * 0.2 + (isUp ? 0.03 : -0.03) + thick * 0.22 + hair * 0.05 + wide * 0.07;
   return [base[0] * tone, base[1] * tone, base[2] * tone, clamp(0.4 + over * 0.26 + thick * 0.1 + hair * 0.04)];
 };
+
+/** Plastic and rubber out of a mould: a very fine, even grain, a little shine lost where a hand held it, and grey scuffs. */
+export const fineMould = drawing(({ x, y, base, setting }) => {
+  const [grain, worn] = [setting("grain", 0.6), setting("worn", 0.2)];
+  const fine = noise.fbm(x, y, { across: 210, up: 210, octaves: 2 });
+  const slow = noise.fbm(x, y, { across: 2, up: 2, octaves: 2 });
+  const scuff = noise.fbm(x.plus(y.times(0.35)), y, { across: 7, up: 110, octaves: 2 }).soft(0.3, 0.6).times(slow.plus(noise.fbm(x, y, { across: 5, up: 5, octaves: 2 }).times(0.6)).soft(0.1, 0.55)).times(worn);
+  const tone = fine.times(0.012).times(grain).plus(1).plus(slow.times(0.02));
+  return [base[0].times(tone).plus(scuff.times(40)), base[1].times(tone).plus(scuff.times(40)), base[2].times(tone).plus(scuff.times(40)), slow.times(0.1).plus(0.55).plus(fine.times(0.045).times(grain)).minus(scuff.times(0.06))];
+});

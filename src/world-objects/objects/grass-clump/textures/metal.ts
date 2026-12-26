@@ -1,15 +1,16 @@
-import type { Draw, Pixel } from "../../../kit/draw.ts";
+import type { Draw } from "../../../kit/draw.ts";
+import { drawing, noise, num, type Num } from "../../../kit/drawing.ts";
 
 /** Dull metal that lies in wet grass: brushed, with stains that start in pits. */
-export const metalPixel: Pixel = (x, y, noise, base) => {
+export const metalPixel = drawing(({ x, y, base }) => {
   const cloud = noise.fbm(x, y, { across: 4, up: 4, octaves: 4 });
   const brush = noise.fbm(x, y, { across: 8, up: 170, octaves: 2 });
   const grain = noise.fbm(x, y, { across: 120, up: 120, octaves: 2 });
-  const rust = Math.min(Math.max(0, noise.fbm(x, y, { across: 9, up: 9, octaves: 5 }) - 0.2) * 2.6, 0.75);
-  const light = 1 + cloud * 0.25 + brush * 0.2 + grain * 0.1;
-  const mixed = (own: number, stain: number) => own * light * (1 - rust) + stain * (0.8 + grain * 0.5) * rust;
-  return [mixed(base[0], 116), mixed(base[1], 74), mixed(base[2], 44), Math.min(Math.max(0.55 + brush * 0.12 - rust * 0.25 + grain * rust * 0.5, 0), 1)];
-};
+  const rust = noise.fbm(x, y, { across: 9, up: 9, octaves: 5 }).minus(0.2).max(0).times(2.6).min(0.75);
+  const light = cloud.times(0.25).plus(1).plus(brush.times(0.2)).plus(grain.times(0.1));
+  const mixed = (own: Num, stain: number) => own.times(light).times(num(1).minus(rust)).plus(grain.times(0.5).plus(0.8).times(stain).times(rust));
+  return [mixed(base[0], 116), mixed(base[1], 74), mixed(base[2], 44), brush.times(0.12).plus(0.55).minus(rust.times(0.25)).plus(grain.times(rust).times(0.5)).clamp()];
+});
 export const metalDraw: Draw = (ctx, rng) => {
   for (let i = 0; i < 40; i++) {
     ctx.strokeStyle = `rgba(235,235,225,${rng.range(0.1, 0.35)})`;

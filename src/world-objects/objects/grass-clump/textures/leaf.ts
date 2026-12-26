@@ -1,4 +1,5 @@
-import type { Draw, Pixel } from "../../../kit/draw.ts";
+import type { Draw } from "../../../kit/draw.ts";
+import { drawing, noise, num } from "../../../kit/drawing.ts";
 
 /** One tile shows this many blades side by side, each with its own middle vein. */
 export const LANES = 6;
@@ -6,33 +7,28 @@ export const LANE_METRES = 0.016;
 export const LEAF_METRES = LANES * LANE_METRES;
 
 /** Parallel veins, a pale middle vein and slow changes of tone along the leaf. `dry` turns it into bleached straw. */
-export const leafPixel: Pixel = (x, y, noise, base, vars) => {
-  const dry = Number(vars["dry"]);
-  const lane = (x / 1024) * 6;
-  const t = lane - Math.floor(lane) - 0.5;
-  const drift = noise.fbm(x, y, { across: 6, up: 5, octaves: 2 }) * 0.012 * (1 + dry * 2);
-  const rib = Math.exp(-(((t + drift * 0.4) / 0.035) ** 2));
-  const shoulder = Math.exp(-(((Math.abs(t + drift * 0.4) - 0.06) / 0.03) ** 2));
-  const phase = (t + drift) * Math.PI * 2;
-  const vein = 0.5 + 0.5 * Math.cos(phase * 20);
-  const strong = Math.pow(0.5 + 0.5 * Math.cos(phase * 5), 6);
+export const leafPixel = drawing(({ x, y, base, setting }) => {
+  const dry = setting("dry");
+  const lane = x.over(1024).times(6);
+  const t = lane.minus(lane.floor()).minus(0.5);
+  const drift = noise.fbm(x, y, { across: 6, up: 5, octaves: 2 }).times(0.012).times(dry.times(2).plus(1));
+  const rib = t.plus(drift.times(0.4)).over(0.035).pow(2).times(-1).exp();
+  const shoulder = t.plus(drift.times(0.4)).abs().minus(0.06).over(0.03).pow(2).times(-1).exp();
+  const phase = t.plus(drift).times(Math.PI).times(2);
+  const vein = phase.times(20).cos().times(0.5).plus(0.5);
+  const strong = phase.times(5).cos().times(0.5).plus(0.5).pow(6);
   const cloud = noise.fbm(x, y, { across: 12, up: 4, octaves: 3 });
   const fibre = noise.fbm(x, y, { across: 160, up: 10, octaves: 2 });
   const grain = noise.fbm(x, y, { across: 150, up: 90, octaves: 2 });
   // Cells between the veins let light through in short dashes.
-  const dash = noise.fbm(x, y, { across: 120, up: 34, octaves: 1 }) * (1 - vein);
-  const stain = Math.max(0, noise.fbm(x, y, { across: 14, up: 9, octaves: 4 }) - (0.34 - dry * 0.2)) * (1.5 + dry * 1.6);
-  const light = 1 + (vein - 0.5) * 0.24 + strong * 0.16 + rib * 0.42 - shoulder * 0.12 + cloud * 0.3 + fibre * 0.2 * (1 + dry) + grain * 0.12 + dash * 0.16;
-  const yellow = Math.max(0, cloud) * 0.3 * (1 - dry) + rib * 0.2;
-  const brown = Math.min(stain, 0.7);
-  const height = 0.42 + vein * 0.16 + strong * 0.12 - rib * 0.3 + shoulder * 0.16 + fibre * 0.14 * (1 + dry) + grain * 0.05 + cloud * 0.05;
-  return [
-    base[0] * light * (1 + yellow) * (1 - brown * 0.25) + brown * 26,
-    base[1] * light * (1 + yellow * 0.3) * (1 - brown * 0.5),
-    base[2] * light * (1 - yellow * 0.3) * (1 - brown * 0.6),
-    Math.min(Math.max(height, 0), 1),
-  ];
-};
+  const dash = noise.fbm(x, y, { across: 120, up: 34, octaves: 1 }).times(num(1).minus(vein));
+  const stain = noise.fbm(x, y, { across: 14, up: 9, octaves: 4 }).minus(num(0.34).minus(dry.times(0.2))).max(0).times(dry.times(1.6).plus(1.5));
+  const light = vein.minus(0.5).times(0.24).plus(1).plus(strong.times(0.16)).plus(rib.times(0.42)).minus(shoulder.times(0.12)).plus(cloud.times(0.3)).plus(fibre.times(0.2).times(dry.plus(1))).plus(grain.times(0.12)).plus(dash.times(0.16));
+  const yellow = cloud.max(0).times(0.3).times(num(1).minus(dry)).plus(rib.times(0.2));
+  const brown = stain.min(0.7);
+  const height = vein.times(0.16).plus(0.42).plus(strong.times(0.12)).minus(rib.times(0.3)).plus(shoulder.times(0.16)).plus(fibre.times(0.14).times(dry.plus(1))).plus(grain.times(0.05)).plus(cloud.times(0.05));
+  return [base[0].times(light).times(yellow.plus(1)).times(num(1).minus(brown.times(0.25))).plus(brown.times(26)), base[1].times(light).times(yellow.times(0.3).plus(1)).times(num(1).minus(brown.times(0.5))), base[2].times(light).times(num(1).minus(yellow.times(0.3))).times(num(1).minus(brown.times(0.6))), height.clamp()];
+});
 
 /** Rust and bites: small long spots that follow the veins. */
 export const leafDraw: Draw = (ctx, rng, vars) => {

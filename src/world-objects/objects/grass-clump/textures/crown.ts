@@ -1,22 +1,18 @@
-import type { Draw, Pixel } from "../../../kit/draw.ts";
+import type { Draw } from "../../../kit/draw.ts";
+import { drawing, noise } from "../../../kit/drawing.ts";
 
 /** Rotted sheaths and soil that the roots hold together. */
-export const crownPixel: Pixel = (x, y, noise, base) => {
-  const bend = noise.fbm(x, y, { across: 4, up: 4, octaves: 2 }) * 70;
-  const fibres = noise.ridged(x + bend, y, { across: 26, up: 5, octaves: 3 });
-  const crossing = noise.ridged(x, y + bend, { across: 7, up: 22, octaves: 2 });
-  const crumbs = noise.cells(x + bend * 0.4, y, 34, 34);
+export const crownPixel = drawing(({ x, y, base }) => {
+  const bend = noise.fbm(x, y, { across: 4, up: 4, octaves: 2 }).times(70);
+  const fibres = noise.ridged(x.plus(bend), y, { across: 26, up: 5, octaves: 3 });
+  const crossing = noise.ridged(x, y.plus(bend), { across: 7, up: 22, octaves: 2 });
+  const crumbs = noise.cells(x.plus(bend.times(0.4)), y, 34, 34);
   const cloud = noise.fbm(x, y, { across: 5, up: 5, octaves: 4 });
   const grain = noise.fbm(x, y, { across: 140, up: 140, octaves: 2 });
-  const straw = Math.max(0, Math.max(fibres, crossing * 0.95) - 0.62) * 2.2;
-  const light = 0.72 + cloud * 0.4 + (crumbs.id - 0.5) * 0.24 + grain * 0.2 + straw * 0.8;
-  return [
-    base[0] * light + straw * 22,
-    base[1] * light + straw * 15,
-    base[2] * light + straw * 4,
-    Math.min(Math.max(0.25 + straw * 0.5 + Math.min(crumbs.edge, 0.4) * 0.45 + cloud * 0.12 + grain * 0.06, 0), 1),
-  ];
-};
+  const straw = fibres.max(crossing.times(0.95)).minus(0.62).max(0).times(2.2);
+  const light = cloud.times(0.4).plus(0.72).plus(crumbs.id.minus(0.5).times(0.24)).plus(grain.times(0.2)).plus(straw.times(0.8));
+  return [base[0].times(light).plus(straw.times(22)), base[1].times(light).plus(straw.times(15)), base[2].times(light).plus(straw.times(4)), straw.times(0.5).plus(0.25).plus(crumbs.edge.min(0.4).times(0.45)).plus(cloud.times(0.12)).plus(grain.times(0.06)).clamp()];
+});
 const strands = (light: boolean): Draw => (ctx, rng) => {
   for (let i = 0; i < 120; i++) {
     const [x, y, turn, reach] = [rng.range(0, 1024), rng.range(0, 1024), rng.range(-0.7, 0.7), rng.range(40, 170)];
