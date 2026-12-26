@@ -67,6 +67,12 @@ export const LION: Build = {
   legs: { front: { bulge: 1, follow: 0.55, fold: 0.1 }, hind: { bulge: -1, follow: 0.75, fold: 1.6 } },
 };
 
+/** Smaller and lighter than the male, and faster on her feet. */
+export const LIONESS: Build = {
+  ...LION, nose: 1.2, rump: 0.76, stride: 4.35,
+  narrow: { front: 0.066, hind: 0.075 }, lift: { front: 0.19, hind: 0.15 }, toe: { ahead: 0.115, down: 0.079 }, low: 0.125, bob: 0.045,
+};
+
 /** Light: high bounds on thin straight legs, and an even back. */
 export const GAZELLE: Build = {
   middle: -0.3, nose: 1.05, rump: 0.43,

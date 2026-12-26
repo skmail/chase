@@ -10,13 +10,13 @@ import { flowAt } from '../world/forms.ts';
 import { sharesAt } from '../world/worlds.ts';
 import { ChunkRing } from './chunk-ring.ts';
 import type { GroundPictures } from './ground-pictures.ts';
-import { BODIES, MAP_ROWS, SLOTS } from './world.wgsl.ts';
+import { BODIES, BODY, MAP_ROWS, SLOTS } from './world.wgsl.ts';
 
 const WIDE = COLUMNS + 1;
 const WORLD_FLOATS = 4 + SLOTS * 4 + BODIES * 4;
 /** Balls of the trunk of an animal: the bone, and the radius in metres. The feet follow after them. */
-const TRUNK = { lion: [['pelvis', 0.3], ['chest', 0.33]], gazelle: [['pelvis', 0.19], ['chest', 0.19]] } as const;
-const FOOT = { lion: 0.1, gazelle: 0.045 } as const;
+const TRUNK = { lion: [['pelvis', 0.3], ['chest', 0.33]], lioness: [['pelvis', 0.27], ['chest', 0.29]], gazelle: [['pelvis', 0.19], ['chest', 0.19]] } as const;
+const FOOT = { lion: 0.1, lioness: 0.09, gazelle: 0.045 } as const;
 
 export function worldLayout(device: GPUDevice): GPUBindGroupLayout {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
@@ -92,7 +92,7 @@ export class LandView {
   }
 
   /** The numbers of this frame. */
-  see({ position: [x, y, z] }: Camera, { lion, gazelle }: Chase, seconds: number): void {
+  see({ position: [x, y, z] }: Camera, { lion, lioness, gazelle }: Chase, seconds: number): void {
     const { numbers, ring } = this;
     // 64-bit numbers: the rest within the maps is exact, however long the chase runs.
     const s = -z;
@@ -110,7 +110,8 @@ export class LandView {
       numbers[o + 3] = isThere ? 1 : 0;
     }
     this.putBodies(0, 'lion', lion, z);
-    this.putBodies(BODIES / 2, 'gazelle', gazelle, z);
+    this.putBodies(BODY, 'gazelle', gazelle, z);
+    this.putBodies(BODY * 2, 'lioness', lioness, z);
     this.device.queue.writeBuffer(this.buffer, 0, numbers);
   }
 

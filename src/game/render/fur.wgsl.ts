@@ -24,7 +24,7 @@ struct Hair {
 }
 
 /** How long the fur is, in metres. rest is against the nose and the mouth. */
-fn furLong(rest: vec3f, at: vec3f) -> f32 {
+fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   let isHead = smoothstep(-0.4, -0.3, rest.x);
   // Bare: the nose, the lips and the edges of the eyes.
   let nose = smoothstep(0.03, 0.075, length((rest - vec3f(-0.012, 0.083, 0.0)) * vec3f(0.7, 1.0, 0.8)));
@@ -32,7 +32,7 @@ fn furLong(rest: vec3f, at: vec3f) -> f32 {
   let lips = smoothstep(0.004, 0.02, abs(rest.y));
   let cheek = smoothstep(-0.11, -0.25, rest.x) * smoothstep(0.07, 0.15, rest.z + 0.4 * smoothstep(0.05, -0.05, rest.y));
   let crown = smoothstep(-0.2, -0.3, rest.x) * smoothstep(0.25, 0.32, rest.y);
-  let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + 0.034 * cheek + 0.02 * crown) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
+  let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + mix(0.007, 0.034, mane) * cheek + 0.02 * crown * mane) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
   return mix(0.009, head, isHead);
 }
 
@@ -43,7 +43,7 @@ fn furLong(rest: vec3f, at: vec3f) -> f32 {
   let face = faceOf(actor);
   let still = faced(first, actor, false);
   let rest = restOf(first.position, actor, false);
-  let long = furLong(rest, mirrored(faceSpace(first.position, face))) * face.joint.w;
+  let long = furLong(rest, mirrored(faceSpace(first.position, face)), face.mane) * face.joint.w;
   // It is combed from the nose to the back and a little down.
   let comb = vec3f(-1.0, -0.35, 0.0);
   let flat_ = comb - first.normal * dot(comb, first.normal);

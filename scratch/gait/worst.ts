@@ -7,7 +7,7 @@ import { obstacleOf } from '../../src/game/world/obstacles.ts';
 import { wayX } from '../../src/game/world/land.ts';
 const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
 const bones = (id: string) => { const w = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(w.subarray(4, 4 + w.readUInt32LE(0)).toString()).rig.skeleton; };
-const chase = new Chase({ lion: bones('lion'), gazelle: bones('gazelle') }, { wayX, height: () => 0 });
+const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: () => 0 });
 for (const who of ['lion', 'gazelle'] as const) { const r = chase[who]; const out = new Float32Array(r.pose.bones.length * 12);
   const { ahead, down } = r.build.toe;
   for (const leg of LEGS) { const b = r.pose.find(leg + 'Foot'), at = r.pose.bones[b].at; let first: number[] | null = null; const w = { slideS: [0, 0], slideX: [0, 0], high: [0, 0], low: [0, 0] } as Record<string, number[]>;

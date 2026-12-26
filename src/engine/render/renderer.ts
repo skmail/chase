@@ -1,6 +1,6 @@
 import { VIEW_FLOATS, type Camera } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { CASCADES, SCENE_DEPTH, SCENE_SAMPLES, SHADOW_DEPTH, type Drawing } from './drawing.ts';
+import { CASCADES, SCENE_CLEAR, SCENE_DEPTH, SCENE_SAMPLES, SHADOW_DEPTH, type Drawing } from './drawing.ts';
 import { LOOK_FLOATS } from './look.ts';
 import { Lens, makeLensPipelines, type LensPipelines } from './lens.ts';
 import { SKY_WGSL } from './sky.wgsl.ts';
@@ -99,7 +99,7 @@ export class Renderer {
   private wanted: [width: number, height: number];
   // Made once and changed in place, so that a frame allocates no descriptors.
   // The samples live only inside the pass: it keeps their average.
-  private readonly sceneTarget: GPURenderPassColorAttachment = { view: undefined as unknown as GPUTextureView, loadOp: 'clear', storeOp: 'discard' };
+  private readonly sceneTarget: GPURenderPassColorAttachment = { view: undefined as unknown as GPUTextureView, clearValue: SCENE_CLEAR, loadOp: 'clear', storeOp: 'discard' };
   private readonly depthTarget: GPURenderPassDepthStencilAttachment = { view: undefined as unknown as GPUTextureView, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' };
   private readonly screenTarget: GPURenderPassColorAttachment = { view: undefined as unknown as GPUTextureView, loadOp: 'clear', storeOp: 'store' };
   private readonly scenePass: GPURenderPassDescriptor = { label: 'scene', colorAttachments: [this.sceneTarget], depthStencilAttachment: this.depthTarget };

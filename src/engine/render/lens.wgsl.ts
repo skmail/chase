@@ -14,7 +14,7 @@ struct Lens {
   moved: vec3f, open: f32,
   // Everything between these two distances is sharp. The height of still water relative to the camera.
   near: f32, far: f32, water: f32,
-  movers: array<Mover, 2>,
+  movers: array<Mover, 3>,
 }
 
 /** Along a pixel, for each metre straight ahead. */
@@ -187,7 +187,7 @@ export const OUTPUT_WGSL = /* wgsl */ `${FRAME_WGSL}${LENS_WGSL}
 fn moveOf(screen: vec2f, ahead: f32) -> vec2f {
   let place = rayOf(screen) * ahead;
   var moved = lens.moved;
-  for (var k = 0u; k < 2u; k++) {
+  for (var k = 0u; k < 3u; k++) {
     let mover = lens.movers[k];
     let inside = smoothstep(mover.place.w, mover.place.w * 0.8, length(place - mover.place.xyz)) * smoothstep(0.02, 0.12, place.y - mover.moved.w);
     moved -= mover.moved.xyz * inside;

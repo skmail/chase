@@ -6,7 +6,7 @@ import { LEGS } from '../../src/game/chase/build.ts';
 import { wayX } from '../../src/game/world/land.ts';
 const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
 const bones = (id: string) => { const w = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(w.subarray(4, 4 + w.readUInt32LE(0)).toString()).rig.skeleton; };
-const chase = new Chase({ lion: bones('lion'), gazelle: bones('gazelle') }, { wayX, height: () => 0 });
+const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: () => 0 });
 for (const who of ['lion', 'gazelle'] as const) {
   const runner = chase[who];
   const where: Record<string, Record<string, number>> = {}; const missed: Record<string, number[]> = {}; let lean = 0, back = 0; let vs = [99, 0]; let last = NaN; let lastJ: Float64Array | null = null; const jumps: Record<string, number> = {};

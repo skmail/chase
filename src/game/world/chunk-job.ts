@@ -6,6 +6,7 @@ import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
 import { clamp, Dice, noise, smooth } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP, sideOf } from './obstacles.ts';
+import { clearedAt } from '../chase/relay.ts';
 import { COVER, sneakAt } from '../chase/story.ts';
 import { hasPerch, perchOf, PERCH_SINK } from './perches.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
@@ -200,6 +201,7 @@ function plantObstacles(planter: Planter, chunk: number): void {
     for (let s = 48; s < 96; s += 3) planter.take(s, sneakAt(s), 1.7);
     for (const { id, s, d, size } of COVER) planter.put({ id, s, d, size, turn: s, sink: 0.12, lies: false, shade: id === 'fern' ? 0.5 : 1.4, own: 0.5 });
   }
+  for (const { s, d } of clearedAt(chunk * CHUNK, (chunk + 1) * CHUNK)) planter.take(s, d, 1.6);
   for (let index = Math.max(near - 2, 1); index <= near + 2; index++) {
     const { s, d, id, scale, turn } = obstacleOf(index);
     if (hasPerch(index)) {

@@ -64,8 +64,8 @@ const twitch = (seconds: number, every: number, late: number): number => {
 
 export const calmMood = (): Mood => ({ blink: 0, squint: 0, aside: 0, up: 0, jaw: 0, snarl: 0, brow: 0, flare: 0, earRight: 0, earLeft: 0, flat: 0 });
 
-/** The face of the lion at a moment. `runs`: how much it is in the chase already, `phase` of its stride, and the metres to the gazelle. */
-export function setMood(mood: Mood, { seconds, runs, phase, gap }: { seconds: number; runs: number; phase: number; gap: number }): void {
+/** The face of the lion at a moment. `runs`: how much it is in the chase already, `phase` of its stride, the metres to the gazelle, and how tired it is. */
+export function setMood(mood: Mood, { seconds, runs, phase, gap, weary }: { seconds: number; runs: number; phase: number; gap: number; weary: number }): void {
   const breath = Math.sin(seconds * 2.3) * 0.5 + 0.5;
   // In a gallop each stride is one breath: the body presses the air out.
   const pant = Math.sin(phase * Math.PI * 2) * 0.5 + 0.5;
@@ -79,12 +79,12 @@ export function setMood(mood: Mood, { seconds, runs, phase, gap }: { seconds: nu
   const small = 0.025 * Math.sin(Math.floor(seconds * 1.7) * 12.9);
   mood.aside = still * (follow(ASIDE, EYES, seconds) - headAside(seconds)) + small;
   mood.up = still * (follow(UP, EYES, seconds) - headUp(seconds)) + small * 0.5;
-  mood.squint = still * follow(SQUINT, 0.35, seconds) + runs * (0.35 + 0.3 * near);
-  mood.brow = still * follow(BROW, 0.4, seconds) + runs * (0.7 + 0.3 * near);
-  mood.snarl = still * follow(SNARL, 0.3, seconds) + runs * (0.15 + 0.85 * near);
-  mood.jaw = still * follow(JAW, 0.55, seconds) * (0.85 + 0.15 * breath) + runs * (0.22 + 0.2 * pant + 0.5 * near);
+  mood.squint = still * follow(SQUINT, 0.35, seconds) + runs * (0.35 + 0.3 * near + 0.3 * weary);
+  mood.brow = still * follow(BROW, 0.4, seconds) + runs * (0.7 + 0.3 * near) * (1 - 0.8 * weary);
+  mood.snarl = still * follow(SNARL, 0.3, seconds) + runs * (0.15 + 0.85 * near) * (1 - weary);
+  mood.jaw = still * follow(JAW, 0.55, seconds) * (0.85 + 0.15 * breath) + runs * (0.22 + 0.2 * pant + 0.5 * near * (1 - weary)) + weary * (0.3 + 0.18 * pant);
   mood.flare = still * breath + runs * pant;
-  mood.earRight = still * (follow(EAR_RIGHT, 0.22, seconds) + twitch(seconds, 6.1, 0.4));
-  mood.earLeft = still * (follow(EAR_LEFT, 0.22, seconds) + twitch(seconds, 7.7, 3));
-  mood.flat = still * follow(FLAT, 0.4, seconds) + runs * (0.6 + 0.4 * near);
+  mood.earRight = still * (follow(EAR_RIGHT, 0.22, seconds) + twitch(seconds, 6.1, 0.4)) + weary * 0.6;
+  mood.earLeft = still * (follow(EAR_LEFT, 0.22, seconds) + twitch(seconds, 7.7, 3)) + weary * 0.6;
+  mood.flat = still * follow(FLAT, 0.4, seconds) + runs * (0.6 + 0.4 * near) * (1 - 0.5 * weary);
 }

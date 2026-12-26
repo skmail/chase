@@ -1,7 +1,6 @@
 import { LEGS, type Build, type LegName } from '../chase/build.ts';
-import { placeOf } from '../chase/chase.ts';
+import { placeOf, type AnimalName } from '../chase/chase.ts';
 import { Rhythm } from '../chase/rhythm.ts';
-import type { Who } from '../chase/story.ts';
 
 /** A foot that comes down. s: metres along the way. at: the second of the chase. */
 export interface Footfall { leg: LegName; s: number; at: number; /** Metres that the leap before it was high, only for the first front foot after it. */ leapt: number }
@@ -12,35 +11,40 @@ const LANDING = 7;
 const HIGH = 0.25;
 /** Seconds in which a stride is even. */
 const PART = 1 / 60;
+/** Metres in such a part: nothing runs faster. */
+const FARTHEST = 1;
+const parts = (from: number, to: number): number => Math.max(Math.ceil((to - from) / PART), 1);
 
 /**
  * Knows when each foot will come down, before it does. The chase is a pure function of time, so a sound can be planned to the exact moment and
  * does not wait for a picture.
  */
 export class Footfalls {
-  private readonly who: Who;
+  private readonly who: AnimalName;
   private readonly rhythm: Rhythm;
   private readonly runsFrom: number;
   /** The place of the last leap that was landed. */
   private landed = 0;
 
   /** `runsFrom`: metres of the way before which these feet do not run. */
-  constructor(who: Who, build: Build, runsFrom = 0) {
+  constructor(who: AnimalName, build: Build, runsFrom = 0) {
     this.runsFrom = runsFrom;
     this.who = who;
-    this.rhythm = new Rhythm(who, build);
+    this.rhythm = new Rhythm(who === 'gazelle' ? who : 'lion', build);
   }
 
   /** Gives each foot that comes down after `from` and until `to`, in seconds. */
   between(from: number, to: number, heard: (fall: Footfall) => void): void {
     // The stride is not even in a leap, so a long time goes in small parts.
-    const parts = Math.max(Math.ceil((to - from) / PART), 1);
-    for (let k = 0; k < parts; k++) this.within(from + ((to - from) * k) / parts, from + ((to - from) * (k + 1)) / parts, heard);
+    const count = parts(from, to);
+    for (let k = 0; k < count; k++) this.within(from + ((to - from) * k) / count, from + ((to - from) * (k + 1)) / count, heard);
   }
 
   private within(from: number, to: number, heard: (fall: Footfall) => void): void {
     const { rhythm } = this;
     const [start, end] = [placeOf(this.who, from), placeOf(this.who, to)];
+    // Out of the picture a hunter goes ahead to its next hiding place: nobody hears that.
+    if (Math.abs(end - start) > FARTHEST * parts(from, to)) return;
     rhythm.at(end);
     const [before, after] = [rhythm.strides(start), rhythm.strides(end)];
     for (const leg of LEGS) {

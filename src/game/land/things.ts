@@ -1,5 +1,5 @@
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
-import { CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
+import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import type { BakedObject } from '../objects/baked-file.ts';
 import { CATALOGUE, type ObjectId } from '../objects/catalogue.ts';
 import type { PackedPart } from '../render/packed-object.ts';
@@ -36,7 +36,7 @@ export async function makeThingPipelines(device: GPUDevice, layouts: { frame: GP
   const layout = device.createPipelineLayout({ label: 'things', bindGroupLayouts: [frame, packed, lists, world] });
   const make = (style: Style, isShadow: boolean) => {
     const isLeaf = style === 'leaf';
-    const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [{ format: SCENE_FORMAT }], ...(!isShadow && { constants: { hasPattern: Number(style === 'patterned') } }) };
+    const fragment = { module, entryPoint: isShadow ? 'leafShadow' : isLeaf ? 'leaf' : 'solid', targets: isShadow ? [] : [isLeaf ? COVERED : { format: SCENE_FORMAT }], ...(!isShadow && { constants: { hasPattern: Number(style === 'patterned') } }) };
     return device.createRenderPipelineAsync({
       label: `${style} things${isShadow ? ' shadow' : ''}`, layout,
       vertex: { module, entryPoint: isLeaf ? 'leafCorner' : 'solidCorner' },

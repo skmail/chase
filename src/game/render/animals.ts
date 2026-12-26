@@ -1,6 +1,6 @@
 import { BONE_FLOATS, type Pose } from '../../engine/animation/skeleton.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
-import { CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
+import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { ANIMALS_WGSL } from './animals.wgsl.ts';
 import { ACTOR_BONES, FACE_BONE } from './hair.wgsl.ts';
 import { LAYERS } from './fur.wgsl.ts';
@@ -23,14 +23,14 @@ export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, wo
   const make = (label: string, entryPoint: 'skin' | 'eye' | 'hair', hasPattern: boolean) => device.createRenderPipelineAsync({
     label, layout,
     vertex: { module, entryPoint: entryPoint === 'eye' ? 'eyeCorner' : 'corner' },
-    fragment: { module, entryPoint, constants: { hasPattern: Number(hasPattern) }, targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint, constants: { hasPattern: Number(hasPattern) }, targets: [entryPoint === 'hair' ? COVERED : { format: SCENE_FORMAT }] },
     primitive: { cullMode: entryPoint === 'hair' ? 'none' : 'back' },
     depthStencil: SOLID,
     multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: entryPoint === 'hair' },
   });
   const fur = device.createRenderPipelineAsync({
     label: 'animal short fur', layout, vertex: { module, entryPoint: 'furCorner' },
-    fragment: { module, entryPoint: 'fur', constants: { hasPattern: 0 }, targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint: 'fur', constants: { hasPattern: 0 }, targets: [COVERED] },
     primitive: { cullMode: 'back' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: true },
   });
   const mouth = device.createRenderPipelineAsync({

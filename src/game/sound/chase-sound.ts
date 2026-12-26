@@ -1,7 +1,7 @@
 import type { AudioOut, SoundPlace } from '../../engine/audio/audio-out.ts';
 import type { EchoInput } from '../../engine/audio/echo.ts';
 import type { Camera } from '../../engine/camera/camera.ts';
-import { GAZELLE, LION } from '../chase/build.ts';
+import { GAZELLE, LION, LIONESS } from '../chase/build.ts';
 import type { Chase } from '../chase/chase.ts';
 import { CHARGE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
@@ -79,6 +79,7 @@ export class ChaseSound {
   private readonly beds: readonly (readonly [name: BedName, level: AudioParam])[];
   private readonly echoes: readonly AudioParam[];
   private readonly lion: Tread;
+  private readonly lioness: Tread;
   private readonly gazelle: Tread;
   /** The lion while it creeps, until it breaks out. */
   private readonly stalk = new Footfalls('lion', stalkOf(LION));
@@ -89,6 +90,11 @@ export class ChaseSound {
   /** Seconds of a picture, as a calm mean. */
   private picture = 1 / 60;
   private gap = 0;
+  /** The lion that is behind the gazelle now, and how tired it is. */
+  private hunter: Tread;
+  private weary = 0;
+  /** How much the hunter creeps: a fresh lion roars when it stops doing that. */
+  private readonly crept = { lion: 0, lioness: 0 };
   /** The part of its speed that the lion has: a creeping lion makes almost no sound in the grass. */
   private pace = 1;
   private cell = Number.NaN;
@@ -101,7 +107,9 @@ export class ChaseSound {
     this.beds = BEDS.map((name) => [name, out.addBed(files[name])] as const);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
     this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, RUNS_FROM.lion), take: 'paws', gain: 0.34, mouth: { x: 0, y: 0, s: 0 } };
+    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS), take: 'paws', gain: 0.3, mouth: { x: 0, y: 0, s: 0 } };
     this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, RUNS_FROM.gazelle), take: 'hooves', gain: 0.24, mouth: { x: 0, y: 0, s: 0 } };
+    this.hunter = this.lion;
   }
 
   /** After the picture of this moment is set. */
@@ -113,13 +121,23 @@ export class ChaseSound {
     else this.picture += (passed - this.picture) * 0.1;
     sharesAt(chase.s, this.shares);
     this.out.hear(camera);
-    this.pace = 0.12 + 0.88 * chase.pace;
-    this.setBeds(chase.lion);
-    for (const tread of [this.lion, this.gazelle]) this.setMouth(tread);
+    this.pace = 0.12 + 0.88 * chase.hunter.pace;
+    this.setBeds(chase.hunter.run);
+    this.hunter = chase.hunter.run === chase.lion ? this.lion : this.lioness;
+    this.weary = chase.hunter.weary;
+    for (const tread of [this.lion, this.lioness, this.gazelle]) this.setMouth(tread);
     this.plan(seconds + AHEAD);
-    if (!jumped && chase.gap < GROWL_AT && this.gap >= GROWL_AT) this.play('growl', this.lion.mouth, { gain: 0.6, near: 5, echo: 0.4 });
+    if (!jumped && chase.gap < GROWL_AT && this.gap >= GROWL_AT) this.play('growl', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4 });
     this.gap = chase.gap;
+    this.roar('lion', chase.male.creeps, jumped || seconds < CHARGE + 4);
+    this.roar('lioness', chase.female.creeps, jumped);
     this.listenToOthers(chase.s, jumped);
+  }
+
+  /** A fresh lion breaks out of its hiding place. The tired one creeps more and more, and is quiet. */
+  private roar(who: 'lion' | 'lioness', creeps: number, isQuiet: boolean): void {
+    if (!isQuiet && creeps < 0.5 && this.crept[who] >= 0.5) this.play('snarl', this[who].mouth, { gain: 0.8, near: 9, echo: 0.6, rate: who === 'lion' ? 0.92 : 1.12 });
+    this.crept[who] = creeps;
   }
 
   private level(of: Shares): number {
@@ -160,12 +178,12 @@ export class ChaseSound {
     const from = this.planned;
     if (until <= from) return;
     this.planned = until;
-    const strike = this.lion.falls;
-    for (const tread of [this.lion, this.gazelle]) tread.falls.between(from, until, (fall) => this.land(tread, fall));
+    const strike = this.hunter.falls;
+    for (const tread of [this.lion, this.lioness, this.gazelle]) tread.falls.between(from, until, (fall) => this.land(tread, fall));
     if (from < CHARGE + 4) this.planEntrance(from, until);
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
-    this.play('snarl', this.lion.mouth, { gain: 0.8, near: 5, echo: 0.5, after: this.wait(at) });
+    this.play('snarl', this.hunter.mouth, { gain: 0.8, near: 5, echo: 0.5, after: this.wait(at) });
     this.play('snort', this.gazelle.mouth, { gain: 0.45, echo: 0.3, after: this.wait(at) + 0.25 });
   }
 
@@ -202,7 +220,7 @@ export class ChaseSound {
     // The first foot after a high leap takes the whole weight.
     if (leapt > 0) this.play(isWet ? 'plunge' : 'landing', place, { gain: gain * 2, after });
     // A runner breathes out with each stride, when the front feet take its weight.
-    if (take === 'paws' && leg === 'leftFront') this.play('breath', mouth, { gain: 0.32, near: 3, echo: 0.1, after });
+    if (take === 'paws' && leg === 'leftFront') this.play('breath', mouth, { gain: 0.32 + 0.3 * this.weary, near: 3, echo: 0.1, after });
     // Deep water flies up in front of the chest.
     if (isWet && leg === 'leftFront' && place.y < water - 0.1) this.play('plunge', place, { gain: gain * 1.1, after, rate: 1.15 });
   }

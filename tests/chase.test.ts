@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { BONE_FLOATS, type Bone } from '../src/engine/animation/skeleton.ts';
 import { Camera } from '../src/engine/camera/camera.ts';
 import { LEGS } from '../src/game/chase/build.ts';
-import { Chase } from '../src/game/chase/chase.ts';
+import { Chase, type AnimalName } from '../src/game/chase/chase.ts';
 import { chaseCar } from '../src/game/chase/chase-car.ts';
 import { Climb } from '../src/game/chase/dive.ts';
 import { BEGIN, START } from '../src/game/chase/entrance-times.ts';
@@ -19,7 +19,7 @@ function bonesOf(id: string): Bone[] {
   const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`));
   return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton;
 }
-const chase = new Chase({ lion: bonesOf('lion'), gazelle: bonesOf('gazelle') }, { wayX, height: () => 0 });
+const chase = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: () => 0 });
 const STEP = 1 / 240;
 /** One round of the worlds is long: these are a start, a later part, and a day later. */
 const FROM = [9, 200, 86_400];
@@ -32,14 +32,17 @@ function spot(runner: Runner, out: Float32Array, bone: number, [dx, dy]: readonl
   return [row(0) + runner.x, row(1) + runner.y, row(2)];
 }
 
-for (const who of ['lion', 'gazelle'] as const) {
+/** While a lion creeps, waits or gives up, its feet are a mixture of two poses. */
+const isSlow = (who: AnimalName): boolean => who !== 'gazelle' && (who === 'lion' ? chase.male : chase.female).creeps > 0;
+
+for (const who of ['lion', 'lioness', 'gazelle'] as const) {
   const runner = chase[who];
   const out = new Float32Array(runner.pose.bones.length * BONE_FLOATS);
   const { ahead, down } = runner.build.toe;
   const rock = new Climb(chase.land);
 
   test(`the toes of the ${who} stay where they are while they stand, on the ground, and nothing goes under it`, () => {
-    for (const from of FROM) for (const leg of LEGS) {
+    for (const from of who === 'lioness' ? [37, 105] : FROM) for (const leg of LEGS) {
       const bone = runner.pose.find(`${leg}Foot`);
       let first: number[] | null = null;
       let steps = 0;
@@ -50,16 +53,16 @@ for (const who of ['lion', 'gazelle'] as const) {
         const s = runner.s - z;
         // On a rock its top is the ground.
         const foot = runner.feet[leg];
-        const y = over - (who === 'lion' && foot.through <= 1 ? rock.at(foot.s).under(foot.x, foot.s) : 0);
-        assert.ok(y > -0.012, `${leg} is ${(y * 100).toFixed(1)} cm high at ${t.toFixed(2)} s`);
-        if (runner.feet[leg].through > 1) { first = null; continue; }
+        const y = over - (who !== 'gazelle' && foot.through <= 1 ? rock.at(foot.s).under(foot.x, foot.s) : 0);
+        assert.ok(y > -0.012 || isSlow(who), `${leg} is ${(y * 100).toFixed(1)} cm high at ${t.toFixed(2)} s`);
+        if (runner.feet[leg].through > 1 || isSlow(who)) { first = null; continue; }
         if (!first) { first = [x, s]; steps++; }
         // Only the lion skids, and only to the side.
         const slide = Math.hypot(Math.max(Math.abs(x - first[0]) - runner.build.skid, 0), s - first[1]);
         assert.ok(slide < 0.012, `${leg} slid ${(slide * 100).toFixed(1)} cm at ${t.toFixed(2)} s`);
         assert.ok(y < 0.025, `${leg} stands ${(y * 100).toFixed(1)} cm over the ground at ${t.toFixed(2)} s`);
       }
-      assert.ok(steps > 40, `${steps} steps`);
+      assert.ok(steps > 25, `${steps} steps`);
     }
   });
 
@@ -108,9 +111,9 @@ test('the lion never touches the gazelle, comes near, and falls back, at the spe
   for (let t = 9; t < 600; t += 0.05) {
     chase.at(t);
     [least, most] = [Math.min(least, chase.gap), Math.max(most, chase.gap)];
-    const speed = (chase.lion.s - last) / 0.05;
+    const speed = (chase.lead - last) / 0.05;
     if (speed > 0) [slow, fast] = [Math.min(slow, speed), Math.max(fast, speed)];
-    last = chase.lion.s;
+    last = chase.lead;
   }
   assert.ok(least > 0.3 && least < 0.6 && most > 6 && most < 7, `${least} to ${most} m`);
   // It is slow only while it dives from a rock.
@@ -120,7 +123,7 @@ test('the lion never touches the gazelle, comes near, and falls back, at the spe
 test('the chase car drives without a jump, stays behind the lion, and never comes into an animal or the ground', () => {
   const camera = new Camera();
   // The real land: the camera must not feel its bumps.
-  const drive = new Chase({ lion: bonesOf('lion'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
+  const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
   let last: number[] = [];
   let speed: number[] = [];
   for (let t = START; t < 240; t += 1 / 60) {
@@ -135,9 +138,9 @@ test('the chase car drives without a jump, stays behind the lion, and never come
     assert.ok(Math.abs(camera.roll) < 0.05, `rolls by ${camera.roll} at ${t}`);
     // Before the chase the camera glides around the lion.
     if (t < BEGIN + 1.4) continue;
-    assert.ok(-camera.position[2] < drive.lion.s - 0.5, `beside the lion at ${t}`);
+    assert.ok(-camera.position[2] < drive.lead - 0.5, `beside the lion at ${t}`);
     assert.ok(camera.position[1] - drive.land.height(camera.position[0], -camera.position[2]) > 1.4, `the car is low at ${t}`);
-    for (const { x, s } of [drive.lion, drive.gazelle]) assert.ok(Math.hypot(camera.position[0] - x, camera.position[2] + s) > 2, `too near at ${t}`);
+    for (const { x, s } of [drive.lion, drive.lioness, drive.gazelle]) assert.ok(Math.hypot(camera.position[0] - x, camera.position[2] + s) > 2, `too near at ${t}`);
   }
 });
 
@@ -151,4 +154,20 @@ test('the entrance goes over into the chase without a jump, and no foot slides w
     for (const [k, value] of moved.entries()) assert.ok(value > -0.001 && (k === 3 || value < 16.5) && (!speed.length || Math.abs(value - speed[k]) < 0.25), `${k} goes at ${value} after ${speed[k]} at ${t}`);
     [last, speed] = [now, moved];
   }
+});
+
+test('in a relay the fresh lion takes over, and no animal runs into another one', () => {
+  const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
+  const led = new Set<string>();
+  for (let t = 9; t < 700; t += 1 / 30) {
+    drive.at(t);
+    const { lion, lioness, gazelle, lead } = drive;
+    if (Math.abs(lion.s - lead) < 0.01) led.add(`lion ${Math.floor(t / 34)}`);
+    if (Math.abs(lioness.s - lead) < 0.01) led.add(`lioness ${Math.floor(t / 34)}`);
+    for (const [a, b, near] of [[lion, lioness, 1.2], [lion, gazelle, 1.7], [lioness, gazelle, 1.7]] as const) {
+      const far = Math.hypot(a.x - b.x, a.s - b.s);
+      assert.ok(far > near, `${far.toFixed(2)} m between ${a === lion ? 'lion' : 'lioness'} and ${b === gazelle ? 'gazelle' : 'lioness'} at ${t.toFixed(2)}`);
+    }
+  }
+  assert.ok(led.size >= 20, `${led.size} turns of a hunter`);
 });

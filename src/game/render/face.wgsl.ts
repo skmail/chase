@@ -18,7 +18,7 @@ struct Corner {
 }
 
 /** joint: the joint of the head on the object at rest, and how large the face is against that of the lion. */
-struct Face { lids: vec4f, lips: vec4f, ears: vec4f, joint: vec4f, late: vec2f, bone: u32 }
+struct Face { lids: vec4f, lips: vec4f, ears: vec4f, joint: vec4f, late: vec2f, bone: u32, mane: f32 }
 /** Places of a face against the joint of the head, in metres of a lion: measured by scratch/gait/face.ts. The last number of the nose is the height of the mouth, and that of the eye its radius. */
 const EYE = vec4f(0.1752, 0.027, 0.0682, 0.026);
 const EAR = vec3f(0.0522, 0.0993, 0.108);
@@ -28,7 +28,7 @@ fn faceOf(actor: u32) -> Face {
   let first = actor * ${ACTOR_BONES}u + ${FACE_BONE}u;
   let a = boneAt(first);
   let b = boneAt(first + 1u);
-  return Face(a[0], a[1], a[2], b[0], b[1].xy, u32(b[1].z));
+  return Face(a[0], a[1], a[2], b[0], b[1].xy, u32(b[1].z), b[1].w);
 }
 
 /** From the object at rest to metres of the face of a lion, against the joint of its head. */

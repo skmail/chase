@@ -2,9 +2,9 @@ import { JOINT } from '../engine/animation/skeleton.ts';
 import type { Camera } from '../engine/camera/camera.ts';
 import type { Renderer } from '../engine/render/renderer.ts';
 import { EXPOSURE, writeLook } from '../engine/render/look.ts';
-import { Chase } from './chase/chase.ts';
+import { Chase, type HuntingLion } from './chase/chase.ts';
 import { chaseCar } from './chase/chase-car.ts';
-import { creepingAt, entranceCamera, focusAt, irisAt, looksUpAt, standingAt } from './chase/entrance.ts';
+import { entranceCamera, focusAt, irisAt, looksUpAt, standingAt } from './chase/entrance.ts';
 import { calmMood, lateAside, lateUp, setMood } from './chase/attention.ts';
 import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
@@ -34,7 +34,7 @@ import { ROUND, sharesAt } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
 const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
-export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'gazelle', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
+export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'lioness', 'gazelle', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
 
 export type SceneFiles = ReadonlyMap<ObjectId, BakedObject>;
 export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; flecks: FleckPipelines; falls: FallPipelines; life: LifePipelines }
@@ -63,8 +63,9 @@ export class ChaseScene {
   private readonly given: SceneParts;
   private readonly lion: Actor;
   private readonly gazelle: Actor;
+  private readonly lioness: Actor;
   private readonly animals: Animals;
-  private readonly face: Face;
+  private readonly faces: { lion: Face; lioness: Face };
   private readonly mood = calmMood();
   private readonly late = { aside: 0, up: 0 };
   /** The gazelle while it grazes. */
@@ -80,12 +81,13 @@ export class ChaseScene {
   constructor(given: SceneParts) {
     const { device, pipelines, makeLand } = given;
     this.given = given;
-    this.chase = new Chase({ lion: bonesOf(this.file('lion')), gazelle: bonesOf(this.file('gazelle')) }, { wayX, height: heightAt });
+    this.chase = new Chase({ lion: bonesOf(this.file('lion')), lioness: bonesOf(this.file('lioness')), gazelle: bonesOf(this.file('gazelle')) }, { wayX, height: heightAt });
     this.lion = new Actor(this.chase.lion.pose, true);
     this.gazelle = new Actor(this.chase.gazelle.pose, false);
-    this.face = faceIn(this.chase.lion.pose.bones, 1);
+    this.lioness = new Actor(this.chase.lioness.pose, true);
+    this.faces = { lion: faceIn(this.chase.lion.pose.bones, { size: 1, mane: 1 }), lioness: faceIn(this.chase.lioness.pose.bones, { size: 0.84, mane: 0 }) };
     this.grazing = new Standing(this.file('gazelle'));
-    this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle]);
+    this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle, this.lioness]);
     this.ring = new ChunkRing(async (number) => {
       const chunk = await makeLand(number);
       if (this.life) this.life.learn(chunk);
@@ -105,6 +107,7 @@ export class ChaseScene {
     const { device, renderer, pipelines } = this.given;
     const loader = new PackedLoader(device, pipelines.packed);
     [this.lion.parts] = yield* loader.load(this.file('lion'), 1);
+    [this.lioness.parts] = yield* loader.load(this.file('lioness'), 1);
     [this.gazelle.parts] = yield* loader.load(this.file('gazelle'), 1);
     const kinds: PackedPart[] = [];
     for (const id of GROUND_KINDS) kinds.push((yield* loader.load(this.file(id), 1))[0][0]);
@@ -145,7 +148,9 @@ export class ChaseScene {
     if (this.watch === chaseCar) entranceCamera(camera, chase);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
-    this.feel();
+    this.put(2, this.lioness, chase.lioness, camera);
+    this.feel(0, chase.male, this.faces.lion);
+    this.feel(2, chase.female, this.faces.lioness);
     this.graze();
     this.life!.at(chase.seconds, camera);
     this.flecks!.at(chase, camera);
@@ -166,16 +171,16 @@ export class ChaseScene {
     this.grazing.mix(bones, { pose, actor: 1 }, { move: 'Look around', seconds: seconds + 60, share: stands * looksUp });
   }
 
-  /** The lens holds both animals sharp, also when they are far apart. */
+  /** The lens holds the hunter and the gazelle sharp, also when they are far apart. */
   private focus({ position }: Camera): void {
-    const { chase: { lion, gazelle }, given: { renderer: { lens } } } = this;
+    const { chase: { hunter, lion, lioness, gazelle }, given: { renderer: { lens } } } = this;
     let [near, far] = [Infinity, 0];
-    for (const [k, { x, y, s, build }] of [lion, gazelle].entries()) {
+    for (const { x, y, s } of [hunter.run, gazelle]) {
       const away = Math.hypot(x - position[0], y - position[1], -s - position[2]);
       near = Math.min(near, away);
       far = Math.max(far, away);
-      lens.follow(k, { place: [x, y + 0.6, -s], radius: build.nose + 0.75, floor: y });
     }
+    for (const [k, { x, y, s, build }] of [lion, gazelle, lioness].entries()) lens.follow(k, { place: [x, y + 0.6, -s], radius: build.nose + 0.75, floor: y });
     lens.near = Math.max(near - 1.6, 0.5) * 0.8;
     // At the start only the lion is sharp, and then the focus goes over to the herd.
     const herd = focusAt(this.chase.seconds);
@@ -183,14 +188,14 @@ export class ChaseScene {
     lens.water = mirrorAt(-position[2]);
   }
 
-  /** The face of the lion. */
-  private feel(): void {
-    const { seconds, lion, gap } = this.chase;
-    setMood(this.mood, { seconds, runs: 1 - creepingAt(seconds), phase: lion.phase, gap });
-    const creeps = creepingAt(seconds);
-    this.late.aside = lateAside(seconds) * creeps + lion.lateAt(lion.s) * (1 - creeps) * 0.6;
-    this.late.up = lateUp(seconds) * creeps;
-    writeFace(this.animals.bones, 0, { face: this.face, mood: this.mood, late: this.late });
+  /** The face of one of the lions. */
+  private feel(actor: number, { run, creeps, weary }: HuntingLion, face: Face): void {
+    const { seconds, gap } = this.chase;
+    const { mood, late } = this;
+    setMood(mood, { seconds, runs: 1 - creeps, phase: run.phase, gap, weary });
+    late.aside = lateAside(seconds) * creeps + run.lateAt(run.s) * (1 - creeps) * 0.6;
+    late.up = lateUp(seconds) * creeps;
+    writeFace(this.animals.bones, actor, { face, mood, late });
   }
 
   private put(number: number, actor: Actor, { pose, x, y, s }: Runner, { position }: Camera): void {

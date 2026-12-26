@@ -5,7 +5,9 @@ import { COLUMNS, FINE, FINE_STEP, GROWTH } from '../world/land.ts';
 export const MAP_ROWS = 768;
 export const SLOTS = 16;
 /** Balls of the two animals that take the light of the sky from the ground: two for each body, and one for each foot. */
-export const BODIES = 12;
+/** Balls of one animal: two of its trunk, and its feet. */
+export const BODY = 6;
+export const BODIES = BODY * 3;
 
 /** The land itself as pictures, and the numbers of this frame. Each shader says in which group it has them. */
 export const worldWgsl = (group: number): string => /* wgsl */ `

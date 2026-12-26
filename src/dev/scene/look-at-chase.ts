@@ -6,7 +6,7 @@ import type { Runner } from '../../game/chase/runner.ts';
 /** Metres. An animal is a ball of this size around its middle, for the question what the camera looks at. */
 const BODY = { radius: 0.8, height: 0.75 };
 
-const SOURCES = { lion: 'the lion, id lion in src/game/objects/catalogue.ts', gazelle: 'the gazelle, id gazelle in src/game/objects/catalogue.ts' } as const;
+const SOURCES = { lioness: 'the lioness, id lioness in src/game/objects/catalogue.ts', lion: 'the lion, id lion in src/game/objects/catalogue.ts', gazelle: 'the gazelle, id gazelle in src/game/objects/catalogue.ts' } as const;
 type Name = keyof typeof SOURCES;
 const names = Object.keys(SOURCES) as Name[];
 

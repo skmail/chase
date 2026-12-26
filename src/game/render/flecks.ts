@@ -3,7 +3,7 @@ import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { LEGS } from '../chase/build.ts';
 import { RUNS_FROM } from '../chase/entrance.ts';
-import type { Chase } from '../chase/chase.ts';
+import type { AnimalName, Chase } from '../chase/chase.ts';
 import { SPEED } from '../chase/story.ts';
 import { BURST_FLOATS, FLECKS_WGSL, MOTES, PIECES } from './flecks.wgsl.ts';
 
@@ -24,9 +24,9 @@ export async function makeFleckPipelines(device: GPUDevice, frame: GPUBindGroupL
 
 /** Seconds in which everything that a step threw up is down again. */
 const LONGEST = 1.55;
-/** Steps that one frame shows: both animals, all legs. */
-const MOST = 48;
-const STRENGTH = { lion: 1, gazelle: 0.55 } as const;
+/** Steps that one frame shows: all animals, all legs. */
+const MOST = 72;
+const STRENGTH = { lion: 1, lioness: 0.9, gazelle: 0.55 } as const;
 
 /** Earth, dust, leaves and water that the feet throw up, and what drifts in the air. A pure function of the chase, like the feet themselves. */
 export class Flecks implements Drawing {
@@ -49,20 +49,25 @@ export class Flecks implements Drawing {
   at(chase: Chase, camera: Camera): void {
     this.count = 0;
     this.read(chase, 'lion', camera);
+    this.read(chase, 'lioness', camera);
     this.read(chase, 'gazelle', camera);
   }
 
-  private read(chase: Chase, who: 'lion' | 'gazelle', { position }: Camera): void {
+  private read(chase: Chase, who: AnimalName, { position }: Camera): void {
     const { land } = chase;
     const runner = chase[who];
     const { rhythm, build, s } = runner;
     const strides = rhythm.strides(s);
+    const runsFrom = who === 'lioness' ? 0 : RUNS_FROM[who];
+    // Slow feet throw nothing up.
+    const pace = who === 'lion' ? chase.male.pace : who === 'lioness' ? chase.female.pace : 1;
+    if (pace < 0.25 || Math.abs(s - chase.s) > 40) return;
     for (const leg of LEGS) {
       const hip = leg.endsWith('Front') ? build.nose * 0.45 : -build.rump * 0.7;
       for (let number = rhythm.last(leg, strides); number >= 0 && this.count < MOST; number--) {
         const step = rhythm.step(leg, number);
         const age = (s - step.s + build.stance) / SPEED;
-        if (age > LONGEST || step.s < RUNS_FROM[who]) break;
+        if (age > LONGEST || step.s < runsFrom) break;
         const at = step.s + hip;
         const x = runner.wayAt(at) + (leg.startsWith('right') ? 1 : -1) * 0.08;
         const o = this.count++ * BURST_FLOATS;
@@ -75,7 +80,7 @@ export class Flecks implements Drawing {
         numbers[o + 3] = Math.max(age, 0);
         numbers[o + 4] = Math.cos(runner.yaw);
         numbers[o + 5] = -Math.sin(runner.yaw);
-        numbers[o + 6] = STRENGTH[who] * (1 + Math.min(Math.max(falls, 0), 0.8) * 1.4);
+        numbers[o + 6] = STRENGTH[who] * pace * (1 + Math.min(Math.max(falls, 0), 0.8) * 1.4);
         numbers[o + 7] = (number * 4 + LEGS.indexOf(leg)) % 509;
       }
     }

@@ -1,7 +1,7 @@
 import type { Camera } from '../../engine/camera/camera.ts';
 import { VIEW_FLOATS } from '../../engine/camera/camera.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
-import { CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
+import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import type { BakedObject } from '../objects/baked-file.ts';
 import type { ObjectId } from '../objects/catalogue.ts';
 import type { PackedPart } from '../render/packed-object.ts';
@@ -44,7 +44,7 @@ export async function makeLifePipelines(device: GPUDevice, { frame, packed, worl
   const vertex = { module, entryPoint: 'corner' };
   const make = (style: Style) => device.createRenderPipelineAsync({
     label: `life ${style}`, layout, vertex,
-    fragment: { module, entryPoint: style === 'hair' ? 'hair' : 'skin', constants: { hasPattern: Number(style === 'patterned') }, targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint: style === 'hair' ? 'hair' : 'skin', constants: { hasPattern: Number(style === 'patterned') }, targets: [style === 'hair' ? COVERED : { format: SCENE_FORMAT }] },
     // A feather is one thin sheet, so both sides are drawn.
     primitive: { cullMode: 'none' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: style === 'hair' },
   });

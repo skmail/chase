@@ -78,7 +78,9 @@ One line for each system, in its final form. **Build a system only when its box 
   - The measure for each box: a high quality film with the best techniques of computer graphics. A real lens (depth of
     field, motion blur, soft halo), light beams in the mist, reflections in water, contact shadows, light through leaves, hair and ears, a film grade.
   - [x] 5g. A face that lives: eyes that jump and hold, a head that follows, lids, ears, brow, nose, open mouth, short fur into the mane. It lies in our shaders until the library lion has its own jaw and face bones (feedback `lion-5b446ff3`): then theirs takes its place.
-  - [ ] 5e. A second lion: the first one gets slower and breaks off, another one comes from the side and takes over.
+  - [x] 5e. A second lion: the first one gets slower and breaks off, another one comes from the side and takes over.
+    Decision: `src/game/chase/relay.ts`, a pure function of the place of the hunter. Every third obstacle the male and a lioness change. The tired one pants with an
+    open mouth, goes aside and falls back past the lens; the fresh one lies beside the way, roars and breaks out. The camera follows the line of the hunt, not a body.
   - [x] 5f. Land forms: rivers with fords, lakes, hills and valleys, a cliff edge, a waterfall.
   - [ ] 5a. More than a path. No bare lane in each world: they run through grass and
     between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. First of them:
@@ -87,7 +89,7 @@ One line for each system, in its final form. **Build a system only when its box 
     zebra, horse, duck, frog and snake. What fits no world is requested from the library, never modelled here.
   - [ ] 5c. A full 3D sound system: takes from ElevenLabs in `scratch/sound/takes`, checked with
     `scratch/sound/measure.py`. Each step sounds when its paw lands, birds sit in trees, beds blend with the shares of the worlds.
-  - [ ] 5d. The entrance, after 5b, one take without a cut: the lion creeps between the trees, the camera glides past its shoulder and shows a
+  - [x] 5d. The entrance, after 5b, one take without a cut: the lion creeps between the trees, the camera glides past its shoulder and shows a
     mixed group of deer that graze with the gazelle, a head comes up, the lion bursts out, all flee in all directions, it picks the gazelle, and the
     camera falls in behind them: the chase starts.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.

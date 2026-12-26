@@ -8,7 +8,7 @@ import { heightAt, wayX } from '../../src/game/world/land.ts';
 
 const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
 const bones = (id: string) => { const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton; };
-const chase = new Chase({ lion: bones('lion'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
+const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
 const camera = new Camera();
 let [last, speed]: number[][] = [[], []];
 const names = ['x', 'height', 'way', 'yaw', 'pitch', 'roll'];

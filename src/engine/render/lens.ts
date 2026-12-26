@@ -3,7 +3,7 @@ import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
 import { AIRED_WGSL, BEAMS_WGSL, OUTPUT_WGSL, SMALLER_WGSL } from './lens.wgsl.ts';
 
 const HALOS = 4;
-const MOVERS = 2;
+const MOVERS = 3;
 const FLOATS = 16 + 4 + 4 + MOVERS * 8;
 /** Seconds that the film is open for one picture. */
 const OPEN = 1 / 150;

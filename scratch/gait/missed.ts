@@ -9,7 +9,7 @@ const [who, from, to] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8')) as Record<string, string>;
 const bones = (id: string) => { const file = gunzipSync(readFileSync(`public/world/${manifest[id]}`)); return JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()).rig.skeleton; };
 for (const [name, height] of [['flat', () => 0], ['real land', heightAt]] as const) {
-  const chase = new Chase({ lion: bones('lion'), gazelle: bones('gazelle') }, { wayX, height });
+  const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height });
   const runner = chase[who as 'lion' | 'gazelle'];
   for (const leg of LEGS) for (const stands of [true, false]) {
     let worst = { missed: 0, t: 0, through: 0, lean: 0 };

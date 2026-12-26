@@ -1,4 +1,4 @@
-import { lookAside } from '../chase/chase-car.ts';
+import { lookAside } from '../chase/drive.ts';
 import { SPEED } from '../chase/story.ts';
 import { sharesAt } from './worlds.ts';
 

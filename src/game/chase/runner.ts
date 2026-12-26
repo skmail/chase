@@ -80,13 +80,17 @@ export class Runner {
   }
 
   /** Where the middle of the animal is over the ground, when it is at `s`. */
-  wayAt(s: number): number { return this.land.wayX(s) + besideAt(this.who, s); }
+  wayAt(s: number): number { return this.lineAt(s) + this.aside(s); }
+  /** The same without what this one does beside the story: the camera follows this line. */
+  lineAt(s: number): number { return this.land.wayX(s) + besideAt(this.who, s); }
+  /** Metres beside the line of the story at a place. */
+  aside: (s: number) => number = () => 0;
 
   /** Metres that the body is over the land, because it goes up on a rock or dives from it. */
   raised(s: number): number {
     const { climb } = this;
     if (!climb) return 0;
-    climb.at(s).stand(this.wayAt(climb.middle));
+    climb.at(s).stand(this.lineAt(climb.middle));
     return climb.body(s);
   }
 

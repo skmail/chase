@@ -3,7 +3,7 @@ import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
 import { READER } from '../../world-objects/pack/reader.ts';
 import { COMMON } from '../../world-objects/shader.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
-import { BODIES, worldWgsl } from './world.wgsl.ts';
+import { BODIES, BODY, worldWgsl } from './world.wgsl.ts';
 
 /** Pictures in which things are drawn: the camera and three shadows. */
 export const VIEWS = 4;
@@ -147,7 +147,7 @@ fn windAt(place: vec2f, own: f32) -> vec2f {
 /** A small plant bends away from an animal that runs through it, and swings for a moment after it. The first two balls of each animal are its trunk. */
 fn brushed(place: vec3f, up: f32) -> vec3f {
   var pushed = vec3f(0.0);
-  for (var i = 0u; i < ${BODIES}u; i += ${BODIES / 2}u) {
+  for (var i = 0u; i < ${BODIES}u; i += ${BODY}u) {
     let body = (world.bodies[i].xyz + world.bodies[i + 1u].xyz) * 0.5;
     let off = place.xz - body.xz;
     if (abs(off.x) > 1.6 || off.y < -1.8 || off.y > 14.0) { continue; }
