@@ -12,6 +12,8 @@ export interface EarLook {
   edge: Tint;
   detail: number;
   strands: boolean;
+  /** The size of the drawing of the hair. */
+  drawn: number;
 }
 /** Half its width from the root to the tip, against the widest place. Traced from the front. */
 const LEAF = [0.4, 0.62, 0.82, 0.95, 1, 0.99, 0.94, 0.84, 0.69, 0.47, 0.06] as const;
@@ -23,7 +25,7 @@ const leafAt = (t: number) => {
 /** Half the angle of the roll. */
 const spanAt = (t: number) => mix(mix(2.1, 0.75, smooth(0, 0.5, t)), 0.12, smooth(0.8, 1, t));
 
-export function addDeerEars({ coat, hair }: { coat: Skin; hair: Skin }, { species: { ear }, spine, scale, build, headKey }: Animal, { length, fur, inside, edge, detail, strands }: EarLook, rng: Rng): void {
+export function addDeerEars({ coat, hair }: { coat: Skin; hair: Skin }, { species: { ear }, spine, scale, build, headKey }: Animal, { length, fur, inside, edge, detail, strands, drawn }: EarLook, rng: Rng): void {
   const [rows, columns] = [Math.max(Math.round(26 * detail), 7), Math.max(Math.round(17 * detail), 5)];
   const size = build.headSize * scale;
   const key = headKey(ear.at);
@@ -79,7 +81,7 @@ export function addDeerEars({ coat, hair }: { coat: Skin; hair: Skin }, { specie
       const steps = [0, 0.25, 0.5, 0.75, 1];
       const [far, across] = [(s: number) => start + reach * s, (s: number) => from * (1 - 0.35 * s)];
       const path = steps.map((s) => place(far(s), across(s), thick + 0.002 * size + 0.007 * Math.sin(Math.PI * s * 0.7) * size));
-      tress(hair, path, steps.map((s) => inward(far(s), across(s))), { width: at.range(0.014, 0.022) * size * (strands ? 1 : 0.6), thick: 0.003 * size, roll: at.range(-0.15, 0.15), tint: blend(lit(inside, at.range(0.88, 1.06)), edge, 0.75 * smooth(0.36, 0.62, start)), strands }, at);
+      tress(hair, path, steps.map((s) => inward(far(s), across(s))), { width: at.range(0.014, 0.022) * Math.max(size, 0.95 * drawn) * (strands ? 1 : 0.6), thick: 0.003 * size, roll: at.range(-0.15, 0.15), tint: blend(lit(inside, at.range(0.88, 1.06)), edge, 0.75 * smooth(0.36, 0.62, start)), size: drawn, strands }, at);
     }
   }
 }

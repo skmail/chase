@@ -1,10 +1,10 @@
 /** The measured body of a lion with its own proportions: from the settings to a species that all kit parts understand. */
-import { type Build, clamp, mix, movesOf, type Species } from "../../../kit/animal.ts";
+import { type Build, clamp, mix, movesOf, type Species, VOICES } from "../../../kit/animal.ts";
 import { type FaceTraits, type HeadLines, mixOf, rowsOf, STATIONS } from "../../../kit/species.ts";
 
 export interface Form {
   height: number; bodyLength: number; belly: number; muscle: number; chest: number; slope: number; hump: number; legLength: number; legThickness: number; pawSize: number;
-  neckLength: number; neckThickness: number; neckRaise: number; headTurn: number; headSize: number; headWide: number; muzzleLong: number; jaw: number; bridge: number; tailThick: number;
+  neckLength: number; neckThickness: number; neckRaise: number; headTurn: number; headSize: number; headWide: number; muzzleLong: number; jaw: number; bridge: number; tailThick: number; mane: number;
 }
 export interface LionBody { species: Species; lines: HeadLines; traits: FaceTraits; build: Build; /** Half the thickness of the tail along it, in parts of the height. */ tail: (t: number) => number }
 
@@ -38,7 +38,7 @@ export function lionBody(p: Form): LionBody {
       ...rowsOf(lines),
       hind: { ...hind, root: [hind.root[0], hind.root[1] - fall], pivot: [hind.pivot[0], hind.pivot[1] - fall * 1.1], joint: [hind.joint[0], hind.joint[1] - fall * 0.45] },
       tail: { ...species.tail, thick: 0.05 * p.tailThick },
-      moves: movesOf({ eats: "meat", soft: true }),
+      moves: { ...movesOf({ eats: "meat", soft: true, mane: Math.min(p.mane, 1) }), ...VOICES },
     },
     build: { height: p.height, bodyLength: p.bodyLength, belly: p.belly, muscle: p.muscle, chest: p.chest, neckLength: p.neckLength, neckThickness: p.neckThickness, neckRaise: p.neckRaise, headSize: p.headSize, headTurn: p.headTurn, legLength: p.legLength, legThickness: p.legThickness, footSize: p.pawSize, raiseLeg: 0, walk: 0, age: 0 },
   };

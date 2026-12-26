@@ -9,6 +9,8 @@
  *   painter.draw(pass, oak, instances);
  *
  * A game that builds many objects at its start says `createWorld(device, { workers: 4 })`, and `urgent: true` in a wish puts it before the others.
+ * With `painting: 1` one of the workers makes textures sharp while the others still build, the urgent objects first. What goes to the
+ * graphics card takes at most `budget` milliseconds of each frame, 2 without a number. Behind a loading screen `budget: Infinity` is faster.
  *
  * The generators run in a worker, so the game never stops. Another seed or setting is another object: build it, draw it, and
  * call `destroy()` on the old one. Objects share their textures by themselves.
@@ -23,8 +25,10 @@
  * Metres, y up, counter-clockwise faces, depth from 0 to 1.
  */
 import type { RawPart } from "./kit/raw.ts";
-import { emptyPicture, fillPicture, surfaceNumbers, toBuffer, type Drawable, type ObjectPart, type Skeleton } from "./draw.ts";
+import type { SentMaps } from "./kit/worker.ts";
+import { emptyPicture, fillPicture, surfaceNumbers, type Drawable, type ObjectPart, type Skeleton } from "./draw.ts";
 import { openWorld, Store, type Shapes, type Wish, type World as AnyWorld, type WorldOptions } from "./orders.ts";
+import { bufferOf, Pace, pointsInto, type Steps } from "./pace.ts";
 
 export type { Wish, WorldOptions };
 export type World = AnyWorld<BuiltObject>;
@@ -50,47 +54,65 @@ export interface BuiltObject extends Drawable, Skeleton {
 interface Pictures {
   color: GPUTexture;
   normal: GPUTexture;
+  isGone: boolean;
 }
 
-const storeOf = (device: GPUDevice): Store<Pictures> => new Store<Pictures>({
-  fill({ surface: { mapsKey }, maps: { color, normal } }, known) {
+/** Both textures of a surface, as long as somebody wants them. */
+function* fillBoth(device: GPUDevice, picture: Pictures, { color, normal }: SentMaps["maps"]): Steps {
+  try {
+    for (const [texture, source] of [[picture.color, color], [picture.normal, normal]] as const) {
+      if (!source) continue;
+      const steps = fillPicture(device, texture, source);
+      while (!picture.isGone && !steps.next().done) yield;
+      steps.return();
+    }
+    if (!normal && !picture.isGone) device.queue.writeTexture({ texture: picture.normal }, new Uint8Array([128, 128, 255, 255]), {}, [1, 1]);
+  } finally {
+    for (const one of [color, normal]) one?.close();
+  }
+}
+
+const storeOf = (device: GPUDevice, pace: Pace): Store<Pictures> => new Store<Pictures>({
+  fill({ surface: { mapsKey }, maps }, known) {
     // The key begins with the size that the picture has in the end.
     const size = parseInt(mapsKey, 10);
-    const picture = known ?? { color: emptyPicture(device, size, "rgba8unorm-srgb"), normal: emptyPicture(device, normal ? size : 1, "rgba8unorm") };
-    fillPicture(device, picture.color, color);
-    if (normal) fillPicture(device, picture.normal, normal);
-    else device.queue.writeTexture({ texture: picture.normal }, new Uint8Array([128, 128, 255, 255]), {}, [1, 1]);
-    for (const one of [color, normal]) one?.close();
-    return { picture };
+    const picture = known ?? { color: emptyPicture(device, size, "rgba8unorm-srgb"), normal: emptyPicture(device, maps.normal ? size : 1, "rgba8unorm"), isGone: false };
+    return { picture, ready: pace.run(fillBoth(device, picture, maps), known !== null) };
   },
-  free({ color, normal }) {
-    color.destroy();
-    normal.destroy();
+  free(picture) {
+    picture.isGone = true;
+    picture.color.destroy();
+    picture.normal.destroy();
   },
 });
 
-function toObject(device: GPUDevice, store: Store<Pictures>, { name, objects, notes }: Shapes): BuiltObject {
+async function toObject(device: GPUDevice, store: Store<Pictures>, pace: Pace, { name, objects, notes }: Shapes): Promise<BuiltObject> {
   const { VERTEX, INDEX, UNIFORM, STORAGE } = GPUBufferUsage;
   const { parts: sent, min, max, rig } = objects[0]!.raw!;
-  const waits: Promise<void>[] = [];
-  const parts = sent.map(({ mapsKey, vertices, indices, holds, spots, pattern, tints: _tints, ...info }) => {
-    const { picture: { color, normal }, sharp } = store.take(mapsKey);
-    waits.push(sharp);
+  // Before anything else, because the store forgets a texture that nobody uses.
+  const taken = sent.map(({ mapsKey }) => store.take(mapsKey));
+  const makePart = function* ({ mapsKey, vertices, indices, holds, spots, pattern, tints: _tints, ...info }: RawPart, { color, normal }: Pictures): Steps<BuiltObject["parts"][number]> {
     const patches = pattern && device.createTexture({ size: [512, 512], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST });
-    if (patches) device.queue.writeTexture({ texture: patches }, pattern, { bytesPerRow: 2048 }, [512, 512]);
+    if (pattern && patches) yield* pointsInto(device, { texture: patches }, pattern, { perRow: 2048, size: 512 });
     const about = { ...info, vertices: vertices.length / 36, indices: indices.length };
     return {
       info: about,
-      vertices: toBuffer(device, vertices, VERTEX), indices: toBuffer(device, indices, INDEX),
-      holds: holds && toBuffer(device, holds, VERTEX), spots: spots && toBuffer(device, spots, VERTEX),
-      surface: toBuffer(device, new Float32Array(surfaceNumbers(about)), UNIFORM),
+      vertices: yield* bufferOf(device, vertices, VERTEX), indices: yield* bufferOf(device, indices, INDEX),
+      holds: holds && (yield* bufferOf(device, holds, VERTEX)), spots: spots && (yield* bufferOf(device, spots, VERTEX)),
+      surface: yield* bufferOf(device, new Float32Array(surfaceNumbers(about)), UNIFORM),
       color, normal, pattern: patches, group: null, picture: mapsKey, lists: { vertices, indices, holds, spots },
     };
-  });
-  const bones = rig ? toBuffer(device, rig.matrices, STORAGE) : null;
+  };
+  const parts: BuiltObject["parts"] = [];
+  let bones: GPUBuffer | null = null;
+  // Its small textures are in the line before it.
+  await pace.run((function* () {
+    for (const [i, part] of sent.entries()) parts.push(yield* makePart(part, taken[i]!.picture));
+    if (rig) bones = yield* bufferOf(device, rig.matrices, STORAGE);
+  })());
   let isThere = true;
   return {
-    name, notes, min, max, parts, bones, matrices: rig?.matrices ?? null, boneCount: rig?.boneCount ?? 0, skeleton: rig?.skeleton ?? [], moves: rig?.moves ?? {}, sharp: Promise.all(waits).then(() => undefined),
+    name, notes, min, max, parts, bones, matrices: rig?.matrices ?? null, boneCount: rig?.boneCount ?? 0, skeleton: rig?.skeleton ?? [], moves: rig?.moves ?? {}, sharp: Promise.all(taken.map(({ sharp }) => sharp)).then(() => undefined),
     triangles: parts.reduce((sum, { info }) => sum + info.indices / 3, 0),
     destroy() {
       if (!isThere) return;
@@ -108,6 +130,7 @@ function toObject(device: GPUDevice, store: Store<Pictures>, { name, objects, no
  * and `resolution` is the most that a texture may have.
  */
 export function createWorld(device: GPUDevice, options: WorldOptions = {}): World {
-  const store = storeOf(device);
-  return openWorld({ store, fine: false, finish: (shapes) => toObject(device, store, shapes), close: () => undefined }, options);
+  const pace = new Pace(options.budget);
+  const store = storeOf(device, pace);
+  return openWorld({ store, fine: false, finish: (shapes) => toObject(device, store, pace, shapes), close: () => undefined }, options);
 }

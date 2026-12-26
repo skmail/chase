@@ -1,15 +1,16 @@
 /** What a thing is made of in a style such as clay or felt: one material for everything, in the colours of the style, and drawn as large as the object asks. */
 import type { SurfaceSpec } from "./describe.ts";
-import type { Draw, Pixel } from "./draw.ts";
+import type { Draw } from "./draw.ts";
 import { apart, recolorOf } from "./palette.ts";
 import type { Style } from "./styles.ts";
 import { paintRows, textureKey } from "./texture.ts";
+import { drawing, num, type Num } from "./drawing.ts";
 
 const LINED = /wood|timber|plank|oak|board|bark|thatch|straw|shaft|log|stave|pole|beam|fur|hair|coat|feather/i;
 const linear = (hex: string) => [1, 3, 5].map((at) => { const x = parseInt(hex.slice(at, at + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
 const toHex = (color: readonly number[]) => `#${color.map((x) => Math.round(255 * Math.min(Math.max(x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055, 0), 1)).toString(16).padStart(2, "0")).join("")}`;
 
-const plain: Pixel = (_x, _y, _noise, base) => [...base, 0.5] as [number, number, number, number];
+const plain = drawing(({ base }) => ([...base, num(0.5)] as [Num, Num, Num, Num]));
 const nothing: Draw = () => {};
 /** The drawings of a surface that a style covers completely. */
 export const PLAIN = { pixel: plain, draw: nothing, relief: nothing };

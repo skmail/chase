@@ -1,5 +1,5 @@
 /** A sheep in its fleece in numbers, in parts of the height of its withers. Measured on side photos of a Columbia ewe lamb and a Suffolk ram, the head on a Welsh Mountain ram. */
-import { type FootShape, type Gait, gait, graze, look, type Muscle, type Species, type Spot } from "../../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, graze, look, type Muscle, type Species, type Spot } from "../../animal.ts";
 
 const WALK: Gait = { seconds: 1, height: 0.75, stands: 0.64, lands: [0.25, 0.75, 0, 0.5], front: [0.21, 0.22], hind: [0.21, 0.2], fling: 0.8, lift: [0.06, 0.045], tip: [1.05, 0.75], beats: 2, bounce: 0.002, lowest: [0.06, 0.31], swing: [0.7, 0.9], neck: [0.35, 0.6, 0.016], tail: 0.05 };
 const TROT: Gait = { seconds: 0.56, height: 0.75, stands: 0.45, lands: [0.5, 0, 0, 0.5], front: [0.23, 0.22], hind: [0.23, 0.21], fling: 0.85, lift: [0.1, 0.075], tip: [1.3, 0.95], beats: 2, bounce: 0.014, lowest: [0.22, 0.22], swing: [0.7, 0.92], neck: [0.4, 0.72, 0.01], tail: 0.2 };
@@ -156,5 +156,5 @@ export const SHEEP: Species = {
   // The pupil is a slit that lies level.
   eye: { at: 0.3, turn: 1.18, long: 0.0205, high: 0.0145, roll: 0.5, square: true, pupil: [0.72, 0.4] },
   mouth: { level: -0.45, line: [0.78, 0.82, 0.87, 0.91, 0.95, 0.99] },
-  moves: { Walk: gait(WALK), Trot: gait(TROT), Graze: graze({ seconds: 9, bites: 12 }), "Look around": look({ seconds: 8, neckRaise: 0.85 }) },
+  moves: { Walk: gait(WALK), Trot: gait(TROT), Gallop: GALLOP, Graze: graze({ seconds: 9, bites: 12 }), "Look around": look({ seconds: 8, neckRaise: 0.85 }) },
 };

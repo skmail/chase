@@ -22,7 +22,7 @@ import { LIGHT_OF, OVERTURE, overtureCamera } from './overture.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
-import { faceIn, writeFace, type Face } from './render/face.ts';
+import { faceIn, poseFace, writeFace, type Face } from './render/face.ts';
 import { Standing } from './render/standing.ts';
 import { Flecks, makeFleckPipelines, type FleckPipelines } from './render/flecks.ts';
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
@@ -105,7 +105,7 @@ export class ChaseScene {
     this.gazelle = new Actor(this.chase.gazelle.pose, false);
     this.lioness = new Actor(this.chase.lioness.pose, true);
     this.cub = new Actor(this.chase.cub.pose, false);
-    this.faces = { lion: faceIn(this.chase.lion.pose.bones, { size: 1, mane: 1 }), lioness: faceIn(this.chase.lioness.pose.bones, { size: 0.84, mane: 0 }) };
+    this.faces = { lion: faceIn(this.chase.lion.pose, { size: 1, mane: 1 }), lioness: faceIn(this.chase.lioness.pose, { size: 0.84, mane: 0 }) };
     this.grazing = new Standing(this.file('gazelle'));
     this.animals = new Animals(device, pipelines.animals, [this.lion, this.gazelle, this.lioness, this.cub]);
     this.ring = new ChunkRing(async (number) => {
@@ -220,12 +220,12 @@ export class ChaseScene {
     const isOverture = seconds < START;
     if (isOverture) overtureCamera(camera, seconds - OVERTURE, chase.land);
     else if (this.watch === chaseCar) entranceCamera(camera, chase);
+    this.feel(0, chase.male, this.faces.lion);
+    this.feel(2, chase.female, this.faces.lioness);
     this.put(0, this.lion, chase.lion, camera);
     this.put(1, this.gazelle, chase.gazelle, camera);
     this.put(2, this.lioness, chase.lioness, camera);
     this.put(3, this.cub, chase.cub, camera);
-    this.feel(0, chase.male, this.faces.lion);
-    this.feel(2, chase.female, this.faces.lioness);
     this.graze();
     this.life!.at(chase.seconds, camera);
     this.flecks!.at(chase, camera, this.life!.roster);
@@ -276,6 +276,7 @@ export class ChaseScene {
     setMood(mood, { seconds, runs: 1 - creeps, phase: run.phase, gap, weary });
     late.aside = lateAside(seconds) * creeps + run.lateAt(run.s) * (1 - creeps) * 0.6;
     late.up = lateUp(seconds) * creeps;
+    poseFace(run.pose, face, mood);
     writeFace(this.animals.bones, actor, { face, mood, late });
   }
 

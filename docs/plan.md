@@ -107,6 +107,7 @@ One line for each system, in its final form. **Build a system only when its box 
     camera falls in behind them: the chase starts.
   - [x] 5i. Hunts that differ in kind: a strike, a zigzag with two lunges, a long race side by side, and a breath with the gazelle far ahead; every third round the dive from a rock. See `src/game/chase/hunts.ts`.
   - [x] 5j. The overture of a first visit: when all shapes of the wood are there, one sees the glade with its herd and no longer a bar, and the film begins when the lion is painted. Little text on the loading screen. See `src/game/overture.ts` and `FILM_NEEDS`.
+  - [x] 5k. Lion 1.2.2 and the other animals of the library, whose hair is painted on the graphics card. Jaw, ears, eyes and lids are bones now (`poseFace` in `src/game/render/face.ts`), and our painted mouth and nose are gone. The lion shows no teeth, because the film is for the family. `src/game/objects/build/held-hair.ts` holds the mane on the neck until the library repairs lion-c66c7ae1.
   - [ ] 5h. Elephants and giraffes in the grassland. They stay calm and look after the chase. Both must first be built by the library.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.

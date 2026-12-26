@@ -1,4 +1,5 @@
 /** Faces, ears, paws and tails for creatures in clay. Every part is measured in centimetres of the head. See docs/clay.md. */
+export { faceBones } from "./creature/alive.ts";
 export { addBigEars, addBigMuzzle, addBigSkull, bigEarAt, bigEarLook, bigEarPaint, type BigFace, bigEyes, bigFine, bigMask, type Muzzle } from "./creature/big-cat.ts";
 export { addBearMuzzle, addBearSkull, bearEyes, bearMask } from "./creature/bear.ts";
 export { addElephantMuzzle, addElephantSkull, addElephantTusks, elephantEyes, elephantMask } from "./creature/elephant.ts";

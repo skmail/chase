@@ -5,7 +5,7 @@ import type { Rng } from "../rng.ts";
 import type { Skin, Tint } from "../shape.ts";
 import { lock } from "./hair.ts";
 import { clamp, mix, smooth, type V3, vec } from "./skin.ts";
-import { BUNDLES } from "./textures.ts";
+import { BUNDLES } from "./strands.ts";
 
 /** One tile of `furPixel` in metres. A card shows one of its bundles. */
 export const FUR_TILE = 0.32;

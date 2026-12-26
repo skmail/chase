@@ -1,9 +1,9 @@
-import { BUNDLES } from '../../world-objects/kit/animal/textures.ts';
+import { BUNDLES } from '../../world-objects/kit/animal/strands.ts';
 
 /** Bones that each actor has room for in the one list of all bones. The instance number of a draw is the number of the actor. */
-export const ACTOR_BONES = 40;
+export const ACTOR_BONES = 44;
 /** The places after the last bone hold what moves in the face. */
-export const FACE_BONE = 36;
+export const FACE_BONE = 42;
 
 /** Metres that the end of a lock goes: with the wind, and with the step of the animal. */
 const WIND = 0.022;

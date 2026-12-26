@@ -1,20 +1,24 @@
 /** The body of the dog family in numbers: a wolf, in parts of the height of its withers (75 cm). The body is measured on a wolf that stands exactly from the side, the head on one from the side and one from the front. */
-import { type FootShape, type Gait, gait, type LegRow, look, mix, type Move, rest, type Species } from "../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, type LegRow, look, mix, type Move, pounce, rest, type Species } from "../animal.ts";
 
 const WALK: Gait = { seconds: 0.86, height: 0.75, stands: 0.62, lands: [0.25, 0.75, 0, 0.5], front: [0.27, 0.25], hind: [0.25, 0.25], fling: 0.8, lift: [0.075, 0.05], tip: [1.15, 0.8], beats: 2, bounce: 0.004, lowest: [0.06, 0.31], swing: [0.6, 0.8], neck: [0.5, 0.72, 0.012], tail: 0.08 };
 const TROT: Gait = { seconds: 0.5, height: 0.75, stands: 0.44, lands: [0.5, 0, 0, 0.5], front: [0.21, 0.22], hind: [0.25, 0.25], fling: 0.85, lift: [0.12, 0.085], tip: [1.4, 1], beats: 2, bounce: 0.012, lowest: [0.22, 0.22], swing: [0.6, 0.85], neck: [0.6, 0.72, 0.008], tail: 0.12 };
-const GALLOP: Gait = { seconds: 0.42, height: 0.75, stands: 0.25, lands: [0.47, 0.33, 0, 0.12], front: [0.25, 0.25], hind: [0.27, 0.22], fling: 0.5, lift: [0.17, 0.13], tip: [1.5, 1.1], beats: 1, bounce: 0.035, lowest: [0.52, 0.18], swing: [0.65, 0.8], neck: [0.8, 0.62, 0.05], tail: 0.55 };
+const RUN: Gait = { seconds: 0.42, height: 0.75, stands: 0.25, lands: [0.47, 0.33, 0, 0.12], front: [0.25, 0.25], hind: [0.27, 0.22], fling: 0.5, lift: [0.17, 0.13], tip: [1.5, 1.1], beats: 1, bounce: 0.035, lowest: [0.52, 0.18], swing: [0.65, 0.8], neck: [0.8, 0.62, 0.05], tail: 0.55 };
 
 export interface CanineMoves {
   /** How far the neck goes to its height in a gait: 1 is the wolf. A dog that carries its head high keeps more of that. */
   neck?: number;
+  /** Half of the brush, in parts of the height of the withers: a pounce holds it over the ground. */
+  brush?: number;
 }
-export function canineMoves({ neck = 1 }: CanineMoves): NonNullable<Species["moves"]> {
-  const [walk, trot, run] = [WALK, TROT, GALLOP].map((own) => gait({ ...own, neck: [own.neck[0] * neck, own.neck[1], own.neck[2] * mix(0.4, 1, neck)] })) as [Move, Move, Move];
+export function canineMoves({ neck = 1, brush }: CanineMoves): NonNullable<Species["moves"]> {
+  const [walk, trot, run] = [WALK, TROT, RUN].map((own) => gait({ ...own, neck: [own.neck[0] * neck, own.neck[1], own.neck[2] * mix(0.4, 1, neck)] })) as [Move, Move, Move];
   return {
     Walk: walk,
     Trot: trot,
     Run: run,
+    Gallop: GALLOP,
+    Pounce: pounce({ seconds: 0.95, ...(brush && { tail: brush }) }),
     Sit: rest({ seconds: 6, pitch: 0.6, sink: 0.05, thigh: 0.74, flat: 0 }),
     Lie: rest({ seconds: 8, pitch: 0, sink: -0.012, thigh: 0.31, flat: 1 }),
     "Look around": look({ seconds: 8, neckRaise: 0.62, wag: 0.1 }),

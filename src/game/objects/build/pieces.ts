@@ -22,15 +22,17 @@ const whole = (list: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>) => (li
 export function levelPieces({ raw: { parts, min, max, rig }, meshes, patterns }: PackedShapes): LevelPieces {
   return {
     min, max, rig, triangles: parts.reduce((sum, { indices }) => sum + indices.length / 3, 0),
-    parts: parts.map((info, i) => {
+    parts: parts.flatMap((info, i) => {
+      // A film for the family: the lion shows no fangs.
+      if (info.name === 'teeth') return [];
       const { box, corners, tints, records, holds, indices, isWide } = meshes[i];
       const kind = records ? (isWide ? 2 : 1) : 0;
-      return {
+      return [{
         name: info.name, strands: info.strands, leaves: info.leaves, doubleSided: info.doubleSided, count: info.indices.length, surface: info.mapsKey,
         numbers: new Float32Array([...surfaceNumbers(info), ...box, 0, 0, kind, info.strands ? 1 : 0, holds ? 1 : 0, 0]),
         corners: some(corners), tints: some(tints), records: records && some(records), holds: holds && some(holds),
         indices: indices && indices.length > 0 ? whole(indices) : null, pattern: patterns[i],
-      };
+      }];
     }),
   };
 }

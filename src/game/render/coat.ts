@@ -1,32 +1,26 @@
-import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { COVERED, SCENE_SAMPLES, SOLID } from '../../engine/render/drawing.ts';
 import { ROOT_BYTES } from './fur.wgsl.ts';
-import { MOUTH } from './mouth.wgsl.ts';
 import type { PackedPart } from './packed-object.ts';
 
-export interface CoatPipelines { fur: GPURenderPipeline; mouth: GPURenderPipeline; roots: GPUComputePipeline; group: GPUBindGroupLayout; rootGroup: GPUBindGroupLayout }
-interface Parts { layout: GPUPipelineLayout; module: GPUShaderModule; frame: GPUBindGroupLayout; packed: GPUBindGroupLayout; world: GPUBindGroupLayout }
+export interface CoatPipelines { fur: GPURenderPipeline; roots: GPUComputePipeline; group: GPUBindGroupLayout; rootGroup: GPUBindGroupLayout }
+interface Parts { module: GPUShaderModule; frame: GPUBindGroupLayout; packed: GPUBindGroupLayout; world: GPUBindGroupLayout }
 
-export async function makeCoatPipelines(device: GPUDevice, { layout, module, frame, packed, world }: Parts): Promise<CoatPipelines> {
+export async function makeCoatPipelines(device: GPUDevice, { module, frame, packed, world }: Parts): Promise<CoatPipelines> {
   const { VERTEX, COMPUTE } = GPUShaderStage;
   const bones = { binding: 0, buffer: { type: 'read-only-storage' as const } };
   const group = device.createBindGroupLayout({ label: 'coat', entries: [{ ...bones, visibility: VERTEX }, { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const rootGroup = device.createBindGroupLayout({
     label: 'roots of a coat', entries: [{ ...bones, visibility: COMPUTE }, { binding: 1, visibility: COMPUTE, buffer: { type: 'storage' } }, { binding: 2, visibility: COMPUTE, buffer: {} }],
   });
-  const [fur, mouth, roots] = await Promise.all([
+  const [fur, roots] = await Promise.all([
     device.createRenderPipelineAsync({
       label: 'animal short fur', layout: device.createPipelineLayout({ label: 'coat', bindGroupLayouts: [frame, packed, group, world] }), vertex: { module, entryPoint: 'furCorner' },
       fragment: { module, entryPoint: 'fur', targets: [COVERED] },
       primitive: { cullMode: 'back' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: true },
     }),
-    device.createRenderPipelineAsync({
-      label: 'inside of a mouth', layout, vertex: { module, entryPoint: 'insideCorner' }, fragment: { module, entryPoint: 'inside', targets: [{ format: SCENE_FORMAT }] },
-      primitive: { cullMode: 'none' }, depthStencil: SOLID, multisample: { count: SCENE_SAMPLES },
-    }),
     device.createComputePipelineAsync({ label: 'roots of a coat', layout: device.createPipelineLayout({ label: 'roots of a coat', bindGroupLayouts: [frame, packed, rootGroup, world] }), compute: { module, entryPoint: 'rootsOf' } }),
   ]);
-  return { fur, mouth, roots, group, rootGroup };
+  return { fur, roots, group, rootGroup };
 }
 
 /** The short fur of one animal. The place and the light of each hair are made once, at its root, and all layers of the fur read them there. */
@@ -55,13 +49,6 @@ export class Coat {
     pass.setBindGroup(1, this.part.group);
     pass.setBindGroup(2, this.rootGroup);
     pass.dispatchWorkgroups(Math.ceil(this.part.corners / 64));
-  }
-
-  /** Group 2 must hold the bones. */
-  drawMouth(pass: GPURenderPassEncoder): void {
-    pass.setPipeline(this.pipelines.mouth);
-    pass.setBindGroup(1, this.part.group);
-    pass.draw(MOUTH.corners, MOUTH.pieces, 0, this.number * 64);
   }
 
   drawFur(pass: GPURenderPassEncoder, layers: number): void {

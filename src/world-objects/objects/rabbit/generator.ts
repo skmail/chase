@@ -49,7 +49,7 @@ export default defineGenerator({
     Pattern: ["pale", "white"],
   },
   vary: varyRabbit,
-  build(p, { rng, style, theme, surface }) {
+  build(p, { rng, style, theme, surface, plays }) {
     const { exaggeration, strands } = style;
     const detail = Math.min(style.detail, 1);
     const hasLids = detail > 0.5;
@@ -117,6 +117,6 @@ export default defineGenerator({
       eye: surface({ name: "eye", color: p.eye, texture: { pixel: irisPixel, metres, reliefDepth: 0.0001, ...plain, tuning: { wear: 0 } } }),
       whisker: surface({ name: "whiskers", color: "#f0ece4", texture: { pixel: nosePixel, metres: 0.03, reliefDepth: 0.0001, ...plain, tuning: { wear: 0 } } }),
     };
-    return standUp((Object.keys(skins) as (keyof typeof skins)[]).map((name) => [skins[name], materials[name]] as const), [], animal, legs, bones);
+    return standUp((Object.keys(skins) as (keyof typeof skins)[]).map((name) => [skins[name], materials[name]] as const), [], { ...animal, plays }, legs, bones);
   },
 });

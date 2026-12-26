@@ -1,10 +1,13 @@
 /** The helpers of a worker: together they paint the rows of a texture, and each of them can finish another one meanwhile. */
 import type { SurfaceSpec } from "./describe.ts";
+import { isDrawing, type Recipe } from "./drawing.ts";
 import { seedOf } from "./layers.ts";
-import type { Finishing, Helped, Made, Strip } from "./painter.ts";
+import type { Finishing, Helped, Made, Parts, Strip } from "./painter.ts";
 import { paintersFor } from "./painters.ts";
+import { createRng, hash } from "./rng.ts";
+import { record } from "./strokes.ts";
 import { STYLES, type StyleName } from "./styles.ts";
-import { allKey, bareOf, drawingKey, hasBare, joinRows, keepBare, keepsGrain, type Maps, type Rows } from "./texture.ts";
+import { allKey, bareOf, drawingKey, hasBare, isForCard, joinRows, keepBare, keepsGrain, type Maps, type Rows, type TextureSpec } from "./texture.ts";
 
 type Helper = Worker | MessagePort;
 export interface Sheet {
@@ -40,6 +43,24 @@ export function start(): void {
   while (helpers.length < wanted) helpers.push(new Worker(new URL("./start-painter.ts", import.meta.url), { type: "module" }));
 }
 
+/** The drawings that went to each helper. They arrive in order, so each one is sent only once. */
+const sent = new WeakMap<Helper, Set<string>>();
+function recipeFor(helper: Helper, { pixel }: TextureSpec): Recipe | undefined {
+  if (!isDrawing(pixel)) return undefined;
+  const known = sent.get(helper) ?? new Set();
+  sent.set(helper, known);
+  const { recipe } = pixel;
+  if (known.has(recipe.mark)) return undefined;
+  known.add(recipe.mark);
+  return recipe;
+}
+/** All that a helper needs, so it never builds the object only to find a drawing. Undefined when one of the drawings cannot be sent. */
+function partsFor(helper: Helper, name: string, texture: TextureSpec): Parts | undefined {
+  if (!isDrawing(texture.pixel)) return undefined;
+  const [draw, relief] = [texture.draw, texture.relief].map((one) => record(one, createRng(hash(name)), texture.vars ?? {}));
+  return draw && relief ? { drawing: drawingKey(texture), recipe: recipeFor(helper, texture), draw, relief } : undefined;
+}
+
 function ask(helper: Helper, asked: Asked): Promise<Helped> {
   const ticket = ++tickets;
   return new Promise((resolve, reject) => {
@@ -66,15 +87,17 @@ export async function paintTogether({ made, spec, style, size }: Sheet, isWanted
   const { color, texture } = spec;
   const name = seedOf(spec);
   if (STYLES[style].texture!.own === 0 || hasBare(name, color, texture, size)) return;
+  // A card needs no help: one helper lets it paint the whole picture, see finishAlone.
+  if (await isForCard(texture)) return;
   start();
   const strips: Rows[] = [];
   let next = 0;
   // Small pictures get smaller strips, so every helper has work until the end.
   const rows = Math.min(STRIP_ROWS, size / 16);
-  const sent = { ...made, drawing: drawingKey(texture), name, color, vars: texture.vars ?? {}, size };
+  const order = { ...made, drawing: drawingKey(texture), name, color, vars: texture.vars ?? {}, size };
   const work = async (helper: Helper) => {
     for (let k = next++; k * rows < size && isWanted(); k = next++) {
-      const painted = await ask(helper, { ...sent, from: k * rows, to: Math.min((k + 1) * rows, size) });
+      const painted = await ask(helper, { ...order, recipe: recipeFor(helper, texture), from: k * rows, to: Math.min((k + 1) * rows, size) });
       if ("rows" in painted) strips[k] = painted.rows;
     }
   };
@@ -97,7 +120,7 @@ export async function finishAlone({ made, spec, style, size, fine }: Sheet): Pro
   load.set(helper, (load.get(helper) ?? 0) + size ** 2);
   try {
     const bare = STYLES[style].texture!.own === 0 ? null : hasBare(name, color, spec.texture, size) ? bareOf(name, color, spec.texture, size) : "yours";
-    const done = await ask(helper, { ...made, finishing: allKey(spec.texture), name, color, texture, style, size, fine, bare });
+    const done = await ask(helper, { ...made, parts: partsFor(helper, name, spec.texture), finishing: allKey(spec.texture), name, color, texture, style, size, fine, bare });
     if (!("maps" in done)) return null;
     if (done.bare) keepBare(name, color, spec.texture, size, joinRows(size, [done.bare], true));
     return done.maps;

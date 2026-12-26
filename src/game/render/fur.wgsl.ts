@@ -29,12 +29,10 @@ struct Hair {
   // The place of the root on the object at rest, and the height of this layer from 0 to 1.
   @location(6) root: vec4f,
   @location(7) long: f32,
-  @location(8) @interpolate(flat) open: f32,
-  @location(9) parted: f32,
-  @location(10) @interpolate(flat) mane: f32,
+  @location(8) @interpolate(flat) mane: f32,
   // The corners lie closer together than the edge of a shadow is wide, so the light goes from corner to corner.
-  @location(11) light: vec3f,
-  @location(12) air: vec4f,
+  @location(9) light: vec3f,
+  @location(10) air: vec4f,
 }
 
 /** How long the fur is, in metres. rest is against the nose and the mouth. */
@@ -42,16 +40,16 @@ fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   let isHead = smoothstep(-0.4, -0.3, rest.x);
   // Bare: the nose and the edges of the eyes. At the lips the hair is short.
   let nose = smoothstep(0.03, 0.055, length((rest - vec3f(-0.012, 0.083, 0.0)) * vec3f(0.7, 1.0, 0.8)));
-  let eye = smoothstep(0.024, 0.05, length(at - EYE.xyz));
+  let eye = smoothstep(0.024, 0.05, length(at - EYE));
   let lips = 0.7;
   let cheek = smoothstep(-0.11, -0.25, rest.x) * smoothstep(0.07, 0.15, rest.z + 0.4 * smoothstep(0.05, -0.05, rest.y));
   let crown = smoothstep(-0.2, -0.3, rest.x) * smoothstep(0.25, 0.32, rest.y);
-  let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + mix(0.007, 0.034, mane) * cheek + 0.05 * crown * mane) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
-  return mix(0.009, head, isHead) + 0.03 * woolAt(rest) * mane;
+  let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + mix(0.007, 0.034, mane) * cheek + 0.004 * crown * mane) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
+  return mix(0.009, head, isHead) - 0.005 * woolAt(rest) * mane;
 }
 
 /** The root of the hairs at a corner: where it is now, how a hair rises and how it bends, all in metres relative to the camera, its light, and the air before it with the part of the light that comes through. */
-struct Root { place: vec3f, long: f32, rises: vec3f, parted: f32, bends: vec3f, clear: f32, light: vec3f, normal: vec3f, rest: vec3f, air: vec3f }
+struct Root { place: vec3f, long: f32, rises: vec3f, bends: vec3f, clear: f32, light: vec3f, normal: vec3f, rest: vec3f, air: vec3f }
 @group(2) @binding(1) var<storage, read_write> rooted: array<Root>;
 @group(2) @binding(2) var<uniform> owner: vec4u;
 @group(2) @binding(1) var<storage, read> roots: array<Root>;
@@ -61,11 +59,11 @@ struct Root { place: vec3f, long: f32, rises: vec3f, parted: f32, bends: vec3f, 
   let actor = owner.x;
   let first = packedAt(id.x);
   let face = faceOf(actor);
-  let still = faced(first, actor, false);
+  let still = faced(first, actor);
   let bones_ = vec4f(f32(actor * ${ACTOR_BONES}u), 0.0, 0.0, 1.0);
   let found = movedAt(still, bones_, vec4f(0.0));
   var out: Root;
-  out.rest = restOf(first.position, actor, false);
+  out.rest = restOf(first.position, actor);
   out.long = furLong(out.rest, mirrored(faceSpace(first.position, face)), face.mane) * face.joint.w;
   // It is combed from the nose to the back and a little down.
   let comb = vec3f(-1.0, -0.35, 0.0);
@@ -77,7 +75,6 @@ struct Root { place: vec3f, long: f32, rises: vec3f, parted: f32, bends: vec3f, 
   out.bends = movedAt(grown, bones_, vec4f(0.0)).position - found.position;
   out.place = found.position;
   out.normal = found.normal;
-  out.parted = jawAt(out.rest);
   out.light = coatLight(out.place + out.rises * 0.5 + out.bends * 0.25, normalize(found.normal), Looks(5.0, 4.0, 8.0, 0.0));
   let ray = normalize(out.place);
   out.air = airAt(vec3f(ray.x, max(ray.y, 0.0), ray.z));
@@ -103,8 +100,6 @@ struct Root { place: vec3f, long: f32, rises: vec3f, parted: f32, bends: vec3f, 
   out.rest = root.rest;
   out.root = vec4f(first.position, height);
   out.long = root.long;
-  out.open = face.lips.x;
-  out.parted = root.parted;
   out.mane = face.mane;
   out.light = root.light;
   out.air = vec4f(root.air, root.clear);
@@ -118,7 +113,6 @@ fn furHash(cell: vec3f) -> vec2f {
 }
 
 @fragment fn fur(in: Hair) -> @location(0) vec4f {
-  if (isSlit(in.rest, in.open, in.parted)) { discard; }
   let height = in.root.w;
   let away = length(in.world);
   // Long hairs are thicker, and they stand in bunches.
@@ -136,7 +130,7 @@ fn furHash(cell: vec3f) -> vec2f {
   if (alpha < 0.12) { discard; }
   let seen = pictureAt(in.uv);
   let point = Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot);
-  let coat = undercoat(painted(coatAt(point, seen) * combed(in.rest), in.rest, 0.0), in.rest, in.mane);
+  let coat = undercoat(coatAt(point, seen) * combed(in.rest), in.rest, in.mane);
   // It is dark between the roots, and the ends catch the light. At the cheeks the hairs take the gold of the mane.
   let gold = mix(vec3f(1.0), vec3f(1.04, 0.97, 0.86) * (0.7 + 0.6 * bunch), smoothstep(0.012, 0.032, in.long));
   // Very short hair hides no light, so it goes over into the bare skin without an edge.

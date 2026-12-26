@@ -57,7 +57,7 @@ export interface RawObject {
     skeleton: Bone[];
     matrices: Float32Array<ArrayBuffer>;
     /** With `once`, hold the last frame, and never mix it with the first one. */
-    moves: Record<string, { seconds: number; speed: number; frames: number; first: number; once?: boolean; phase?: boolean }>;
+    moves: Record<string, { seconds: number; speed: number; frames: number; first: number; once?: boolean; phase?: boolean; seat?: { height: number; back: number } }>;
   } | null;
 }
 
@@ -125,7 +125,7 @@ function framesOf(rig: Rig): NonNullable<RawObject["rig"]> {
   const moves: NonNullable<RawObject["rig"]>["moves"] = {};
   let first = 0;
   for (const [name, clip] of clips) {
-    moves[name] = { seconds: clip.seconds, speed: clip.speed, frames: clip.frames, first, ...(clip.once && { once: true }), ...(clip.phase && { phase: true }) };
+    moves[name] = { seconds: clip.seconds, speed: clip.speed, frames: clip.frames, first, ...(clip.once && { once: true }), ...(clip.phase && { phase: true }), ...(clip.seat && { seat: clip.seat }) };
     for (let f = 0; f < clip.frames; f++) {
       for (const [b, { elements: e }] of matricesAt(rig, clip, f).entries()) {
         const at = ((first + f) * boneCount + b) * 12;

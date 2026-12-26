@@ -2,11 +2,13 @@
 import * as MATHS from "../maths/index.ts";
 import { runGenerator, type BuildOptions, type ParamValue, type Places } from "./contract.ts";
 import type { Pixel, TextureVars } from "./draw.ts";
+import { drawingOf, type Recipe } from "./drawing.ts";
 import { findEntry, gather } from "./library.ts";
 import type { SurfaceSpec } from "./describe.ts";
 import { PLAIN } from "./dress.ts";
+import { play, type Strokes } from "./strokes.ts";
 import { STYLES, type StyleName } from "./styles.ts";
-import { allKey, drawingKey, finishBare, joinRows, keepsGrain, paintHeights, paintMaps, paintRows, rowsOf, type Maps, type Rows, type TextureSpec } from "./texture.ts";
+import { allKey, drawingKey, finishBare, isForCard, joinRows, keepsGrain, paintHeights, paintMaps, paintRowsFast, rowsOf, type Maps, type Rows, type TextureSpec } from "./texture.ts";
 
 /** The object that a texture belongs to. */
 export interface Made {
@@ -20,6 +22,8 @@ export interface Strip extends Made {
   ticket: number;
   /** Which drawing of the object, see drawingKey. */
   drawing: string;
+  /** The drawing itself, for the first time that a helper needs it. */
+  recipe?: Recipe | undefined;
   name: string;
   color: string;
   vars: TextureVars;
@@ -33,6 +37,8 @@ export interface Finishing extends Made {
   ticket: number;
   /** Which drawings of the object, see allKey. */
   finishing: string;
+  /** Everything that is needed to do it without the object, when all of it can be sent. */
+  parts?: Parts | undefined;
   name: string;
   color: string;
   texture: Omit<TextureSpec, keyof Drawings>;
@@ -41,6 +47,14 @@ export interface Finishing extends Made {
   fine: boolean;
   /** Null when the style shows nothing of it. "yours" when nobody has it yet: the helper paints it too, and sends it back. */
   bare: Rows | "yours" | null;
+}
+
+/** The drawing of the material, itself only for the first time, and the strokes over it. */
+export interface Parts {
+  drawing: string;
+  recipe?: Recipe | undefined;
+  draw: Strokes;
+  relief: Strokes;
 }
 
 export type Helped = { ticket: number; rows: Rows } | { ticket: number; maps: Maps<ImageBitmap> | null; bare?: Rows } | { ticket: number; reason: string };
@@ -57,24 +71,35 @@ const page = self as unknown as Asker;
 const drawings = new Map<string, Pixel>();
 const complete = new Map<string, Drawings>([[allKey(PLAIN), PLAIN]]);
 
-const keep = ({ texture }: SurfaceSpec) => {
-  drawings.set(drawingKey(texture), texture.pixel);
-  complete.set(allKey(texture), texture);
-  return new MATHS.Material();
-};
-async function learn({ object, values, options, places }: Made): Promise<void> {
+/** Says that the drawing is there, so nobody needs the rest of the object. */
+const FOUND = new Error("found");
+/** Most generators make their surfaces first, so this takes a moment and not the time of the whole shape. */
+async function learn({ object, values, options, places }: Made, isKnown: () => boolean): Promise<void> {
   const owner = await findEntry(object).load();
-  runGenerator(owner, values, options, keep, await gather(owner, places, new Set(), {}));
+  const others = await gather(owner, places, new Set(), {});
+  const keep = ({ texture }: SurfaceSpec) => {
+    drawings.set(drawingKey(texture), texture.pixel);
+    complete.set(allKey(texture), texture);
+    if (isKnown()) throw FOUND;
+    return new MATHS.Material();
+  };
+  try {
+    runGenerator(owner, values, options, keep, others);
+  } catch (error) {
+    if (error !== FOUND) throw error;
+  }
 }
 
 async function paintFor(asker: Asker, strip: Strip): Promise<void> {
-  const { ticket, drawing, name, color, vars, size, from, to } = strip;
-  if (!drawings.has(drawing)) await learn(strip);
-  const rows = paintRows(name, color, { pixel: drawings.get(drawing)!, vars }, size, from, to);
+  const { ticket, drawing, recipe, name, color, vars, size, from, to } = strip;
+  if (recipe) drawings.set(drawing, drawingOf(recipe));
+  if (!drawings.has(drawing)) await learn(strip, () => drawings.has(drawing));
+  const rows = await paintRowsFast(name, color, { pixel: drawings.get(drawing)!, vars }, size, from, to);
   asker.postMessage({ ticket, rows }, [rows.colors.buffer, rows.heights.buffer]);
 }
 
-const ROWS = 32;
+/** A card paints much more at once, and each way to it and back takes a moment. */
+const [ROWS, CARD_ROWS] = [32, 512];
 const channel = new MessageChannel();
 /** Lets a strip go first that a moving slider waits for. */
 const nextTurn = () =>
@@ -87,17 +112,23 @@ const nextTurn = () =>
 /** The complete material, before anything is drawn over it. */
 async function bareFor({ name, color, size }: Finishing, spec: TextureSpec): Promise<Rows> {
   const strips: Rows[] = [];
-  for (let from = 0; from < size; from += ROWS) {
-    strips.push(paintRows(name, color, spec, size, from, Math.min(from + ROWS, size)));
+  const rows = (await isForCard(spec)) ? CARD_ROWS : ROWS;
+  for (let from = 0; from < size; from += rows) {
+    strips.push(await paintRowsFast(name, color, spec, size, from, Math.min(from + rows, size)));
     await nextTurn();
   }
   return rowsOf(joinRows(size, strips, keepsGrain(spec)));
 }
 
+function unpack({ drawing, recipe, draw, relief }: Parts): Drawings {
+  if (recipe) drawings.set(drawing, drawingOf(recipe));
+  return { pixel: drawings.get(drawing)!, draw: play(draw), relief: play(relief) };
+}
+
 async function finishFor(asker: Asker, wish: Finishing): Promise<void> {
-  const { ticket, finishing, name, color, texture, style, size, fine } = wish;
-  if (!complete.has(finishing)) await learn(wish);
-  const own = complete.get(finishing);
+  const { ticket, finishing, parts, name, color, texture, style, size, fine } = wish;
+  if (!parts && !complete.has(finishing)) await learn(wish, () => complete.has(finishing));
+  const own = parts ? unpack(parts) : complete.get(finishing);
   if (!own) {
     asker.postMessage({ ticket, maps: null }, []);
     return;

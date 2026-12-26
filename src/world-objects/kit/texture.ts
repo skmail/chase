@@ -8,6 +8,8 @@ import { createNoise } from "./noise.ts";
 import { adjustMaps, calm, evenOut } from "./adjust.ts";
 import { softenGrain } from "./grain.ts";
 import type { MapName, Tuning } from "./layers.ts";
+import { isDrawing } from "./drawing.ts";
+import { hasCard, paintOnCard } from "./drawing/card.ts";
 import { UNITS, type Draw, type Pixel, type TextureVars } from "./draw.ts";
 
 export const RESOLUTIONS = [512, 1024, 2048, 4096];
@@ -150,6 +152,11 @@ export function paintRows(name: string, base: string, { pixel, vars = {} }: Pick
   const parts = rgbOf(base);
   const colors = new Uint8ClampedArray(size * (to - from) * 4);
   const heights = new Float32Array(size * (to - from));
+  if (isDrawing(pixel)) {
+    for (let y = from; y < to; y++) pixel.row({ from: (0.5 / size) * UNITS, step: UNITS / size, count: size, y: ((y + 0.5) / size) * UNITS, colors, heights, start: (y - from) * size }, noise, parts, vars);
+    for (let i = 0; i < heights.length; i++) heights[i] = Math.min(Math.max(heights[i]!, 0), 1) * 255;
+    return { colors, heights };
+  }
   // One row at a time, because the engine makes a function fast that it calls often, and not one long loop.
   const paintRow = (y: number, start: number) => {
     for (let x = 0, i = start; x < size; x++, i++) {
@@ -163,6 +170,15 @@ export function paintRows(name: string, base: string, { pixel, vars = {} }: Pick
   };
   for (let y = from; y < to; y++) paintRow(((y + 0.5) / size) * UNITS, (y - from) * size);
   return { colors, heights };
+}
+
+/** True when the drawing can go to the graphics card, and there is one. */
+export const isForCard = async ({ pixel }: Pick<TextureSpec, "pixel">): Promise<boolean> => isDrawing(pixel) && (await hasCard());
+/** The same on the graphics card, when the drawing can go there and there is one. It gives the processor time for other work. */
+export async function paintRowsFast(name: string, base: string, spec: Pick<TextureSpec, "pixel" | "vars">, size: number, from: number, to: number): Promise<Rows> {
+  const { pixel, vars = {} } = spec;
+  const done = isDrawing(pixel) ? await paintOnCard({ recipe: pixel.recipe, seed: hash(name), base: rgbOf(base), vars, size, from, to }) : null;
+  return done ?? paintRows(name, base, spec, size, from, to);
 }
 
 export const keepsGrain = ({ strands, asDrawn }: TextureSpec): boolean => asDrawn === true || strands === "leaves";

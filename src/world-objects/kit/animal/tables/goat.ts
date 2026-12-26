@@ -1,5 +1,5 @@
 /** A goat in numbers, in parts of the height of its withers. The body is traced on a standing Saanen goat, the head exactly from the side on a brown goat ("Goat Capel Manor College Gardens 08") and from the front on "Saanen goat-04287-2", all on Wikimedia Commons. */
-import { type FootShape, type Gait, gait, graze, type LegRow, look, mix, type Muscle, rear, type SkullShape, type Species, type Spot } from "../../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, graze, type LegRow, look, mix, type Muscle, rear, type SkullShape, type Species, type Spot } from "../../animal.ts";
 import type { Tint } from "../../shape.ts";
 
 const WALK: Gait = { seconds: 0.95, height: 0.75, stands: 0.63, lands: [0.25, 0.75, 0, 0.5], front: [0.21, 0.21], hind: [0.21, 0.2], fling: 0.85, lift: [0.065, 0.045], tip: [1.15, 0.8], beats: 2, bounce: 0.002, lowest: [0.06, 0.31], swing: [0.7, 0.92], neck: [0.25, 0.75, 0.02], tail: 0.05 };
@@ -197,6 +197,6 @@ export function goatOf({ noseBow, faceLength, width, earHang, beard }: Form, tin
     ear: { at: mix(0.05, 0.012, earHang), turn: mix(1.08, 1.3, earHang), lean: -0.6, aside: 1.05, open: 0.35, rows: [] },
     eye: { at: 0.18, turn: 1.33, long: 0.0178, high: 0.0112, pupil: [0.62, 0.3] },
     mouth: { level: -0.3, line: [0.79, 0.82, 0.86, 0.9, 0.94, 0.975] },
-    moves: { Walk: gait(WALK), Trot: gait(TROT), Graze: graze({ seconds: 10, bites: 13 }), "Look around": look({ seconds: 7, neckRaise: 1 }), "Rear up": rear({ seconds: 6, pitch: 0.78, back: 0.1, sink: 0.02, fold: [1.15, -0.1] }) },
+    moves: { Walk: gait(WALK), Trot: gait(TROT), Gallop: GALLOP, Graze: graze({ seconds: 10, bites: 13 }), "Look around": look({ seconds: 7, neckRaise: 1 }), "Rear up": rear({ seconds: 6, pitch: 0.78, back: 0.1, sink: 0.02, fold: [1.15, -0.1] }) },
   };
 }

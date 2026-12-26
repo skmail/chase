@@ -1,5 +1,5 @@
 /** A pig in numbers, in parts of the height of its withers. Body from a Middle White sow and a Landrace sow, head from a pot-bellied pig, all exactly from the side. */
-import { type FootShape, type Gait, gait, graze, look, type Muscle, type Species, type Spot } from "../../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, graze, look, type Muscle, type Species, type Spot } from "../../animal.ts";
 
 /** Short, quick steps: the legs are thin and the body hardly moves. */
 const WALK: Gait = { seconds: 0.95, height: 0.85, stands: 0.66, lands: [0.25, 0.75, 0, 0.5], front: [0.16, 0.16], hind: [0.16, 0.15], fling: 0.7, lift: [0.035, 0.028], tip: [0.9, 0.6], beats: 2, bounce: 0, lowest: [0.06, 0.31], swing: [0.72, 0.9], neck: [0.35, 0.6, 0.015], tail: 0.05 };
@@ -155,5 +155,5 @@ export const PIG: Species = {
   ear: { at: 0.05, turn: 0.86, lean: -1.05, aside: 0.8, open: 0.35, rows: [[0, 0.02], [1, 0.005]] },
   eye: { at: 0.27, turn: 1.12, long: 0.0125, high: 0.0092, roll: 0.5, square: true, pupil: [0.6, 0.6] },
   mouth: { level: -0.5, line: [0.56, 0.62, 0.69, 0.76, 0.82, 0.865], rise: -0.12 },
-  moves: { Walk: gait(WALK), Trot: gait(TROT), "Root in the ground": graze({ seconds: 9, bites: 14 }), "Look around": look({ seconds: 8, neckRaise: 0.8 }) },
+  moves: { Walk: gait(WALK), Trot: gait(TROT), Gallop: GALLOP, "Root in the ground": graze({ seconds: 9, bites: 14 }), "Look around": look({ seconds: 8, neckRaise: 0.8 }) },
 };

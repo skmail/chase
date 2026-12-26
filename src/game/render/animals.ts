@@ -22,13 +22,13 @@ export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, wo
   const module = device.createShaderModule({ label: 'animals', code: ANIMALS_WGSL });
   const make = (label: string, entryPoint: 'skin' | 'eye' | 'hair', hasPattern: boolean) => device.createRenderPipelineAsync({
     label, layout,
-    vertex: { module, entryPoint: entryPoint === 'eye' ? 'eyeCorner' : 'corner' },
+    vertex: { module, entryPoint: 'corner' },
     fragment: { module, entryPoint, ...(entryPoint !== 'hair' && { constants: { hasPattern: Number(hasPattern) } }), targets: [entryPoint === 'hair' ? COVERED : { format: SCENE_FORMAT }] },
     primitive: { cullMode: entryPoint === 'hair' ? 'none' : 'back' },
     depthStencil: SOLID,
     multisample: { count: SCENE_SAMPLES, alphaToCoverageEnabled: entryPoint === 'hair' },
   });
-  const coat = makeCoatPipelines(device, { layout, module, frame, packed, world });
+  const coat = makeCoatPipelines(device, { module, frame, packed, world });
   const cast = (label: string, isHair: boolean) => device.createRenderPipelineAsync({
     label, layout, vertex: { module, entryPoint: 'corner' }, ...(isHair && { fragment: { module, entryPoint: 'hairShadow', targets: [] } }),
     primitive: { cullMode: isHair ? 'none' : 'back' }, depthStencil: CASTER,
@@ -40,7 +40,7 @@ export async function makeAnimalPipelines(device: GPUDevice, { frame, packed, wo
 /** One animal in the world. Its number is its place in the list of all bones. */
 export class Actor {
   parts: PackedPart[] = [];
-  /** Only an animal with a face has short fur and a mouth. */
+  /** Only an animal with a face has short fur. */
   private readonly hasFace: boolean;
   private readonly pose: Pose;
 
@@ -106,7 +106,6 @@ export class Animals implements Drawing {
 
   draw(pass: GPURenderPassEncoder): void {
     this.bind(pass);
-    for (const coat of this.coats) if (this.actors[coat.number].layers > 0) coat.drawMouth(pass);
     // The fur comes before the skin below it, which is then painted only where it is seen.
     for (const coat of this.coats) {
       const { layers } = this.actors[coat.number];

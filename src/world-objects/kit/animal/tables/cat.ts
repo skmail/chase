@@ -2,7 +2,7 @@
  * A cat in numbers, in parts of the height of its withers (25 cm). Measured on photos: the body on a short-haired tabby exactly from the
  * side, the head on a slim ginger cat from the side and on the tabby from the front.
  */
-import { type FootShape, type Gait, gait, type LegRow, look, rest, type Species } from "../../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, type LegRow, look, pounce, rest, type Species } from "../../animal.ts";
 
 const WALK: Gait = { seconds: 0.8, height: 0.25, stands: 0.62, lands: [0.25, 0.75, 0, 0.5], front: [0.27, 0.25], hind: [0.25, 0.25], fling: 0.8, lift: [0.07, 0.05], tip: [1.1, 0.8], beats: 2, bounce: 0.004, lowest: [0.06, 0.31], swing: [0.6, 0.8], neck: [0.7, 0.8, 0.01], tail: 0.18 };
 const TROT: Gait = { seconds: 0.44, height: 0.25, stands: 0.44, lands: [0.5, 0, 0, 0.5], front: [0.27, 0.26], hind: [0.27, 0.26], fling: 0.85, lift: [0.11, 0.08], tip: [1.4, 1], beats: 2, bounce: 0.01, lowest: [0.22, 0.22], swing: [0.6, 0.85], neck: [0.7, 0.72, 0.006], tail: 0.25 };
@@ -136,6 +136,8 @@ export const CAT: Species = {
     Walk: gait(WALK),
     Trot: gait(TROT),
     Run: gait(RUN),
+    Gallop: GALLOP,
+    Pounce: pounce({ seconds: 0.95 }),
     Sit: rest({ seconds: 6, pitch: 0.74, sink: 0.05, thigh: 0.95, flat: 0 }),
     Lie: rest({ seconds: 8, pitch: 0, sink: 0, thigh: 0.4, flat: 1 }),
     "Look around": look({ seconds: 8, neckRaise: 0.95, wag: 0.4 }),

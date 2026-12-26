@@ -1,5 +1,5 @@
 /** A deer in numbers, in parts of the height of its withers. Traced from two side photos on Wikimedia Commons, a stag ("Animals in Parc animalier de Bouillon 02") and a hind ("21 Cérvola als prats de Kings House"). */
-import { type FootShape, type Gait, gait, graze, look, mix, type Muscle, type SkullShape, type Species, type Spot } from "../../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, graze, look, mix, type Muscle, type SkullShape, type Species, type Spot } from "../../animal.ts";
 import type { Tint } from "../../shape.ts";
 
 const WALK: Gait = { seconds: 1.05, height: 1.25, stands: 0.62, lands: [0.25, 0.75, 0, 0.5], front: [0.22, 0.21], hind: [0.23, 0.2], fling: 0.9, lift: [0.06, 0.04], tip: [1.25, 0.85], beats: 2, bounce: 0, lowest: [0.06, 0.31], swing: [0.72, 0.95], neck: [0.16, 0.7, 0.03], tail: 0.05 };
@@ -197,5 +197,5 @@ export const deerOf = ({ stag, hoofTint: tint }: { stag: number; /** Hooves and 
   ear: { at: 0.07, turn: 0.95, lean: -0.3, aside: 1.5, open: 0.3, rows: [] },
   eye: { at: 0.32, turn: 1.25, long: 0.0158, high: 0.0099, pupil: [0.62, 0.5] },
   mouth: { level: -0.2, line: [0.79, 0.82, 0.86, 0.9, 0.94, 0.975] },
-  moves: { Walk: gait(WALK), Trot: gait(TROT), Leap: gait(LEAP), Graze: graze({ seconds: 11, bites: 14 }), "Look around": look({ seconds: 7, neckRaise: 1 }) },
+  moves: { Walk: gait(WALK), Trot: gait(TROT), Gallop: GALLOP, Leap: gait(LEAP), Graze: graze({ seconds: 11, bites: 14 }), "Look around": look({ seconds: 7, neckRaise: 1 }) },
 });

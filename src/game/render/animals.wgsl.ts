@@ -4,26 +4,21 @@ import { worldWgsl } from '../land/world.wgsl.ts';
 import { ACTOR_BONES, HAIR_WGSL } from './hair.wgsl.ts';
 import { FACE_WGSL } from './face.wgsl.ts';
 import { FUR_WGSL } from './fur.wgsl.ts';
-import { MOUTH_WGSL } from './mouth.wgsl.ts';
 import { READER } from '../../world-objects/pack/reader.ts';
 import { COMMON } from '../../world-objects/shader.ts';
 
 export const ANIMALS_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${COMMON}${READER}${worldWgsl(3)}
 ${HAIR_WGSL}${FACE_WGSL}
 /** The bones hold the place of the actor too, so a corner comes out in metres relative to the camera. */
-@vertex fn corner(@builtin(vertex_index) index: u32, @builtin(instance_index) actor: u32) -> Corner { return cornerOf(index, actor, false); }
-@vertex fn eyeCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) actor: u32) -> Corner { return cornerOf(index, actor, true); }
-
-fn cornerOf(index: u32, actor: u32, isEye: bool) -> Corner {
+@vertex fn corner(@builtin(vertex_index) index: u32, @builtin(instance_index) actor: u32) -> Corner {
   let rest = packedAt(index);
-  let still = faced(rest, actor, isEye);
+  let still = faced(rest, actor);
   let face = faceOf(actor);
   var found = movedAt(still, vec4f(f32(actor * ${ACTOR_BONES}u), 0.0, 0.0, 1.0), vec4f(0.0));
   if (part.has.y > 0.0) { found.position += swing(still, actor); }
   var out: Corner;
-  out.rest = restOf(rest.position, actor, isEye);
-  out.parted = jawAt(out.rest);
-  out.state = vec4f(face.lids.xy, face.lips.x, face.ears.w * (1.0 + face.mane));
+  out.rest = restOf(rest.position, actor);
+  out.face = select(0.0, 1.0 + face.mane, face.isThere);
   out.clip = view.projection * vec4f(found.position, 1.0);
   out.world = found.position;
   out.normal = found.normal;
@@ -66,9 +61,6 @@ fn undercoat(coat: vec3f, rest: vec3f, mane: f32) -> vec3f {
 /** Single locks far down behind the shoulder hang on nothing: they thin out. */
 fn strayAt(rest: vec3f) -> f32 { return smoothstep(-0.46, -0.58, rest.x) * smoothstep(0.16, 0.0, rest.y); }
 
-/** The relief of the old picture has the edges of its old nose and mouth: the muzzle is smooth. */
-fn roughAt(rest: vec3f) -> f32 { return 1.0 - 0.9 * smoothstep(-0.16, -0.1, rest.x) * smoothstep(0.17, 0.12, rest.y); }
-
 fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let normal = relief(normalize(in.normal), in.world, in.uv, slope);
   return hazed(graded(coat, part.surface) * coatLight(in.world, normal, EXACT), in.world);
@@ -92,9 +84,8 @@ fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
 @fragment fn skin(in: Corner) -> @location(0) vec4f {
   let seen = pictureAt(in.uv);
   var coat = coatAt(pointOf(in), seen) * combed(in.rest);
-  if (in.state.w > 0.0 && isSlit(in.rest, in.state.z, in.parted)) { discard; }
-  if (in.state.w > 0.0) { coat = undercoat(painted(coat, in.rest, in.state.z), in.rest, in.state.w - 1.0); }
-  return vec4f(lit(pointOf(in), coat, seen.slope * select(1.0, roughAt(in.rest), in.state.w > 0.0)), 1.0);
+  if (in.face > 0.0) { coat = undercoat(coat, in.rest, in.face - 1.0); }
+  return vec4f(lit(pointOf(in), coat, seen.slope), 1.0);
 }
 
 @fragment fn hairShadow(in: Point) {
@@ -131,15 +122,11 @@ fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   let back = reflect(normalize(in.world), normal);
   let window = normalize(vec3f(0.35 * look.sunDirection.x, 0.8, 0.35 * look.sunDirection.z) - 0.75 * normalize(in.world));
   let spot = smoothstep(0.972, 0.99, dot(back, window)) * 0.5;
-  let lids = select(vec3f(0.0, smoothstep(0.6, 0.05, normal.y), 0.0), lidded(in.rest, in.state), in.state.w > 0.0);
-  let shaded = mix(0.4, 1.15, lids.y);
+  let open = smoothstep(0.6, 0.05, normal.y);
+  let shaded = mix(0.4, 1.15, open);
   let seen = pictureAt(in.uv);
   // Its form is a clean ball: the light needs no relief of the picture.
   let iris = max(graded(coatAt(pointOf(in), seen), part.surface), vec3f(0.0));
-  let ball = hazed(iris * daylight(normal, in.world, 0.9), in.world) * shaded + vec3f(brightness(skylight(vec3f(0.0, 1.0, 0.0), 1.0))) * spot * mix(0.3, 1.0, lids.y);
-  // A closed lid has the short pale hair of the coat, and a black edge.
-  let skin = mix(vec3f(0.2, 0.115, 0.05), vec3f(0.012, 0.008, 0.006), lids.z);
-  let lid = hazed(graded(skin, part.surface) * daylight(normal, in.world, 0.8), in.world);
-  return vec4f(mix(ball, lid, lids.x), 1.0);
+  return vec4f(hazed(iris * daylight(normal, in.world, 0.9), in.world) * shaded + vec3f(brightness(skylight(vec3f(0.0, 1.0, 0.0), 1.0))) * spot * mix(0.3, 1.0, open), 1.0);
 }
-${FUR_WGSL}${MOUTH_WGSL}`;
+${FUR_WGSL}`;

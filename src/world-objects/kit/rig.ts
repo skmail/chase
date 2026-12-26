@@ -20,6 +20,8 @@ export interface Clip {
   once?: boolean;
   /** A step whose left foot comes down in the first frame. All movements with it can be mixed by speed at the same moment of their steps. */
   phase?: boolean;
+  /** It sits. This high over the origin is the upper side of the seat, and so far behind the origin is the back, in metres. */
+  seat?: { height: number; back: number };
   frames: number;
   /** For each frame and bone a quaternion against the parent. */
   turns: Float32Array;
@@ -37,7 +39,7 @@ export interface Rig {
 /** A movement by its name. Of a step a game can also say how fast it goes, in metres a second, and how long one round of all its feet takes. A walk, a run and the gallop of an animal are such steps. */
 export interface MoveOrder {
   name: string;
-  /** The feet are true to it. For a high speed the steps grow, and all feet leave the ground. */
+  /** The feet are true to it. For a high speed the steps grow and get quicker. A run is then longer in the air, and a walk of two legs keeps a foot on the ground. */
   speed?: number;
   /** When the legs are too short for this speed in this time, the steps are quicker. */
   seconds?: number;

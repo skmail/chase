@@ -42,7 +42,7 @@ export interface Form {
 
 export function foxOf({ brush, legThickness, neckRaise }: Form): Species {
   const { neck, front, hind, tail } = CANINE;
-  const moves = canineMoves({ neck: 0.3 });
+  const moves = canineMoves({ neck: 0.3, brush: 0.16 });
   const foot: FootShape = { ...front.foot, toe: [front.foot.toe[0] * mix(1, legThickness, 0.5), front.foot.toe[1]] };
   return {
     ...CANINE,

@@ -4,7 +4,7 @@ import { tress } from "../animal/fur.ts";
 import { clamp, mix, smooth, type V3 } from "../animal/skin.ts";
 import type { Animal } from "../animal/species.ts";
 import type { Clay, Slice } from "../clay.ts";
-import type { Hold } from "../rig.ts";
+import { type Hold, strongest } from "../rig.ts";
 import type { Rng } from "../rng.ts";
 import type { Skin, Tint } from "../shape.ts";
 import type { BigFace } from "./big-cat.ts";
@@ -82,12 +82,51 @@ interface Ring {
 const flowing = ({ flow }: ManeLook, held: Hold, root: V3, length: number) => (flow ? (p: Readonly<V3>) => flow(held, clamp(p.distanceTo(root) / length)) : () => held);
 /** How long the locks of one place are: on the crown, beside the face, on the neck and on the breast. */
 const partOf = ({ crown, cheeks, neck, breast }: ManeLook, far: number, low: number): number => mix(mix(cheeks, neck, smooth(0.15, 0.45, far)), breast, smooth(0.6, 0.85, low) * smooth(0.1, 0.4, far)) * mix(crown, 1, smooth(0.06, 0.3, low));
+/** So many locks beside each other make one clump. */
+const CLUMP = 5;
+/** What the locks of one clump share: where they go, how long and how light they are. */
+interface Clump { middle: number; long: number; stray: number; stands: number; curl: number; tone: number; light: number }
+const clumpOf = (rng: Rng, middle: number): Clump => ({
+  middle, long: rng.range(0.82, 1.12), stray: rng.range(-1, 1), stands: rng.range(-0.2, 0.5), curl: rng.range(-0.11, 0.11), tone: rng.range(-0.05, 0.05), light: rng.range(0.94, 1.06),
+});
+
+/** One lock before it lies on the body. `over` lifts it over the locks behind it. */
+interface Lay { root: V3; out: V3; way: V3; around: V3; side: V3; length: number; curl: number; together: number; bends: number; unit: number; over: number }
+/** So far under the skin the end of a lock is still found and laid on it. */
+const REACH = 110;
+/** The path of a lock from its root to its end, on what is under it. */
+function laid(clay: Clay, { root, out, way, around, side, length, curl, together, bends, unit, over }: Lay): { path: V3[]; outs: V3[] } {
+  const path: V3[] = [];
+  for (let k = 0; k <= bends; k++) {
+    const t = k / bends;
+    const point = root.clone().addScaledVector(out, -7 * unit * (1 - t)).addScaledVector(way, length * t).addScaledVector(side, curl * length * Math.sin(t * Math.PI)).addScaledVector(out, length * 0.1 * Math.sin(t * Math.PI)).addScaledVector(around, together * t ** 1.5);
+    point.y -= length * 0.22 * t * t;
+    // From far enough out: the end of a long lock would be deep in the body.
+    const from = point.clone().addScaledVector(out, REACH * unit);
+    const skin = clay.hit(from, out.clone().negate(), (REACH + 20) * unit);
+    const high = skin.sub(point).dot(out) + (0.4 + 6.5 * t + over) * unit;
+    if (k > 0 && high > 0 && high < (REACH + 5) * unit) point.addScaledVector(out, high);
+    path.push(point);
+  }
+  return { path, outs: path.map(() => out) };
+}
+/** The locks beside the face go with the head, so the cheeks stay whole when only the head turns. */
+function nearFace(held: Hold, head: Hold, share: number): Hold {
+  if (share === 0) return held;
+  const weights = new Map(held.map(([bone, weight]) => [bone, weight * (1 - share)]));
+  for (const [bone, weight] of head) weights.set(bone, (weights.get(bone) ?? 0) + weight * share);
+  return strongest(Array.from({ length: Math.max(...weights.keys()) + 1 }, (_, bone) => weights.get(bone) ?? 0));
+}
+/** Some stand on their edge, so a clump has a body when one looks along it. */
+const rollOf = (canStand: boolean, own: Rng): number => (canStand && own.chance(0.22) ? (own.chance(0.5) ? 1 : -1) * own.range(0.7, 1.15) : own.range(-0.22, 0.22));
+
 /** Locks of different length that lie over each other from the shoulder to the face. */
-export function addLocks(hair: Skin, clay: Clay, { spine, scale, drop, keys: { withers, poll } }: Animal, frame: HeadFrame, look: { face: BigFace; ear: ((at: V3) => { on: number }) | undefined; rng: Rng; amount: number; detail: number; size: number; strands: boolean; onBody: (at: V3) => Hold; head: Hold; mane?: ManeLook }): void {
+export function addLocks(hair: Skin, clay: Clay, { spine, scale, drop, keys: { withers, poll } }: Animal, frame: HeadFrame, look: { face: BigFace; ear: ((at: V3) => { on: number }) | undefined; rng: Rng; amount: number; detail: number; size: number; strands: boolean; onBody: (at: V3) => Hold; onHead: (at: V3) => Hold; mane?: ManeLook }): void {
   if (look.amount === 0) return;
   const { at, unit } = gridOf(frame, look.face.lines);
   const { amount, detail, strands, rng, mane = PLAIN } = look;
   const { side } = frame;
+  const rim = at(-20, 0);
   const necks = (strands ? 8 : 4) + Math.round(mane.shoulders * (strands ? 3 : 1));
   const rings: Ring[] = [
     ...Array.from({ length: necks }, (_, i): Ring => {
@@ -96,13 +135,15 @@ export function addLocks(hair: Skin, clay: Clay, { spine, scale, drop, keys: { w
       const up = top.clone().sub(bottom).normalize();
       return { middle: top.clone().lerp(bottom, 0.5), up, ahead: up.clone().cross(side), long: mix(112, 108, t), far: mix(1, 0.38, t), hold: look.onBody };
     }),
-    ...[[-50, 102, 0.3], [-39, 94, 0.2], [-27, 86, 0.1], [-20, 80, 0.05], [-14, 72, 0]].map(([x, long, far]): Ring => ({ middle: at(x!, -4), up: frame.over, ahead: frame.ahead, long: long!, far: far!, hold: () => look.head })),
+    ...[[-50, 102, 0.3], [-39, 94, 0.2], [-27, 86, 0.1], [-20, 80, 0.05], [-14, 72, 0]].map(([x, long, far]): Ring => ({ middle: at(x!, -4), up: frame.over, ahead: frame.ahead, long: long!, far: far!, hold: look.onHead })),
   ];
   const step = (strands ? 5.8 : 21) / Math.min(detail, 1) ** 0.5;
   rings.forEach(({ middle, up, ahead, long, far, hold }, r) => {
-    const around = Math.round((210 / step) * mane.many * mix(1, 1.15, far));
+    const around = Math.round((210 / step) * (strands ? mane.many : Math.min(mane.many, 1.5)) * mix(1, 1.15, far));
     for (let i = 0; i < around; i++) {
       const own = rng.fork(`${r} ${i}`);
+      const n = Math.floor(i / CLUMP);
+      const clump = clumpOf(rng.fork(`clump ${r} ${n}`), ((Math.min((n + 0.5) * CLUMP, around) + 0.5 * (r % 2)) / around) * Math.PI * 2);
       const angle = ((i + 0.5 * (r % 2) + own.range(-0.3, 0.3)) / around) * Math.PI * 2;
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       const low = (1 - c) / 2;
@@ -117,36 +158,29 @@ export function addLocks(hair: Skin, clay: Clay, { spine, scale, drop, keys: { w
       if (root.y < least + 0.02 * scale || (look.ear?.(root).on ?? 0) > 0.2) continue;
       // Before the ears it is short, so they stand free.
       const beforeEar = far < 0.25 ? smooth(0.5, 0.2, Math.abs(Math.abs(Math.atan2(s, c)) - 0.85)) : 0;
-      const wished = long * unit * amount * own.range(0.75, 1.15) * (1 - 0.45 * beforeEar) * mix(0.82, 0.92, smooth(0.1, 0.8, low)) * partOf(mane, far, low);
+      const wished = long * unit * amount * clump.long * own.range(0.9, 1.05) * (1 - 0.45 * beforeEar) * mix(0.82, 0.92, smooth(0.1, 0.8, low)) * partOf(mane, far, low);
       // Longer than this, its drawing would be pulled apart. The hair of a very large animal is not longer for that.
       const length = Math.min(wished, 0.7 * look.size, Math.max((root.y - least) * own.range(0.7, 1.1), 14 * unit));
       const face = 1 - smooth(0, 0.35, far);
-      const way = ahead.clone().multiplyScalar(-mix(0.75, 0.55, low) * (1 - 0.6 * mane.fall)).addScaledVector(out, mix(0.16, mix(0.55, 1.05, smooth(0.05, 0.35, low)), face * (1 - low * 0.35)));
+      const way = ahead.clone().multiplyScalar(-mix(0.75, 0.55, low) * (1 - 0.6 * mane.fall)).addScaledVector(out, mix(0.16, mix(0.24, 1.05, smooth(0.05, 0.35, low)), face * (1 - low * 0.35)));
       way.y -= mix(0.25, 1.1, smooth(0.05, 0.6, low)) + 0.45 * mane.fall;
       const stray = 0.13 + 0.45 * mane.wild;
-      way.addScaledVector(side, own.range(-stray, stray) + 0.7 * mane.wind).addScaledVector(out, own.range(-0.2, 0.5) * mane.wild).normalize();
+      way.addScaledVector(side, (clump.stray + own.range(-0.3, 0.3)) * stray + 0.7 * mane.wind).addScaledVector(out, clump.stands * mane.wild).normalize();
       const bends = strands ? 4 : 3;
-      const curl = own.range(-0.12, 0.12) * mane.curl;
-      const path: V3[] = [];
-      const outs: V3[] = [];
-      for (let k = 0; k <= bends; k++) {
-        const t = k / bends;
-        const point = root.clone().addScaledVector(out, -7 * unit * (1 - t)).addScaledVector(way, length * t).addScaledVector(side, curl * length * Math.sin(t * Math.PI)).addScaledVector(out, length * 0.1 * Math.sin(t * Math.PI));
-        point.y -= length * 0.22 * t * t;
-        // It lies on what is under it.
-        const from = point.clone().addScaledVector(out, 40 * unit);
-        const skin = clay.hit(from, out.clone().negate(), 60 * unit);
-        const lift = (0.4 + 6.5 * t + 2.2 * (r / rings.length)) * unit;
-        const high = skin.sub(point).dot(out) + lift;
-        if (k > 0 && high > 0 && high < 45 * unit) point.addScaledVector(out, high);
-        path.push(point);
-        outs.push(out);
-      }
-      const held = hold(root);
+      const curl = (clump.curl + own.range(-0.02, 0.02)) * mane.curl;
+      // The ends of a clump come together.
+      const around0 = up.clone().multiplyScalar(-s).addScaledVector(side, c);
+      const together = (clump.middle - angle) * Math.min(root.distanceTo(middle), 0.4 * scale) * mix(0.8, 0.35, smooth(0.75, 0.95, low));
+      const { path, outs } = laid(clay, { root, out, way, around: around0, side, length, curl, together, bends, unit, over: 2.2 * (r / rings.length) });
+      const held = nearFace(hold(root), look.onHead(root), smooth(-100, -45, root.clone().sub(rim).dot(frame.ahead) / unit));
+      // The crown is of the front mane: gold, and each lock ends in a point.
+      const crown = smooth(0.3, 0.12, low) * smooth(0.85, 0.6, far);
       hair.follow = flowing(mane, held, root, length);
-      const tone = toneOf(clamp(far + own.range(-0.13, 0.13)), low, mane);
-      const light = own.range(0.8, 1.2);
-      tress(hair, path, outs, { width: step * 1.85 * unit * own.range(0.8, 1.25), thick: 3.4 * unit, roll: own.range(-0.18, 0.18), tint: [tone[0] * light, tone[1] * light, tone[2] * light], mottle: 1, size: look.size, strands }, own);
+      const tone = toneOf(clamp(far * (1 - 0.7 * crown) + clump.tone), low, mane);
+      const end = toneOf(clamp(far * (1 - 0.7 * crown) + clump.tone + mix(0.12, 0.5, low)), low, mane);
+      const light = clump.light * own.range(0.97, 1.03);
+      const roll = rollOf(strands && low > 0.35 && far < 0.8, own);
+      tress(hair, path, outs, { width: step * (strands ? 1.75 * mane.many ** -0.65 : 1.85) * unit * own.range(0.8, 1.25) * (1 + 0.15 * crown), thick: 3.4 * unit, roll, point: mix(0.55, 0.8, crown), tint: tone.map((value) => value * light) as unknown as Tint, tip: end.map((value) => value * light) as unknown as Tint, mottle: 0.35, size: look.size, strands }, own);
     }
   });
 }

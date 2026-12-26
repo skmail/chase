@@ -1,7 +1,7 @@
 import * as MATHS from "../maths/index.ts";
 import type { Area, Mark, Marks } from "./areas.ts";
 import type { Patches } from "./patches.ts";
-import { boneOf, HOLDS, rigOf } from "./rig.ts";
+import { boneOf, type Hold, HOLDS, rigOf } from "./rig.ts";
 
 /** One material's share of an object as a plain triangle list in object space. */
 export interface Part {
@@ -128,10 +128,54 @@ function fail(node: MATHS.Object3D, problem: string): never {
   throw new Error(`${problem} (mesh "${node.name || node.type}")`);
 }
 
+/** The bones of another object are not the bones of this one. What has no weights, or those of another object, follows one bone. */
+const isHeld = ({ userData, geometry }: MATHS.Mesh) => (userData.used && !userData.bends) || !geometry.getAttribute("skinIndex");
+
 /** Marks everything in an object as the work of another generator. */
 export function markUsed(object: MATHS.Object3D): MATHS.Object3D {
   object.traverse((node) => (node.userData.used = true));
   return object;
+}
+
+/** How a used object gives way: `form` moves a point, `hold` tells the bones of the moved point, and `shade` makes it darker. */
+export interface Bend {
+  form(point: MATHS.Vector3): void;
+  hold(point: MATHS.Vector3): Hold;
+  shade?(point: MATHS.Vector3): number;
+}
+/** Cloth of another generator that bends with the bones of this object. The one that `use` keeps stays as it is. */
+export function bendUsed(object: MATHS.Object3D, { form, hold, shade }: Bend): MATHS.Object3D {
+  object.updateMatrixWorld(true);
+  const group = new MATHS.Group();
+  const [point, normal, one, two, moved, first, second] = Array.from({ length: 7 }, () => new MATHS.Vector3()) as [MATHS.Vector3, MATHS.Vector3, MATHS.Vector3, MATHS.Vector3, MATHS.Vector3, MATHS.Vector3, MATHS.Vector3];
+  const STEP = 1e-4;
+  object.traverse((node) => {
+    if (!(node instanceof MATHS.Mesh)) return;
+    const geometry = (node.geometry as MATHS.BufferGeometry).clone().applyMatrix4(node.matrixWorld);
+    const [position, normals, color] = ["position", "normal", "color"].map((name) => geometry.getAttribute(name)) as [MATHS.BufferAttribute, MATHS.BufferAttribute, MATHS.BufferAttribute | undefined];
+    const [bones, weights] = [new Uint16Array(position.count * HOLDS), new Float32Array(position.count * HOLDS)];
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      normal.fromBufferAttribute(normals, i);
+      if (shade && color) { const by = shade(point); color.setXYZ(i, color.getX(i) * by, color.getY(i) * by, color.getZ(i) * by); }
+      // The normal stands on two short ways along the surface, after both have moved.
+      one.set(Math.abs(normal.x) < 0.7 ? 1 : 0, Math.abs(normal.x) < 0.7 ? 0 : 1, 0).cross(normal).normalize();
+      two.copy(normal).cross(one);
+      form(first.copy(point).addScaledVector(one, STEP));
+      form(second.copy(point).addScaledVector(two, STEP));
+      form(moved.copy(point));
+      hold(moved).forEach(([bone, weight], k) => { bones[i * HOLDS + k] = bone; weights[i * HOLDS + k] = weight; });
+      normal.copy(first.sub(moved)).cross(second.sub(moved)).normalize();
+      position.setXYZ(i, moved.x, moved.y, moved.z);
+      normals.setXYZ(i, normal.x, normal.y, normal.z);
+    }
+    geometry.setAttribute("skinIndex", new MATHS.BufferAttribute(bones, HOLDS));
+    geometry.setAttribute("skinWeight", new MATHS.BufferAttribute(weights, HOLDS));
+    const mesh = new MATHS.Mesh(geometry, node.material as MATHS.Material);
+    mesh.userData.bends = true;
+    group.add(mesh);
+  });
+  return markUsed(group);
 }
 
 const STAYS = new MATHS.Matrix4();
@@ -170,9 +214,7 @@ export function toParts(object: MATHS.Object3D): Part[] {
     for (const name of ["position", "normal", "uv"]) {
       if (!node.geometry.getAttribute(name)) fail(node, `Geometry has no ${name}`);
     }
-    // The bones of another object are not the bones of this one. What has no weights follows one bone.
-    const isHeld = isRigged && (node.userData.used || !node.geometry.getAttribute("skinIndex"));
-    const piece: Piece = { geometry: node.geometry, matrix: node.matrixWorld.equals(STAYS) ? null : node.matrixWorld, bone: isHeld ? boneOf(node) : null };
+    const piece: Piece = { geometry: node.geometry, matrix: node.matrixWorld.equals(STAYS) ? null : node.matrixWorld, bone: isRigged && isHeld(node) ? boneOf(node) : null };
     const own = groups[node.userData.used ? 1 : 0];
     const group = own.get(node.material);
     if (group) group.push(piece);

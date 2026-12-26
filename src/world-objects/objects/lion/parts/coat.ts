@@ -10,6 +10,8 @@ export interface Scar { line: readonly V3[]; wide: number }
 export interface Marks {
   frame: HeadFrame; muzzle: Muzzle; mask: (x: number, y: number, z: number) => number; rims: (at: V3) => number; lips: (at: V3) => number;
   poll: number; scale: number; drop: number; tail: number; tailAt: (at: V3) => number; scars: readonly Scar[];
+  /** The nose has a surface of its own. A plain style has too few faces for it. */
+  hasLeather: boolean;
 }
 const INK: Tint = [0.028, 0.022, 0.02];
 const GREY: Tint = [0.52, 0.45, 0.37];
@@ -38,7 +40,7 @@ function toLine(at: V3, line: readonly V3[]): number {
   return near;
 }
 
-export function lionCoat(p: CoatLook, { frame, muzzle, mask, rims, lips, poll, scale, drop, tail, tailAt, scars }: Marks): (spot: CoatSpot) => Paint {
+export function lionCoat(p: CoatLook, { frame, muzzle, mask, rims, lips, poll, scale, drop, tail, tailAt, scars, hasLeather }: Marks): (spot: CoatSpot) => Paint {
   const [coat, light, dark, nose, scar, tip] = [p.coat, p.light, p.dark, p.nose, p.scar, p.tip].map((hex) => against(hex)) as [Tint, Tint, Tint, Tint, Tint, Tint];
   const furOf = ({ at, normal, part, limb, level }: CoatSpot): Tint => {
     if (part === tail) return blend(coat, tip, p.tuft * smooth(0.82, 0.92, tailAt(at)));
@@ -58,6 +60,7 @@ export function lionCoat(p: CoatLook, { frame, muzzle, mask, rims, lips, poll, s
     if (bare > 0 || hole > 0) return blend(blend(tint, nose, smooth(0.05, 0.75, bare) * 0.94), INK, hole * (0.7 + 0.3 * bare));
     return blend(blend(tint, INK, rims(at)), INK, Math.max(0.88 * lips(at), 0.55 * (muzzle.spots?.(x, y, z) ?? 0)));
   };
+  const isLeather = ({ at, part, limb, key }: CoatSpot) => hasLeather && part === 0 && limb < 0 && key >= poll - 0.8 && muzzle.bare(...frame.of(at)) > 0.9;
   return (spot) => {
     const { at, part, limb, key, level } = spot;
     let tint = furOf(spot);
@@ -68,7 +71,8 @@ export function lionCoat(p: CoatLook, { frame, muzzle, mask, rims, lips, poll, s
       const far = toLine(at, line);
       if (far < wide * 2) tint = blend(blend(tint, INK, 0.3 * smooth(wide * 2, wide, far)), scar, 0.85 * smooth(wide, wide * 0.6, far));
     }
-    return { tint, skin: 0 };
+    // No hair grows on the leather. The change lies inside it, where both sides have its colour.
+    return { tint, skin: isLeather(spot) ? 1 : 0 };
   };
 }
 

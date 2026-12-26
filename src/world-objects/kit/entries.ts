@@ -54,7 +54,7 @@ export const LIBRARY: Entry[] = [
   },
   {
     name: "deer", family: "animals/wild",
-    load: async () => ({ ...((await import("../objects/deer/generator.ts")) as { default: AnyGenerator }).default, name: "deer", meta: {"title":"Deer","description":"A deer on slender legs with grown antlers: red stag, roe buck, spotted fallow buck with flat antlers, hind, fawn, white stag and reindeer.","tags":["stag","buck","antlers","fawn","reindeer","forest"],"where":["forest","field","mountain"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":2.05,"height":2.4,"depth":0.9}} }),
+    load: async () => ({ ...((await import("../objects/deer/generator.ts")) as { default: AnyGenerator }).default, name: "deer", meta: {"title":"Deer and gazelle","description":"A deer on slender legs with grown antlers: stag, roe buck, fallow buck, hind, fawn and reindeer. With ringed horns and a dark flank band it is a gazelle, impala or springbok.","tags":["stag","antlers","fawn","reindeer","antelope","gazelle","impala","springbok"],"where":["forest","field","mountain"],"era":["any"],"role":["animal"],"on":["ground"],"size":{"width":2.05,"height":2.4,"depth":0.9}} }),
   },
   {
     name: "duck", family: "animals/farm",
@@ -106,7 +106,7 @@ export const LIBRARY: Entry[] = [
   },
   {
     name: "lion", family: "animals/wild",
-    load: async () => ({ ...((await import("../objects/lion/generator.ts")) as { default: AnyGenerator }).default, name: "lion", meta: {"title":"Lion","description":"A lion with a full mane of single locks, a face traced from photos, and all gaits: male, lioness, young, old with scars, white, black-maned and cub.","tags":["predator","savanna","enemy"],"where":["field","desert"],"era":["any"],"role":["animal","enemy"],"on":["ground"],"size":{"width":2.75,"height":1.37,"depth":0.8}} }),
+    load: async () => ({ ...((await import("../objects/lion/generator.ts")) as { default: AnyGenerator }).default, name: "lion", meta: {"title":"Lion","description":"A lion with a full mane of single locks, a face traced from photos, a mouth that opens with teeth and tongue, and all gaits: male, lioness, young, old with scars, white, black-maned and cub.","tags":["predator","savanna","enemy"],"where":["field","desert"],"era":["any"],"role":["animal","enemy"],"on":["ground"],"size":{"width":2.75,"height":1.37,"depth":0.8}} }),
   },
   {
     name: "mushroom", family: "nature/plants",

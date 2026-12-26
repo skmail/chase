@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
-import { missingInLibrary } from '../objects/library-plugin.mjs';
 import { folder, missingFiles, wantedFiles, writeManifest } from './files.mjs';
 
 const asked = process.argv.slice(2);
@@ -28,8 +27,8 @@ if (ids.length === 0) {
 console.log(`Making ${ids.length} finished objects.`);
 /** Pages that build side by side. Each has two workers of its own, and needs up to 2 GB. */
 const HANDS = Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2), Math.floor(os.totalmem() / 2 ** 31)));
-const worker = { format: 'es', plugins: () => [missingInLibrary()] };
-const server = await createServer({ configFile: false, plugins: [missingInLibrary()], server: { port: 5199, hmr: false, watch: null }, worker, optimizeDeps: { noDiscovery: true }, logLevel: 'error' });
+const worker = { format: 'es' };
+const server = await createServer({ configFile: false, server: { port: 5199, hmr: false, watch: null }, worker, optimizeDeps: { noDiscovery: true }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch();
 const failed = [];

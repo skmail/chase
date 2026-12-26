@@ -65,7 +65,7 @@ export default defineGenerator({
     Pattern: ["mask", "stockings", "cape", "frost"],
   },
   vary: varyFox,
-  build(p, { rng, style, theme, surface }) {
+  build(p, { rng, style, theme, surface, plays }) {
     const { exaggeration, strands } = style;
     // More than this is not visible on an animal of this size.
     const detail = Math.min(style.detail, 1);
@@ -156,6 +156,6 @@ export default defineGenerator({
       leather: surface({ name: "leather", color: LEATHER, texture: { pixel: leatherPixel, metres: 0.3, reliefDepth: 0.0004, ...plain, tuning: { wear: 0.3 } } }),
       whisker: surface({ name: "whiskers", color: "#f0ece4", layered: true, texture: { pixel: nosePixel, metres: 0.05, reliefDepth: 0.0001, ...plain, tuning: { wear: 0 } } }),
     };
-    return standUp((Object.keys(skins) as (keyof typeof skins)[]).map((name) => [skins[name], materials[name]] as const), [], fox, legs, bones);
+    return standUp((Object.keys(skins) as (keyof typeof skins)[]).map((name) => [skins[name], materials[name]] as const), [], { ...fox, plays }, legs, bones);
   },
 });

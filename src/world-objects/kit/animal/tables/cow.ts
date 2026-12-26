@@ -1,5 +1,5 @@
 /** A cow in numbers, in parts of the height of its withers. Measured on photos of dairy cows and a Swiss Brown cow from the side. */
-import { type FootShape, type Gait, gait, graze, look, type Muscle, type Species, type Spot } from "../../animal.ts";
+import { type FootShape, type Gait, gait, GALLOP, graze, look, type Muscle, type Species, type Spot } from "../../animal.ts";
 
 /** A quiet walk: a cow has three feet on the ground most of the time. */
 const WALK: Gait = { seconds: 1.32, height: 1.42, stands: 0.66, lands: [0.25, 0.75, 0, 0.5], front: [0.25, 0.25], hind: [0.25, 0.23], fling: 0.8, lift: [0.05, 0.035], tip: [1.05, 0.7], beats: 2, bounce: 0, lowest: [0.06, 0.31], swing: [0.72, 0.9], neck: [0.35, 0.6, 0.022], tail: 0.04 };
@@ -179,5 +179,5 @@ export const COW: Species = {
   ear: { at: 0.075, turn: 1.12, lean: -0.35, aside: 3.2, open: 0.1, fine: 2, rows: [[-0.14, 0.013], [0, 0.0175], [0.12, 0.025], [0.26, 0.034], [0.42, 0.0395], [0.58, 0.039], [0.74, 0.0315], [0.88, 0.019], [0.98, 0.0055]] },
   eye: { at: 0.355, turn: 1.02, long: 0.0168, high: 0.0118, roll: 0.5, pupil: [0.66, 0.36] },
   mouth: { level: -0.42, line: [0.765, 0.8, 0.84, 0.89, 0.935, 0.985] },
-  moves: { Walk: gait(WALK), Trot: gait(TROT), Graze: graze({ seconds: 12, bites: 11 }), "Look around": look({ seconds: 10, neckRaise: 0.8 }) },
+  moves: { Walk: gait(WALK), Trot: gait(TROT), Gallop: GALLOP, Graze: graze({ seconds: 12, bites: 11 }), "Look around": look({ seconds: 10, neckRaise: 0.8 }) },
 };

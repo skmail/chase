@@ -253,6 +253,11 @@ export class Ray {
   constructor(origin = new Vector3(), direction = new Vector3(0, 0, -1)) {
     [this.origin, this.direction] = [origin, direction];
   }
+  set(origin: Vector3, direction: Vector3): this {
+    this.origin.copy(origin);
+    this.direction.copy(direction);
+    return this;
+  }
   at(t: number, target: Vector3): Vector3 {
     return target.copy(this.origin).addScaledVector(this.direction, t);
   }

@@ -1,6 +1,7 @@
 /** Four-legged animals: a species is a table of measured numbers, and this makes the body, the bones and the movements. See docs/animals.md. */
 export { shapeAnimal } from "./animal/body.ts";
 export { type BandLook, bandedHair } from "./animal/banded.ts";
+export { furPixel } from "./animal/strands.ts";
 export { bonesOf } from "./animal/bones.ts";
 export { type ClayCoat, growClay, legSlices, onClay, type Paint, spineSlices, type Spot as CoatSpot } from "./animal/clay.ts";
 export { addEars, addEye, addMouth, addRim, around, lit, type Outline } from "./animal/face.ts";
@@ -24,5 +25,5 @@ export { clamp, curve, type Dye, mix, type Place, smooth, type Spine, type V3, v
 export type { SkullForm } from "./animal/skull.ts";
 export type { Animal, Bones, Build, BumpRow, FootShape, Leg, LegRow, LegShape, Move, Muscle, Pair, SkullRow, SkullShape, Species, Spot } from "./animal/species.ts";
 export { addThemeParts, type Drape, drape, IRON, loop, steps, strap } from "./animal/tack.ts";
-export { coatPixel, eyePixel, furPixel, hairPixel, hornPixel, leatherPixel, nothing } from "./animal/textures.ts";
+export { coatPixel, eyePixel, hairPixel, hornPixel, leatherPixel, nothing } from "./animal/textures.ts";
 export { VOICES } from "./animal/voices.ts";

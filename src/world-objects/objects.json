@@ -267,18 +267,20 @@
   },
   {
     "name": "deer",
-    "version": "1.0.1",
+    "version": "1.1.1",
     "family": "animals/wild",
     "meta": {
-      "title": "Deer",
-      "description": "A deer on slender legs with grown antlers: red stag, roe buck, spotted fallow buck with flat antlers, hind, fawn, white stag and reindeer.",
+      "title": "Deer and gazelle",
+      "description": "A deer on slender legs with grown antlers: stag, roe buck, fallow buck, hind, fawn and reindeer. With ringed horns and a dark flank band it is a gazelle, impala or springbok.",
       "tags": [
         "stag",
-        "buck",
         "antlers",
         "fawn",
         "reindeer",
-        "forest"
+        "antelope",
+        "gazelle",
+        "impala",
+        "springbok"
       ],
       "where": [
         "forest",
@@ -487,7 +489,7 @@
   },
   {
     "name": "fox",
-    "version": "1.0.2",
+    "version": "1.1.1",
     "family": "animals/wild",
     "meta": {
       "title": "Fox",
@@ -631,7 +633,7 @@
   },
   {
     "name": "heron",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "family": "animals/birds",
     "meta": {
       "title": "Heron",
@@ -745,11 +747,11 @@
   },
   {
     "name": "lion",
-    "version": "1.0.1",
+    "version": "1.2.2",
     "family": "animals/wild",
     "meta": {
       "title": "Lion",
-      "description": "A lion with a full mane of single locks, a face traced from photos, and all gaits: male, lioness, young, old with scars, white, black-maned and cub.",
+      "description": "A lion with a full mane of single locks, a face traced from photos, a mouth that opens with teeth and tongue, and all gaits: male, lioness, young, old with scars, white, black-maned and cub.",
       "tags": [
         "predator",
         "savanna",
@@ -814,7 +816,7 @@
   },
   {
     "name": "rabbit",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "family": "animals/farm",
     "meta": {
       "title": "Rabbit",
@@ -993,7 +995,7 @@
   },
   {
     "name": "zebra",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "family": "animals/wild",
     "meta": {
       "title": "Zebra",

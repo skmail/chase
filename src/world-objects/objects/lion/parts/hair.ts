@@ -1,7 +1,7 @@
 /** The hair of a lion beside its mane: tuft, belly, elbows and whiskers, and the bone that lets the mane hang behind the head. */
-import { type Animal, type Bones, clamp, type Leg, mix, smooth, tress, type V3, vec } from "../../../kit/animal.ts";
+import { type Animal, type Bones, clamp, type Leg, lit, mix, smooth, tress, type V3, vec } from "../../../kit/animal.ts";
 import type { Clay } from "../../../kit/clay.ts";
-import { addWhisker, type HeadFrame, type ManeLook } from "../../../kit/creature.ts";
+import { addWhisker, blend, type HeadFrame, type ManeLook } from "../../../kit/creature.ts";
 import type { Hold } from "../../../kit/rig.ts";
 import type { Rng } from "../../../kit/rng.ts";
 import type { Skin, Tint } from "../../../kit/shape.ts";
@@ -61,16 +61,51 @@ export function addFringe(hair: Skin, clay: Clay, { animal, legs, bones }: { ani
   legs.forEach((leg, n) => {
     if (!leg.isFront) return;
     const [, joint] = leg.joints;
-    for (let i = 0; i < (how.strands ? 9 : 3); i++) {
+    for (let i = 0; i < (how.strands ? 14 : 3); i++) {
       const own = rng.fork(`elbow ${n} ${i}`);
       const at = leg.joints[0].clone().lerp(joint, mix(0.05, 0.45, own.range(0, 1)));
       const root = clay.hit(at.clone().add(vec(-0.4 * scale, 0, own.range(-0.012, 0.012) * scale)), vec(1, 0, 0), 0.5 * scale);
       if (Math.abs(root.x - at.x) > 0.16 * scale) continue;
       const bone = bones.onBody(at);
       hair.follow = () => bone;
-      hang(hair, { root: root.add(vec(0.012 * scale, 0, 0)), way: vec(-0.95, -0.12, 0).normalize(), out: vec(-0.12, 0.95, 0).normalize(), long: 0.07 * elbows * scale * own.range(0.7, 1.1), wide: wide * 0.8, tint }, how, own);
+      hang(hair, { root: root.add(vec(0.004 * scale, 0, 0)), way: vec(-0.8, -0.6, 0).normalize(), out: vec(-0.3, 0.2, (leg.left ? 1 : -1) * (i % 3 === 0 ? -1 : 1)).normalize(), long: (0.035 + 0.04 * elbows) * scale * own.range(0.7, 1.1) * smooth(0, 0.3, elbows), wide: wide * 1.1, tint }, how, own);
     }
   });
+}
+
+interface FaceHair extends Strands { unit: number; cm: number; beard: number; cheeks: number; tint: (at: V3) => Tint; mane: Tint; isBare: (at: V3) => boolean }
+/** A short beard under the chin, and hair on brow and cheeks that gets longer into the mane. All in units of the head. */
+export function addFaceHair(hair: Skin, clay: Clay, frame: HeadFrame, { unit, cm, beard, cheeks, tint, mane, isBare, ...how }: FaceHair, rng: Rng): void {
+  if (!how.strands) return;
+  const place = (x: number, y: number, z: number) => frame.at((x * unit) / cm, (y * unit) / cm, (z * unit) / cm);
+  for (let i = 0; i < (beard > 0.05 ? 70 : 0); i++) {
+    const own = rng.fork(`beard ${i}`);
+    const [x, z] = [own.range(0, 17), own.range(-7, 7)];
+    const root = clay.hit(place(x, -90, z), frame.over, 90 * unit);
+    const way = frame.way(-0.35, -0.9, z * 0.03);
+    hang(hair, { root: root.addScaledVector(frame.over, 1.5 * unit), way, out: frame.way(0.9, -0.35, 0), long: beard * own.range(5, 10) * unit, wide: 2.6 * unit, tint: lit(tint(root), 0.84) }, how, own);
+  }
+  // Around the face from the forehead over the cheek to the throat: rows that begin short on the skin and get longer to the back.
+  for (const left of [1, -1]) for (let row = 0; row < 5; row++) for (let i = 0; i < (cheeks > 0.05 ? 30 : 0); i++) {
+    const own = rng.fork(`cheek ${left} ${row} ${i}`);
+    const angle = mix(0.06, 3.12, (i + own.range(-0.4, 0.4)) / 30);
+    const out = frame.way(0, Math.cos(angle), left * Math.sin(angle));
+    const x = mix(-2, -20, row / 4) + own.range(-2, 2) - 7 * smooth(0.9, 0.2, angle) - 6 * smooth(2.2, 2.9, angle);
+    const root = clay.hit(place(x, -6, 0).addScaledVector(out, 90 * unit), out.clone().negate(), 90 * unit);
+    const way = frame.way(-1, 0, 0).addScaledVector(out, mix(0.16, 0.42, row / 4)).add(vec(0, -0.55 * smooth(0.3, 1.4, angle), 0)).normalize();
+    const long = cheeks * mix(11, 38, row / 4) * own.range(0.8, 1.2) * unit;
+    // It lies on the skin, and its end over the first locks of the mane.
+    const path = Array.from({ length: 5 }, (_, k) => {
+      const t = k / 4;
+      const at = root.clone().addScaledVector(way, long * t);
+      const skin = clay.hit(at.clone().addScaledVector(out, 60 * unit), out.clone().negate(), 90 * unit);
+      return at.addScaledVector(out, skin.sub(at).dot(out) + (k === 0 ? -0.8 : 0.5 + mix(1.5, 9, row / 4) * t) * unit);
+    });
+    if (path.some(isBare)) continue;
+    const light = own.range(0.93, 1.07);
+    const skin = tint(root);
+    tress(hair, path, path.map(() => out), { width: mix(3.6, 7, row / 4) * unit, thick: unit, roll: own.range(-0.2, 0.2), tint: lit(skin, light), tip: lit(blend(skin, mane, 0.8 * (row / 4)), light), point: 0.5, mottle: 0.35, ...how }, own);
+  }
 }
 
 /** Four rows of long white hairs on each pad, stiff and a little bent. */

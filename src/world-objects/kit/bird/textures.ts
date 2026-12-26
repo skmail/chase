@@ -2,6 +2,7 @@
 import type { Pixel } from "../draw.ts";
 import { chance, Known } from "../known.ts";
 import type { Rgb } from "./feathers.ts";
+import { drawing, noise, num } from "../drawing.ts";
 
 const UNITS = 1024;
 /** One tile in metres, for the skin and for the cards. */
@@ -221,54 +222,54 @@ export const plumagePixel: Pixel = (x, y, noise, base, vars) => {
 };
 
 /** Comb, wattles and bare face: small soft warts, close together, with fine folds. */
-export const fleshPixel: Pixel = (x, y, noise, [r, g, b]) => {
+export const fleshPixel = drawing(({ x, y, base: [r, g, b] }) => {
   const tone = noise.fbm(x, y, { across: 5, up: 5, octaves: 3 });
   const bend = noise.fbm(x, y, { across: 20, up: 20, octaves: 2 });
-  const { edge } = noise.cells(x + bend * 14, y + bend * 14, 64, 64);
+  const { edge } = noise.cells(x.plus(bend.times(14)), y.plus(bend.times(14)), 64, 64);
   const fine = noise.fbm(x, y, { across: 90, up: 90, octaves: 3 });
-  const wart = Math.min(edge * 1.7, 1);
+  const wart = edge.times(1.7).min(1);
   // Folds run around the face, close together and never straight.
-  const fold = soft(0.16, 0, Math.abs(noise.fbm(x + bend * 30, y + bend * 18, { across: 13, up: 24, octaves: 3 })));
-  const light = 0.92 + tone * 0.16 + wart * 0.12 + fine * 0.12 - fold * 0.12;
-  return [r * light, g * light * (1 - fold * 0.1), b * light * (1 - fold * 0.08), 0.36 + wart * 0.32 + fine * 0.14 + bend * 0.1 - fold * 0.17];
-};
+  const fold = noise.fbm(x.plus(bend.times(30)), y.plus(bend.times(18)), { across: 13, up: 24, octaves: 3 }).abs().soft(0.16, 0);
+  const light = tone.times(0.16).plus(0.92).plus(wart.times(0.12)).plus(fine.times(0.12)).minus(fold.times(0.12));
+  return [r.times(light), g.times(light).times(num(1).minus(fold.times(0.1))), b.times(light).times(num(1).minus(fold.times(0.08))), wart.times(0.32).plus(0.36).plus(fine.times(0.14)).plus(bend.times(0.1)).minus(fold.times(0.17))];
+});
 
 /** The skin of a leg: small flat scales with fine lines between them. The large plates are in the form. */
-export const scalePixel: Pixel = (x, y, noise, [r, g, b]) => {
+export const scalePixel = drawing(({ x, y, base: [r, g, b] }) => {
   const tone = noise.fbm(x, y, { across: 4, up: 4, octaves: 3 });
-  const { edge, id } = noise.cells(x + tone * 14, y, 40, 40);
+  const { edge, id } = noise.cells(x.plus(tone.times(14)), y, 40, 40);
   const fine = noise.fbm(x, y, { across: 80, up: 70, octaves: 3 });
-  const plate = Math.min(edge * 3.2, 1);
-  const light = 0.84 + tone * 0.14 + plate * 0.16 + (id - 0.5) * 0.07 + fine * 0.14;
-  return [r * light, g * light, b * light * (0.94 + plate * 0.06), 0.25 + plate * 0.42 + fine * 0.14];
-};
+  const plate = edge.times(3.2).min(1);
+  const light = tone.times(0.14).plus(0.84).plus(plate.times(0.16)).plus(id.minus(0.5).times(0.07)).plus(fine.times(0.14));
+  return [r.times(light), g.times(light), b.times(light).times(plate.times(0.06).plus(0.94)), plate.times(0.42).plus(0.25).plus(fine.times(0.14))];
+});
 
 /** Horn: smooth, with faint lines where it grew, and paler and darker layers along it. */
-export const hornPixel: Pixel = (x, y, noise, [r, g, b]) => {
+export const hornPixel = drawing(({ x, y, base: [r, g, b] }) => {
   const cloud = noise.fbm(x, y, { across: 4, up: 3, octaves: 3 });
   const line = noise.fbm(x, y, { across: 5, up: 60, octaves: 2 });
   const fibre = noise.fbm(x, y, { across: 90, up: 7, octaves: 3 });
   const fine = noise.fbm(x, y, { across: 70, up: 70, octaves: 3 });
-  const light = 0.99 + cloud * 0.045 + line * 0.012 + fibre * 0.012 + fine * 0.012;
-  return [r * light, g * (light + cloud * 0.02), b * light, 0.5 + line * 0.05 + fibre * 0.03 + fine * 0.03];
-};
+  const light = cloud.times(0.045).plus(0.99).plus(line.times(0.012)).plus(fibre.times(0.012)).plus(fine.times(0.012));
+  return [r.times(light), g.times(light.plus(cloud.times(0.02))), b.times(light), line.times(0.05).plus(0.5).plus(fibre.times(0.03)).plus(fine.times(0.03))];
+});
 
 /** Cere and lips: waxy skin, soft and calm, with shallow folds. */
-export const cerePixel: Pixel = (x, y, noise, [r, g, b]) => {
+export const cerePixel = drawing(({ x, y, base: [r, g, b] }) => {
   const tone = noise.fbm(x, y, { across: 5, up: 5, octaves: 3 });
   const fold = noise.fbm(x, y, { across: 16, up: 24, octaves: 3 });
   const fine = noise.fbm(x, y, { across: 70, up: 70, octaves: 3 });
-  const light = 0.98 + tone * 0.07 + fold * 0.05 + fine * 0.03;
-  return [r * light, g * (light + tone * 0.03), b * light, 0.5 + fold * 0.22 + fine * 0.08 + tone * 0.08];
-};
+  const light = tone.times(0.07).plus(0.98).plus(fold.times(0.05)).plus(fine.times(0.03));
+  return [r.times(light), g.times(light.plus(tone.times(0.03))), b.times(light), fold.times(0.22).plus(0.5).plus(fine.times(0.08)).plus(tone.times(0.08))];
+});
 
 /** The foot of a bird of prey: small round pads that lie close, each a little raised, without lines between them. The plates are in the form. */
-export const padPixel: Pixel = (x, y, noise, [r, g, b]) => {
+export const padPixel = drawing(({ x, y, base: [r, g, b] }) => {
   const tone = noise.fbm(x, y, { across: 4, up: 4, octaves: 3 });
   const bend = noise.fbm(x, y, { across: 12, up: 12, octaves: 2 });
-  const { edge, id } = noise.cells(x + bend * 16, y + tone * 10, 44, 56);
+  const { edge, id } = noise.cells(x.plus(bend.times(16)), y.plus(tone.times(10)), 44, 56);
   const fine = noise.fbm(x, y, { across: 80, up: 70, octaves: 3 });
-  const pad = soft(0, 0.55, edge);
-  const light = 0.93 + tone * 0.12 + pad * 0.055 + (id - 0.5) * 0.05 + fine * 0.06;
-  return [r * light, g * (light - (1 - pad) * 0.015), b * (light - (1 - pad) * 0.03), 0.3 + pad * 0.24 + fine * 0.06 + tone * 0.06];
-};
+  const pad = edge.soft(0, 0.55);
+  const light = tone.times(0.12).plus(0.93).plus(pad.times(0.055)).plus(id.minus(0.5).times(0.05)).plus(fine.times(0.06));
+  return [r.times(light), g.times(light.minus(num(1).minus(pad).times(0.015))), b.times(light.minus(num(1).minus(pad).times(0.03))), pad.times(0.24).plus(0.3).plus(fine.times(0.06)).plus(tone.times(0.06))];
+});

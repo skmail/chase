@@ -1,6 +1,7 @@
 /** Draws objects with plain WebGPU. `createWorld` in world.ts makes them, and says how to use both. */
 import type { RawObject, RawPart } from "./kit/raw.ts";
 import { MOST_RINGS, type Rings } from "./kit/rings.ts";
+import type { Steps } from "./pace.ts";
 import { WGSL } from "./shader.ts";
 
 export type Move = NonNullable<RawObject["rig"]>["moves"][string];
@@ -104,12 +105,20 @@ export function emptyPicture(device: GPUDevice, size: number, format: GPUTexture
   });
 }
 
+/** Rows of a picture that go to the graphics card in one step. */
+const STRIP = 128;
+
 /** Fills a picture, also from a smaller source, and then its smaller copies for far away, so it does not shimmer. */
-export function fillPicture(device: GPUDevice, texture: GPUTexture, source: ImageBitmap): void {
+export function* fillPicture(device: GPUDevice, texture: GPUTexture, source: ImageBitmap): Steps {
   const isSmall = source.width !== texture.width;
   const target = isSmall ? emptyPicture(device, source.width, texture.format) : texture;
+  const { width, height } = source;
   // The first row of the picture is the top, and v goes up.
-  device.queue.copyExternalImageToTexture({ source, flipY: true }, { texture: target }, [source.width, source.height]);
+  for (let y = 0; y < height; y += STRIP) {
+    const rows = Math.min(STRIP, height - y);
+    device.queue.copyExternalImageToTexture({ source, origin: [0, y], flipY: true }, { texture: target, origin: [0, height - y - rows] }, [width, rows]);
+    yield;
+  }
   const encoder = device.createCommandEncoder();
   if (isSmall) drawOver(device, encoder, view(target, 0), view(texture, 0), texture.format);
   for (let level = 1; level < texture.mipLevelCount; level++) drawOver(device, encoder, view(texture, level - 1), view(texture, level), texture.format);

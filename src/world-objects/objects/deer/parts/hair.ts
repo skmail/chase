@@ -8,14 +8,18 @@ interface HairStyle {
   exaggeration: number;
   strands: boolean;
   rng: Rng;
+  /** The size of the drawing: a small animal has finer hair. */
+  size: number;
 }
 /** Long hair hangs from the neck, longest at the throat. In winter it is longer. */
-export function addMane(hair: Skin, coat: Skin, animal: Animal, { mane, winter, tint }: { mane: number; winter: number; tint: (skin: Tint) => Tint }, { detail, exaggeration, strands, rng }: HairStyle): void {
+export function addMane(hair: Skin, coat: Skin, animal: Animal, { mane: wanted, winter, tint }: { mane: number; winter: number; tint: (skin: Tint) => Tint }, { detail, exaggeration, strands, rng, size }: HairStyle): void {
+  // An animal as small as a fawn has none.
+  const mane = wanted * smooth(0.42, 0.62, animal.scale);
   if (mane < 0.05 || detail < 0.3) return;
   const { spine, scale, drop, headKey, keys: { chest, poll, withers } } = animal;
   const brow = headKey(0.2);
   growFur(hair, coat, {
-    scale, tint, strands,
+    scale, tint, strands, size,
     length: (at, normal) => {
       if (at.y / scale - drop < 0.5) return 0;
       const key = spine.keyOf(at);
@@ -28,26 +32,26 @@ export function addMane(hair: Skin, coat: Skin, animal: Animal, { mane, winter, 
       const onNeck = smooth(withers, chest + 1, spine.keyOf(at));
       return vec(mix(-1, -0.75, onNeck), mix(-0.45, -1, onNeck), clamp(normal.z * 3, -1, 1) * 0.2 * Math.max(normal.y, 0)).normalize();
     },
-    gap: Math.max(0.025 * scale, 0.018) * (1 + 0.22 * winter) * (strands ? 1 / Math.sqrt(Math.min(detail, 1)) : 2.2), width: Math.max(0.056 * scale, 0.042) * (strands ? 1 : 1.7) * (1 + exaggeration * 0.3), lift: strands ? 0.012 : 0.16, wave: 0.5, floor: (drop + 0.05) * scale, bends: strands ? 4 : 2,
+    gap: Math.max(0.025 * scale, 0.018 * size) * (1 + 0.22 * winter) * (strands ? 1 / Math.sqrt(Math.min(detail, 1)) : 2.2), width: Math.max(0.056 * scale, 0.042 * size) * (strands ? 1 : 1.7) * (1 + exaggeration * 0.3), lift: strands ? 0.012 : 0.16, wave: 0.5, floor: (drop + 0.05) * scale, bends: strands ? 4 : 2,
   }, rng);
 }
 
 /** Dense hair that stands off a little where one sees the edge of the coat: between the ears. */
-export function addFuzz(hair: Skin, coat: Skin, animal: Animal, { detail, strands, rng }: HairStyle): void {
+export function addFuzz(hair: Skin, coat: Skin, animal: Animal, { detail, strands, rng, size }: HairStyle): void {
   if (!strands || detail < 0.8) return;
   const { spine, scale, drop, headKey, keys: { withers } } = animal;
   const [front, end] = [headKey(0.02), headKey(0.27)];
   const start = spine.at(withers + 0.5, 0).x;
   growFur(hair, coat, {
-    scale, tint: (skin) => skin, strands,
+    scale, tint: (skin) => skin, strands, size,
     length: (at, normal) => {
       if (at.x < start || at.y / scale - drop < 0.5) return 0;
       const key = spine.keyOf(at);
       const crown = smooth(front - 0.8, front, key) * smooth(end + 0.7, end - 0.5, key) * smooth(0.3, 0.7, normal.y);
-      return crown < 0.3 ? 0 : (0.6 + 0.4 * crown) * Math.max(0.034 * scale, 0.038);
+      return crown < 0.3 ? 0 : (0.6 + 0.4 * crown) * Math.max(0.034 * scale, 0.038 * size);
     },
     way: (_, normal) => vec(-0.8, 0.25, normal.z * 0.5).normalize(),
-    gap: Math.max(0.019 * scale, 0.016), width: Math.max(0.026 * scale, 0.028), lift: 0.16, wave: 0.35, floor: (drop + 0.05) * scale, bends: 3,
+    gap: Math.max(0.019 * scale, 0.016 * size), width: Math.max(0.026 * scale, 0.028 * size), lift: 0.16, wave: 0.35, floor: (drop + 0.05) * scale, bends: 3,
   }, rng);
 }
 

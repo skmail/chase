@@ -7,7 +7,7 @@ import { openWorker } from '../../../world-objects/kit/early.ts';
 const ROLES = {
   builder: () => import('../../../world-objects/kit/worker.ts'),
   painter: () => import('../../../world-objects/kit/painter.ts'),
-  packer: () => import('../../../world-objects/pack/packer.ts'),
+  packer: () => import('./packer.ts'),
 };
 export type Role = keyof typeof ROLES;
 

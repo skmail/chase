@@ -62,7 +62,7 @@ export default defineGenerator({
     Pattern: ["stripes", "black", "forks", "shadow", "legStripes", "mud"],
   },
   places: { back: "Back" },
-  build(p, { rng, style, theme, surface, fill }) {
+  build(p, { rng, style, theme, surface, fill, plays }) {
     const { detail, exaggeration, strands } = style;
     const own = rng.fork("form");
     const near = (value: number, by: number) => value * (1 + own.range(-by, by));
@@ -129,6 +129,6 @@ export default defineGenerator({
       leather: surface({ name: "leather", color: "#5a3620", texture: { pixel: leatherPixel, metres: 0.3, reliefDepth: 0.0008, ...plain, tuning: { wear: 0.6 } } }),
     };
     const back = setBone(fill("back", [{ at: spine.at(6.9, Math.PI, -0.002 * scale), width: 0.26 * scale, depth: 0.16 * scale }]), 1);
-    return standUp((Object.keys(skins) as (keyof typeof skins)[]).map((name) => [skins[name], materials[name]] as const), [back], zebra, legs, bones);
+    return standUp((Object.keys(skins) as (keyof typeof skins)[]).map((name) => [skins[name], materials[name]] as const), [back], { ...zebra, plays }, legs, bones);
   },
 });

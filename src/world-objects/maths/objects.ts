@@ -118,6 +118,10 @@ export class Object3D {
     }
     return undefined;
   }
+  getObjectsByProperty(name: string, value: unknown, found: Object3D[] = []): Object3D[] {
+    this.traverse((node) => { if ((node as unknown as Record<string, unknown>)[name] === value) found.push(node); });
+    return found;
+  }
   protected bare(): Object3D {
     return new (this.constructor as new () => Object3D)();
   }

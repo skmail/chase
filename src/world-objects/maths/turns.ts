@@ -143,6 +143,9 @@ export class Quaternion {
   angleTo(q: Quaternion): number {
     return 2 * Math.acos(Math.abs(clamp(this.dot(q), -1, 1)));
   }
+  conjugate(): this {
+    return this.set(-this.#x, -this.#y, -this.#z, this.#w);
+  }
   invert(): this {
     return this.set(-this.#x, -this.#y, -this.#z, this.#w);
   }
