@@ -1,10 +1,12 @@
 /** Runs in the browser of `bun run bake`: builds one object of the catalogue in all its levels, and hands the finished file to the runner. */
 import type { Bone } from '../../src/engine/animation/skeleton.ts';
-import { CATALOGUE, type ObjectOrder } from '../../src/game/objects/catalogue.ts';
+import { CATALOGUE, type ObjectId, type ObjectOrder } from '../../src/game/objects/catalogue.ts';
 import { BakedWriter, type BakedPart, type BakedSurface, type BakedTexture } from '../../src/game/objects/baked-file.ts';
+import { reachOf } from '../../src/game/objects/levels.ts';
 import { createPackedWorld, type PackedObject } from '../../src/world-objects/pack/world.ts';
 import { createRecorder, type RecordedBuffer, type RecordedTexture } from './recorder.ts';
 import { thinnessOf } from './thinness.ts';
+import { trimmed, type Seen } from './trim.ts';
 
 declare global { function saveBaked(id: string, base64: string): Promise<void> }
 
@@ -29,7 +31,24 @@ function straighten({ matrices, skeleton }: Pick<PackedObject, 'matrices' | 'ske
   return skeleton.map((bone) => ({ ...bone, at: [bone.at[0], bone.at[1], bone.at[2] - aside] as const }));
 }
 
-function partOf(writer: BakedWriter, part: PackedObject['parts'][number], { withThin, aside }: { withThin: boolean; aside: number }): BakedPart {
+/** The cards of leaves without their empty parts. An animal keeps its own: bones hold its hair. */
+function trim(given: PackedObject['parts'][number], seen: Seen): PackedObject['parts'][number] | null {
+  const { info, corners, tints, indices, part, picture, holds } = given;
+  const cover = picture.now?.cover;
+  if (!info.leaves || !cover || !indices || holds) return null;
+  const { buffer, byteOffset } = bytesOf(indices.buffer);
+  const list = indices.format === 'uint16' ? new Uint16Array(buffer, byteOffset, info.indices) : new Uint32Array(buffer, byteOffset, info.indices);
+  const { format, size, levels } = cover as unknown as RecordedTexture;
+  const texture: BakedTexture = { format, size, mips: levels.map(({ bytesPerRow, size: side }) => ({ blob: [0, 0], bytesPerRow, size: side })) };
+  const box = bytesOf(part);
+  const cut = trimmed({ corners: numbers(corners), tints: numbers(tints), indices: list, part: new Float32Array(box.buffer, box.byteOffset, box.byteLength / 4) }, { texture, data: levels.map(({ data }) => data) }, seen);
+  const stored = (view: Uint32Array | Uint16Array) => ({ data: new Uint8Array(view.buffer, view.byteOffset, view.byteLength) }) as unknown as GPUBuffer;
+  const format_ = cut.indices instanceof Uint16Array ? 'uint16' as const : 'uint32' as const;
+  return { ...given, info: { ...info, indices: cut.indices.length }, corners: stored(cut.corners), tints: stored(cut.tints), indices: { buffer: stored(cut.indices), format: format_ } };
+}
+
+function partOf(writer: BakedWriter, given: PackedObject['parts'][number], { withThin, aside, seen }: { withThin: boolean; aside: number; seen: Seen }): BakedPart {
+  const part = trim(given, seen) ?? given;
   const { info, indices } = part;
   const add = (buffer: unknown) => (buffer ? writer.add(bytesOf(buffer)) : null);
   const bytes = indices && bytesOf(indices.buffer);
@@ -63,7 +82,12 @@ async function bake(order: ObjectOrder): Promise<{ bytes: Uint8Array; about: str
   const [{ min, max, matrices, skeleton, moves: clips, boneCount }] = built;
   const aside = matrices ? skeleton[0].at[2] : 0;
   const bones = matrices && straighten({ matrices, skeleton }, aside);
-  const levels = built.map(({ triangles, parts }) => ({ triangles, parts: parts.filter(({ info }) => info.indices > 0).map((part) => partOf(writer, part, { withThin: matrices !== null, aside })) }));
+  const { near, next, far } = reachOf(order.id as ObjectId, min, max);
+  const ends = [near, next, next * 2, far];
+  const levels = built.map(({ triangles, parts }, level) => {
+    const seen = { near: level === 0 ? 1.5 : ends[level - 1] * 0.88, far: level === built.length - 1 ? far : ends[level] };
+    return { triangles, parts: parts.filter(({ info }) => info.indices > 0).map((part) => partOf(writer, part, { withThin: matrices !== null, aside, seen })) };
+  });
   const bytes = await writer.finish({
     id: order.id, min: [min[0], min[1], min[2] - aside], max: [max[0], max[1], max[2] - aside], levels, surfaces,
     rig: matrices && { boneCount, skeleton: bones!, moves: clips, matrices: writer.add(matrices) },

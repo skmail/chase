@@ -1,5 +1,5 @@
 // SWAP='old=>new' changes the text of all shaders, SWAP='a=>b;;c=>d' two places.
-// Milliseconds of the graphics card in each pass, the middle of 40 pictures. SKIP=label,label leaves out pipelines:   node scratch/passes.mjs 20 44 ...
+// Milliseconds of the graphics card in each pass, the middle of 40 pictures. SKIP=label,label leaves out pipelines whose label begins so:   node scratch/passes.mjs 20 44 ...
 import { chromium } from 'playwright-core';
 const wide = Number(process.env.WIDE ?? 2560);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=metal', '--enable-dawn-features=allow_unsafe_apis', '--disable-dawn-features=timestamp_quantization'] });
@@ -30,7 +30,7 @@ await page.addInitScript((skip) => {
   const proto = GPURenderPassEncoder.prototype;
   const { setPipeline } = proto;
   let off = false;
-  proto.setPipeline = function (one) { off = skip.includes(one.label); return setPipeline.call(this, one); };
+  proto.setPipeline = function (one) { off = skip.some((name) => name && one.label.startsWith(name)); return setPipeline.call(this, one); };
   for (const name of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) { const real = proto[name]; proto[name] = function (...a) { if (!off) real.apply(this, a); }; }
 }, (process.env.SKIP ?? '').split(','));
 await page.addInitScript((all) => {
@@ -52,7 +52,7 @@ await page.addInitScript((format) => {
     return createRenderPipelineAsync.call(this, given);
   };
 }, process.env.HDR ?? '');
-await page.goto('http://localhost:5181/');
+await page.goto(`http://localhost:${process.env.PORT ?? 5181}/`);
 await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 30_000 });
 for (const at of process.argv.slice(2).map(Number)) console.log(String(at).padStart(4), await page.evaluate(async (second) => {
   chase.loop.stop();

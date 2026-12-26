@@ -2,6 +2,7 @@ import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import type { BakedObject } from '../objects/baked-file.ts';
 import { CATALOGUE, type ObjectId } from '../objects/catalogue.ts';
+import { isHard, reachOf } from '../objects/levels.ts';
 import type { PackedPart } from '../render/packed-object.ts';
 import { GLOWS } from '../world/glow.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
@@ -52,15 +53,13 @@ export async function makeThingPipelines(device: GPUDevice, layouts: { frame: GP
 }
 
 /** One part of one level of one object, with its place in the list of orders. */
-interface Ordered { part: PackedPart; style: Style; number: number }
+interface Ordered { part: PackedPart; style: Style; level: number; number: number }
 export interface LoadedThing { object: BakedObject; levels: PackedPart[][] }
 
-/** Metres from which a kind is gone, and how far the wind bends its top as a part of its height. */
-function wayOf(id: ObjectId, radius: number, high: number): { far: number; flex: number } {
-  if (high > 4) return { far: 620, flex: /wall|stack|bridge/.test(id) ? 0 : 0.022 };
-  if (/rock|stone|log|stump|perch|branch|brushwood|river-bank/.test(id)) return { far: 60 + radius * 170, flex: 0 };
-  if (id === 'litter') return { far: 34, flex: 0 };
-  return { far: 40 + Math.max(radius, high) * 40, flex: /glow-(blue|amber)/.test(id) ? 0 : 0.16 };
+/** How far the wind bends the top of a thing, as a part of its height. */
+function flexOf(id: ObjectId, high: number): number {
+  if (high > 4) return /wall|stack|bridge/.test(id) ? 0 : 0.022;
+  return isHard(id) || id === 'litter' || /glow-(blue|amber)/.test(id) ? 0 : 0.16;
 }
 
 /** Everything that stands on the land. The card chooses what each picture shows, so the main thread does the same small work for ten things or for sixty thousand. */
@@ -83,18 +82,15 @@ export class Things implements Drawing {
     const parts: number[] = [];
     for (const { object: { head }, levels } of loaded) {
       const kind = CATALOGUE.findIndex(({ id }) => id === head.id);
-      const radius = Math.max(...[head.min[0], head.max[0]].flatMap((x) => [head.min[2], head.max[2]].map((z) => Math.hypot(x, z)))) * 0.8;
-      const high = head.max[1];
-      const { far, flex } = wayOf(head.id as ObjectId, radius, high);
-      const near = 5 + Math.max(radius, high * 0.5) * 3.2;
-      kinds.set([radius, high, far, flex, near, near * 2.8, levels.length, GLOWS.has(head.id) ? 1 : 0], kind * 8);
+      const { radius, high, near, next, far } = reachOf(head.id as ObjectId, head.min, head.max);
+      kinds.set([radius, high, far, flexOf(head.id as ObjectId, high), near, next, levels.length, GLOWS.has(head.id) ? 1 : 0], kind * 8);
       for (const [level, list] of levels.entries()) for (const part of list) {
-        this.ordered.push({ part, style: part.hair ? 'leaf' : part.patterned ? 'patterned' : 'solid', number: this.ordered.length });
+        this.ordered.push({ part, style: part.hair ? 'leaf' : part.patterned ? 'patterned' : 'solid', level, number: this.ordered.length });
         parts.push(part.count, kind * LEVELS + level, part.indices ? 1 : 0, 0);
       }
     }
-    // Parts with one pipeline come one after the other.
-    this.ordered.sort((a, b) => STYLES.indexOf(a.style) - STYLES.indexOf(b.style));
+    // Parts with one pipeline come one after the other, and the fine near ones first: they hide the far ones before those are painted.
+    this.ordered.sort((a, b) => STYLES.indexOf(a.style) - STYLES.indexOf(b.style) || a.level - b.level);
     const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage;
     const make = (label: string, size: number, usage: number) => device.createBuffer({ label, size, usage });
     const buckets = CATALOGUE.length * LEVELS * VIEWS;

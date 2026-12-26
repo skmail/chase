@@ -11,7 +11,7 @@ process.on('uncaughtException', async (error) => { console.error(error.message);
 const page = await browser.newPage({ viewport: { width: 2560, height: 1440 } });
 page.on('pageerror', (error) => console.error(error.message));
 page.on('console', (line) => { if (['error', 'warning'].includes(line.type())) console.error(line.text()); });
-await page.goto('http://localhost:5181/');
+await page.goto(`http://localhost:${process.env.PORT ?? 5181}/`);
 await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 30_000 });
 fs.mkdirSync('scratch/shots', { recursive: true });
 const files = [];

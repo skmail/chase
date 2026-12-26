@@ -6,7 +6,7 @@ const root = path.resolve(import.meta.dirname, '../..');
 export const folder = path.join(root, 'public/world');
 const manifestFile = path.join(folder, 'manifest.json');
 /** Count it up when the form of the file changes. */
-const FORMAT = 1;
+const FORMAT = 2;
 
 /** The file that each object must have. Its name holds the order, the version of the generator and the form of the file, so an old file is never found. */
 export async function wantedFiles() {
