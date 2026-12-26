@@ -16,7 +16,7 @@ import { LandView, worldLayout } from './land/land-view.ts';
 import { makeThingPipelines, Things, type LoadedThing, type ThingPipelines } from './land/things.ts';
 import { LEVELS } from './land/things.wgsl.ts';
 import { Life, LIFE_LEVELS, LIFE_OBJECTS, makeLifePipelines, type LifePipelines } from './life/life.ts';
-import { LOOKS } from './look.ts';
+import { lightAt, LOOKS } from './look.ts';
 import type { BakedObject } from './objects/baked-file.ts';
 import type { ObjectId } from './objects/catalogue.ts';
 import { Actor, Animals, makeAnimalPipelines, type AnimalPipelines } from './render/animals.ts';
@@ -32,7 +32,7 @@ import { PERCH_KINDS } from './world/perches.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
 import { needsOf } from './world/needs.ts';
-import { openDoor, ROUND, setStays, sharesAt, WAITS } from './world/worlds.ts';
+import { openDoor, ROUND, setStays, WAITS } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
 const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
@@ -198,7 +198,7 @@ export class ChaseScene {
     this.falls!.at(camera);
     this.focus(camera);
     land!.see(camera, chase, chase.seconds, this.life!.roster);
-    writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
+    writeLook(look, LOOKS, lightAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
     look[EXPOSURE] *= irisAt(chase.seconds);
     look[MIST] *= mistAt(chase.seconds);
     look[HAZE] *= clearAt(chase.seconds);
