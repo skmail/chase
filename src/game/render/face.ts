@@ -18,7 +18,7 @@ export function writeFace(bones: Float32Array, actor: number, { face, mood, late
   let o = actorStart(actor) + FACE_BONE * 12;
   const add = (a: number, b: number, c: number, d: number): void => { bones[o] = a; bones[o + 1] = b; bones[o + 2] = c; bones[o + 3] = d; o += 4; };
   add(mood.blink, mood.squint, mood.aside, mood.up);
-  add(mood.jaw, mood.snarl, mood.brow, mood.flare);
+  add(mood.jaw, mood.smile, mood.brow, mood.flare);
   add(mood.earRight, mood.earLeft, mood.flat, 1);
   add(...face.joint, face.size);
   add(late.aside, late.up, face.bone, face.mane);

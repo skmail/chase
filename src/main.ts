@@ -19,7 +19,7 @@ import type { Jobs } from './jobs/registry.ts';
 
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
 const FRAME_MS = 1000 / 60;
-/** The whole mix is quiet, with room for the snarl. */
+/** The whole mix is quiet, with room for the hooves of a herd. */
 const LOUDNESS = 0.62;
 
 // Development only, and before the first worker starts: it shows what each worker does. `?loading=player` shows the player's screen.

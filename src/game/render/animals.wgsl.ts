@@ -23,7 +23,7 @@ fn cornerOf(index: u32, actor: u32, isEye: bool) -> Corner {
   var out: Corner;
   out.rest = restOf(rest.position, actor, isEye);
   out.parted = jawAt(out.rest);
-  out.state = vec4f(face.lids.xy, face.lips.x, face.ears.w);
+  out.state = vec4f(face.lids.xy, face.lips.x, face.ears.w * (1.0 + face.mane));
   out.clip = view.projection * vec4f(found.position, 1.0);
   out.world = found.position;
   out.normal = found.normal;
@@ -62,8 +62,19 @@ fn combed(rest: vec3f) -> f32 {
   let hairs = mix(mottled(along * vec3f(38.0, 330.0, 330.0)), 0.5, smoothstep(0.0012, 0.004, size));
   let tufts = mix(mottled(along * vec3f(14.0, 75.0, 75.0)), 0.5, smoothstep(0.006, 0.02, size));
   let tone = mottled(rest * vec3f(3.0, 5.0, 5.0));
-  return (0.68 + 0.64 * hairs) * (0.72 + 0.56 * tufts) * (0.84 + 0.32 * tone);
+  // The short hair of a face is even and clean.
+  let wild = mix(1.0, 0.35, smoothstep(-0.42, -0.28, rest.x));
+  return (0.68 + 0.64 * hairs) * mix(1.0, 0.72 + 0.56 * tufts, wild) * mix(1.0, 0.84 + 0.32 * tone, wild);
 }
+
+/** Behind the ears and around the neck lies thick dark wool. The long locks grow out of it, and between them nobody sees skin. */
+fn woolAt(rest: vec3f) -> f32 { return smoothstep(-0.27, -0.36, rest.x) * smoothstep(-0.86, -0.7, rest.x + 0.25 * rest.y) * smoothstep(-0.42, -0.24, rest.y); }
+fn undercoat(coat: vec3f, rest: vec3f, mane: f32) -> vec3f {
+  let deep = mix(vec3f(0.17, 0.115, 0.066), vec3f(0.06, 0.037, 0.024), smoothstep(-0.36, -0.55, rest.x));
+  return mix(coat, deep * (0.55 + 1.6 * brightness(coat)), woolAt(rest) * mane);
+}
+/** Single locks far down behind the shoulder hang on nothing: they thin out. */
+fn strayAt(rest: vec3f) -> f32 { return smoothstep(-0.5, -0.66, rest.x) * smoothstep(-0.12, -0.3, rest.y); }
 
 fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let normal = relief(normalize(in.normal), in.world, in.uv, slope);
@@ -76,7 +87,7 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let seen = pictureAt(in.uv);
   var coat = coatAt(pointOf(in), seen) * combed(in.rest);
   if (in.state.w > 0.0 && isSlit(in.rest, in.state.z, in.parted)) { discard; }
-  if (in.state.w > 0.0) { coat = painted(coat, in.rest, in.state.z); }
+  if (in.state.w > 0.0) { coat = undercoat(painted(coat, in.rest, in.state.z), in.rest, in.state.w - 1.0); }
   return vec4f(lit(pointOf(in), coat, seen.slope), 1.0);
 }
 
@@ -92,14 +103,15 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
 @fragment fn hair(in: Corner) -> Strand {
   let seen = pictureAt(in.uv);
   let lock = lockAt(in.uv);
-  // At the face the first hairs of a lock come out of the short fur one by one: a root is never an edge.
-  let root = in.state.w * smoothstep(-0.62, -0.3, in.rest.x) * smoothstep(0.34, 0.02, lock.down) * 0.6;
+  // Around the face the mane has the gold of the coat, so there is no border between the two.
+  let gold = smoothstep(-0.62, -0.26, in.rest.x);
+  // The first hairs of a lock come out of the undercoat one by one: a root is never an edge.
+  let first = fract(sin(floor(lock.across * 26.0) * 51.3 + lock.own * 17.1) * 43758.5453);
+  let root = smoothstep(0.1 + 0.26 * first, 0.0, lock.down) * mix(0.5, 0.6, gold) + strayAt(in.rest);
   let cover = strandCover(seen.color.a, in.uv) - frayed(lock) - root;
   let edge = max(fwidth(cover), 0.0001);
   let along = strandWay(in.world, in.uv);
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
-  // Around the face the mane has the gold of the coat, so there is no border between the two.
-  let gold = in.state.w * smoothstep(-0.62, -0.26, in.rest.x);
   let strand = strandColor(seen.color.rgb, lock) * in.color;
   let color = graded(mix(strand, vec3f(0.285, 0.19, 0.105) * (0.3 + 0.95 * brightness(seen.color.rgb)) * mix(0.8, 1.2, wispOf(lock).own), gold * 0.95), part.surface);
   let light = strandLight(normal, along, in.world, lock) + glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor);
@@ -112,11 +124,13 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let normal = normalize(in.normal);
   let back = reflect(normalize(in.world), normal);
   let window = normalize(vec3f(0.35 * look.sunDirection.x, 0.8, 0.35 * look.sunDirection.z) - 0.75 * normalize(in.world));
-  let spot = smoothstep(0.93, 0.985, dot(back, window)) * 0.4;
+  let spot = smoothstep(0.972, 0.99, dot(back, window)) * 0.5;
   let lids = select(vec3f(0.0, smoothstep(0.6, 0.05, normal.y), 0.0), lidded(in.rest, in.state), in.state.w > 0.0);
   let shaded = mix(0.4, 1.15, lids.y);
   let seen = pictureAt(in.uv);
-  let ball = lit(pointOf(in), coatAt(pointOf(in), seen), seen.slope) * shaded + skylight(vec3f(0.0, 1.0, 0.0), 1.0) * spot * mix(0.3, 1.0, lids.y);
+  // Its form is a clean ball: the light needs no relief of the picture.
+  let iris = max(graded(coatAt(pointOf(in), seen), part.surface), vec3f(0.0));
+  let ball = hazed(iris * daylight(normal, in.world, 0.9), in.world) * shaded + vec3f(brightness(skylight(vec3f(0.0, 1.0, 0.0), 1.0))) * spot * mix(0.3, 1.0, lids.y);
   // A closed lid has the short pale hair of the coat, and a black edge.
   let skin = mix(vec3f(0.2, 0.115, 0.05), vec3f(0.012, 0.008, 0.006), lids.z);
   let lid = hazed(graded(skin, part.surface) * daylight(normal, in.world, 0.8), in.world);

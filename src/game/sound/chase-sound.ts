@@ -63,14 +63,14 @@ const SEEN_AFTER = 1.5;
 const JUMP = 0.3;
 /** Metres before the chase at which an animal calls. */
 const CALL_AHEAD = 24;
-/** Metres of gap at which the lion growls: it has come near again. */
-const GROWL_AT = 2.6;
+/** Metres of gap at which the lion puffs: it has come near again. */
+const PUFF_AT = 2.6;
 
 /** The voices of the entrance, in seconds of the chase. */
 const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; gain: number }[] = [
-  { at: START + 1.6, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.2, take: 'growl', who: 'lion', gain: 0.22 }, { at: START + 7, take: 'breath', who: 'lion', gain: 0.3 },
+  { at: START + 1.6, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.2, take: 'breath', who: 'lion', gain: 0.3 }, { at: START + 7, take: 'breath', who: 'lion', gain: 0.3 },
   { at: -1.7, take: 'snort', who: 'gazelle', gain: 0.55 }, { at: 1, take: 'breath', who: 'lion', gain: 0.28 }, { at: 3.9, take: 'snort', who: 'gazelle', gain: 0.7 },
-  { at: CHARGE - 0.05, take: 'snarl', who: 'lion', gain: 0.75 }, { at: CHARGE + 0.7, take: 'wings', who: 'gazelle', gain: 0.6 },
+  { at: CHARGE - 0.05, take: 'breath', who: 'lion', gain: 0.5 }, { at: CHARGE + 0.7, take: 'wings', who: 'gazelle', gain: 0.6 },
 ];
 const HERD = { hooves: 64, every: 0.055 };
 /** Seconds between two hooves of a herd that runs along. */
@@ -103,7 +103,7 @@ export class ChaseSound {
   /** The lion that is behind the gazelle now, and how tired it is. */
   private hunter: Tread;
   private weary = 0;
-  /** How much the hunter creeps: a fresh lion roars when it stops doing that. */
+  /** How much the hunter creeps: a fresh lion puffs when it stops doing that. */
   private readonly crept = { lion: 0, lioness: 0 };
   /** The part of its speed that the lion has: a creeping lion makes almost no sound in the grass. */
   private pace = 1;
@@ -140,16 +140,16 @@ export class ChaseSound {
     this.weary = chase.hunter.weary;
     for (const tread of [this.lion, this.lioness, this.gazelle]) this.setMouth(tread);
     this.plan(seconds + AHEAD);
-    if (!jumped && chase.gap < GROWL_AT && this.gap >= GROWL_AT) this.play('growl', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4 });
+    if (!jumped && chase.gap < PUFF_AT && this.gap >= PUFF_AT) this.play('breath', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4 });
     this.gap = chase.gap;
-    this.roar('lion', chase.male.creeps, jumped || seconds < CHARGE + 4);
-    this.roar('lioness', chase.female.creeps, jumped);
+    this.greet('lion', chase.male.creeps, jumped || seconds < CHARGE + 4);
+    this.greet('lioness', chase.female.creeps, jumped);
     this.listenToOthers(chase.s, jumped);
   }
 
   /** A fresh lion breaks out of its hiding place. The tired one creeps more and more, and is quiet. */
-  private roar(who: 'lion' | 'lioness', creeps: number, isQuiet: boolean): void {
-    if (!isQuiet && creeps < 0.5 && this.crept[who] >= 0.5) this.play('snarl', this[who].mouth, { gain: 0.8, near: 9, echo: 0.6, rate: who === 'lion' ? 0.92 : 1.12 });
+  private greet(who: 'lion' | 'lioness', creeps: number, isQuiet: boolean): void {
+    if (!isQuiet && creeps < 0.5 && this.crept[who] >= 0.5) this.play('breath', this[who].mouth, { gain: 0.6, near: 9, echo: 0.4, rate: who === 'lion' ? 0.85 : 1.05 });
     this.crept[who] = creeps;
   }
 
@@ -215,7 +215,7 @@ export class ChaseSound {
     this.planHerd(from, until);
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
-    this.play('snarl', this.hunter.mouth, { gain: 0.8, near: 5, echo: 0.5, after: this.wait(at) });
+    this.play('breath', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4, after: this.wait(at) });
     this.play('snort', this.gazelle.mouth, { gain: 0.45, echo: 0.3, after: this.wait(at) + 0.25 });
   }
 

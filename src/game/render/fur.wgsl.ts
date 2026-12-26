@@ -21,6 +21,7 @@ struct Hair {
   @location(7) long: f32,
   @location(8) @interpolate(flat) open: f32,
   @location(9) parted: f32,
+  @location(10) @interpolate(flat) mane: f32,
 }
 
 /** How long the fur is, in metres. rest is against the nose and the mouth. */
@@ -32,8 +33,8 @@ fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   let lips = smoothstep(0.004, 0.02, abs(rest.y));
   let cheek = smoothstep(-0.11, -0.25, rest.x) * smoothstep(0.07, 0.15, rest.z + 0.4 * smoothstep(0.05, -0.05, rest.y));
   let crown = smoothstep(-0.2, -0.3, rest.x) * smoothstep(0.25, 0.32, rest.y);
-  let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + mix(0.007, 0.034, mane) * cheek + 0.02 * crown * mane) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
-  return mix(0.009, head, isHead);
+  let head = (0.005 + 0.004 * smoothstep(-0.05, -0.2, rest.x) + mix(0.007, 0.034, mane) * cheek + 0.05 * crown * mane) * nose * eye * mix(lips, 1.0, smoothstep(-0.1, -0.16, rest.x));
+  return mix(0.009, head, isHead) + 0.03 * woolAt(rest) * mane;
 }
 
 @vertex fn furCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Hair {
@@ -62,6 +63,7 @@ fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   out.long = long;
   out.open = face.lips.x;
   out.parted = jawAt(rest);
+  out.mane = face.mane;
   return out;
 }
 
@@ -90,7 +92,7 @@ fn furHash(cell: vec3f) -> vec2f {
   if (alpha < 0.12) { discard; }
   let seen = pictureAt(in.uv);
   let point = Point(in.clip, in.world, in.normal, in.uv, in.color, in.spot);
-  let coat = painted(coatAt(point, seen) * combed(in.rest), in.rest, 0.0);
+  let coat = undercoat(painted(coatAt(point, seen) * combed(in.rest), in.rest, 0.0), in.rest, in.mane);
   // It is dark between the roots, and the ends catch the light. At the cheeks the hairs take the gold of the mane.
   let gold = mix(vec3f(1.0), vec3f(1.04, 0.97, 0.86) * (0.7 + 0.6 * bunch), smoothstep(0.012, 0.032, in.long));
   let light = lit(point, coat, seen.slope) * mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y) * gold;

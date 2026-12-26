@@ -41,6 +41,28 @@ fn litAt(place: vec3f) -> f32 {
   return 1.0;
 }
 
+fn lump(p: vec3f) -> f32 {
+  let i = floor(p);
+  let f = p - i;
+  let u = f * f * (3.0 - 2.0 * f);
+  var sum = 0.0;
+  for (var k = 0u; k < 8u; k++) {
+    let c = vec3f(f32(k & 1u), f32((k >> 1u) & 1u), f32(k >> 2u));
+    let w = mix(1.0 - u, u, c);
+    var q = fract((i + c) * vec3f(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    sum += fract((q.x + q.y) * q.z) * w.x * w.y * w.z;
+  }
+  return sum;
+}
+/** Mist lies in banks that drift with the wind: 0 in a gap between two of them, about 1 in the mean. */
+fn bankAt(place: vec3f) -> f32 {
+  let at = vec3f(place.x + view.eye.x, (place.y - look.floor) * 1.7, place.z + view.eye.z) - vec3f(view.eye.w * 0.55, 0.0, view.eye.w * 0.3);
+  let large = lump(at * 0.075);
+  let small = lump(at * 0.23 + vec3f(0.0, view.eye.w * 0.05, 0.0));
+  return smoothstep(0.3, 0.8, large * 0.68 + small * 0.32) * 2.1;
+}
+
 const STEPS = 28.0;
 /** Air that is mostly in shade is as bright as the even haze says. */
 const EVEN = 0.38;
@@ -54,20 +76,27 @@ const FARTHEST = 95.0;
   let towards = ray / long;
   let start = grainAt(in.position.xy);
   var sum = 0.0;
+  var banks = 0.0;
   var before = 0.0;
   for (var k = 0.0; k < STEPS; k += 1.0) {
     // Short steps near the camera, where the beams are large in the picture.
     let t = (k + start) / STEPS;
     let at = far * t * t;
     let place = towards * at;
-    let thick = (1.0 + look.mist * exp(-max(place.y - look.floor, 0.0) / look.mistHigh)) / look.haze;
-    sum += (litAt(place) - EVEN) * thick * exp(-at / 60.0) * (at - before);
+    let low = look.mist * exp(-max(place.y - look.floor, 0.0) / look.mistHigh);
+    let bank = bankAt(place);
+    let part = exp(-at / 60.0) * (at - before) / look.haze;
+    let lit = litAt(place);
+    sum += (lit - EVEN) * (1.0 + low * bank) * part;
+    banks += (bank - 1.0) * (0.25 + low) * (0.55 + 0.9 * lit) * part;
     before = at;
   }
   // Drops and dust send most light straight on: a beam is strong against the sun.
   let facing = saturate(dot(towards, look.sunDirection) * 0.5 + 0.5);
   let strength = 0.35 + 1.5 * pow(facing, 4.0);
-  return vec4f(look.sunLight * sum * strength * 0.24, ahead);
+  // A bank has the light of the air behind it, and where the mist is open the land shows through.
+  let air = airAt(vec3f(towards.x, max(towards.y, 0.0), towards.z));
+  return vec4f(look.sunLight * sum * strength * 0.24 + air * clamp(banks * 1.5, -0.2, 0.5), ahead);
 }
 `;
 
@@ -196,7 +225,7 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
   // Far away the haze lies over it. Light that comes back from the surfaces in a crease has their colour.
   let left = mix(1.0, openAt(uv, ahead), clearTo(ray * min(ahead, 1000.0)));
   let own = found.rgb / (max(found.r, max(found.g, found.b)) + 0.0001);
-  var light = found.rgb * pow(vec3f(left), 1.25 - 0.45 * own);
+  var light = found.rgb * pow(vec3f(left), 0.95 - 0.4 * own);
   // Where water lies, the scene leaves less than 1 in alpha, and the ray meets the plane of the water before the ground.
   let surface = lens.water / min(ray.y, -0.0001);
   let covered = 1.0 - found.a;
@@ -265,7 +294,9 @@ fn softOf(ahead: f32) -> f32 {
 }
 
 // Khronos PBR Neutral with an earlier shoulder: bright places keep their colour and come late to white.
-fn neutral(light: vec3f) -> vec3f {
+fn neutral(given: vec3f) -> vec3f {
+  // A very strong colour can lie below 0 in one part.
+  let light = max(given, vec3f(0.0));
   let start = 0.62 - 0.04;
   let low = min(light.r, min(light.g, light.b));
   let offset = select(0.04, low - 6.25 * low * low, low < 0.08);
@@ -285,8 +316,8 @@ fn encode(color: vec3f) -> vec3f {
 /** A print of a film: a soft S for depth, cool shade and warm light. */
 fn graded(color: vec3f) -> vec3f {
   // The film holds detail in the shade.
-  let raised = color + 0.05 * color * (1.0 - color) / (color + 0.12);
-  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.5);
+  let raised = color + 0.09 * color * (1.0 - color) / (color + 0.12);
+  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.36);
   let bright = dot(curved, vec3f(0.2126, 0.7152, 0.0722));
   let tint = mix(vec3f(0.965, 1.0, 1.05), vec3f(1.025, 1.0, 0.965), smoothstep(0.1, 0.7, bright));
   return mix(vec3f(bright), curved, 0.87) * tint;

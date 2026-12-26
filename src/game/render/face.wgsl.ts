@@ -54,6 +54,12 @@ fn jawAt(rest: vec3f) -> f32 {
 /** What hangs on the lower jaw: it turns around the joint below the ear. */
 fn hung(at: vec2f, face: Face, much: f32) -> vec2f { return JAW.xy + turned(at - JAW.xy, -face.lips.x * 0.5 * much); }
 
+/** A smile: the corners of the mouth go up and back, and the cheeks come up with them. The front of the lips stays. For the right half. */
+fn smiled(p: vec3f, face: Face) -> vec3f {
+  let corner = smoothstep(0.075, 0.0, length((p - vec3f(NOSE.x - 0.13, NOSE.w + 0.02, 0.058)) * vec3f(0.85, 1.0, 0.9)));
+  return p + corner * face.lips.y * vec3f(-0.012, 0.022, 0.007);
+}
+
 /** Works on the right half: the caller mirrors the left one. */
 fn skinMoved(at: vec3f, face: Face, earOut: f32) -> vec3f {
   var p = at;
@@ -74,10 +80,8 @@ fn skinMoved(at: vec3f, face: Face, earOut: f32) -> vec3f {
   p += over * face.lips.z * vec3f(0.006, -0.015, -0.006);
   let under = smoothstep(0.06, 0.0, length(eye - vec3f(0.01, -0.045, 0.005)));
   p.y += under * (face.lids.y * 0.008 + face.lips.y * 0.01);
-  // The lip beside the nose.
+  p += smiled(at, face) - at;
   let nose = at - NOSE.xyz;
-  let lip = smoothstep(0.075, 0.0, length((nose - vec3f(-0.05, -0.035, 0.05)) * vec3f(0.8, 1.0, 1.0)));
-  p += lip * face.lips.y * vec3f(-0.008, 0.02, 0.006);
   let wing = smoothstep(0.032, 0.0, length(nose - vec3f(-0.012, 0.0, 0.022)));
   p.z += wing * face.lips.w * 0.005;
   // The lower jaw hangs on its joint.
@@ -156,7 +160,7 @@ fn nosed(color: vec3f, rest: vec3f) -> vec3f {
   let y = rest.y - 0.083;
   // The coat around it, without the old spot.
   let around = 0.85 * smoothstep(0.09, 0.04, length((rest - vec3f(-0.012, 0.083, 0.0)) * vec3f(0.7, 1.0, 0.9)));
-  let coat = vec3f(0.19, 0.12, 0.06) * (0.86 + 0.3 * saturate(brightness(color) * 3.0));
+  let coat = vec3f(0.235, 0.18, 0.115) * (0.8 + 0.4 * saturate(brightness(color) * 3.0));
   var out = mix(color, coat, around);
   let wide = mix(0.006, 0.037, smoothstep(-0.034, 0.012, y)) - 0.012 * smoothstep(0.012, 0.024, y);
   let edge = max(rest.z - wide, max(y - 0.022 + rest.z * 0.12, -0.036 - y));

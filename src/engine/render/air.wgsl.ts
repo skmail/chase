@@ -10,15 +10,35 @@ fn airAt(ray: vec3f) -> vec3f {
   return mix(air, look.depth, 1.0 - exp(min(ray.y, 0.0) * 7.0));
 }
 
-/** One shadow picture, softly: nine looks, each of them the mean of four points. */
+/** Metres that one shadow picture is wide, and metres along the light in it. */
+const SHADOW_WIDE = array(20.28, 71.76, 296.4);
+const SHADOW_DEEP = array(180.28, 231.76, 456.4);
+/** Metres that the edge of a shadow gets wider for each metre between a thing and its shadow: a sun behind thin air. */
+const SOFT = 0.055;
+const RIM = 14.0;
+
+/** One shadow picture: sharp where a thing touches the ground, and softer the farther away it is. */
 fn shadowIn(cascade: u32, spot: vec3f) -> f32 {
   let uv = vec2f(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5);
-  let step = 1.0 / 2048.0;
+  let point = 1.0 / 2048.0;
+  let most = min(1.3 / SHADOW_WIDE[cascade], 26.0 * point);
+  // First how far away the things are that stand in the light.
+  var gap = 0.0;
+  var found = 0.0;
+  for (var k = 0.0; k < 8.0; k += 1.0) {
+    let turn = k * 2.3999632;
+    let at = uv + vec2f(cos(turn), sin(turn)) * sqrt((k + 0.5) / 8.0) * most;
+    let away = spot.z - textureLoad(shadowMaps, vec2u(clamp(at, vec2f(0.0), vec2f(0.9999)) * 2048.0), cascade, 0);
+    if (away > 0.0004) { gap += away; found += 1.0; }
+  }
+  if (found == 0.0) { return textureSampleCompareLevel(shadowMaps, shadowed, uv, cascade, spot.z); }
+  let wide = clamp(gap / found * SHADOW_DEEP[cascade] * SOFT / SHADOW_WIDE[cascade], 1.4 * point, most);
   var sum = 0.0;
-  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
-    sum += textureSampleCompareLevel(shadowMaps, shadowed, uv + vec2f(f32(x), f32(y)) * step * 1.25, cascade, spot.z);
-  } }
-  return sum / 9.0;
+  for (var k = 0.0; k < RIM; k += 1.0) {
+    let turn = k * 2.3999632;
+    sum += textureSampleCompareLevel(shadowMaps, shadowed, uv + vec2f(cos(turn), sin(turn)) * sqrt((k + 0.5) / RIM) * wide, cascade, spot.z);
+  }
+  return sum / RIM;
 }
 
 /** The sun on a leaf: its own form and the wind hide small steps, so four looks are as soft as nine. Beyond the first two pictures the wide one is enough. */
@@ -60,7 +80,9 @@ fn sunAt(place: vec3f, normal: vec3f) -> f32 {
 fn skylight(normal: vec3f, open: f32) -> vec3f {
   let sky = airAt(normalize(normal + vec3f(0.0, 1.001, 0.0))) * look.roof;
   // Hills, walls and grass around a place stand in its sky, so level ground gets some of their light too.
-  return mix(look.bounce, sky + look.bounce * 0.45, normal.y * 0.5 + 0.5) * open;
+  // Light goes from surface to surface many times, so no shade in daylight is black.
+  let many = 1.0 + 0.55 * (1.0 - look.night.x);
+  return mix(look.bounce, sky + look.bounce * 0.45, normal.y * 0.5 + 0.5) * mix(open, 1.0, 0.2) * many;
 }
 
 /** All light that a matte surface gets. */

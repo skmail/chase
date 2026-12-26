@@ -2,20 +2,16 @@ import { ACTOR_BONES } from './hair.wgsl.ts';
 
 /** Each piece of a mouth is one bent sheet of squares, made in the vertex shader. */
 const [LONG, WIDE] = [14, 12];
-export const MOUTH = { corners: LONG * WIDE * 6, pieces: 31 };
+export const MOUTH = { corners: LONG * WIDE * 6, pieces: 11 };
 
 /**
- * The inside of a mouth, seen only through the slit between open lips: roof, floor, tongue and teeth. The roof and the upper teeth belong to the
+ * The inside of a mouth, seen only through the slit between open lips: roof, floor, tongue and teeth. The roof and the teeth belong to the
  * head, all others to the jaw. All lengths are metres, against the front of the nose and the line of the mouth.
  */
 export const MOUTH_WGSL = /* wgsl */ `
-/** Ahead, to the side, length, radius. A length below 0 stands up from the lower jaw. */
-const TEETH = array<vec4f, 14>(
-  vec4f(-0.057, 0.0285, 0.037, 0.0068), vec4f(-0.05, 0.022, -0.029, 0.006),
-  vec4f(-0.044, 0.0035, 0.009, 0.0033), vec4f(-0.0445, 0.01, 0.01, 0.0034), vec4f(-0.047, 0.0168, 0.012, 0.0038),
-  vec4f(-0.048, 0.003, -0.008, 0.003), vec4f(-0.0485, 0.0085, -0.0085, 0.003), vec4f(-0.05, 0.014, -0.0095, 0.0032),
-  vec4f(-0.082, 0.041, 0.011, 0.0065), vec4f(-0.097, 0.044, 0.016, 0.0085), vec4f(-0.117, 0.047, 0.018, 0.0095),
-  vec4f(-0.08, 0.035, -0.011, 0.0065), vec4f(-0.096, 0.038, -0.015, 0.0085), vec4f(-0.116, 0.041, -0.016, 0.0095));
+/** Ahead, to the side, length, radius. Only small round upper teeth: the lion plays, so it shows no fangs. */
+const TEETH = array<vec4f, 4>(
+  vec4f(-0.044, 0.0035, 0.006, 0.0036), vec4f(-0.0445, 0.0105, 0.006, 0.0036), vec4f(-0.047, 0.0175, 0.006, 0.0038), vec4f(-0.052, 0.025, 0.009, 0.0048));
 
 struct Inside {
   @builtin(position) clip: vec4f,
@@ -33,7 +29,9 @@ fn roomAt(x: f32) -> f32 { return mix(0.036, 0.059, smoothstep(-0.034, -0.068, x
 
 /** A place of a piece. \`u\` goes along it and \`v\` across, both as in Inside.at. */
 fn insideAt(piece: u32, u: f32, v: f32, face: Face) -> vec3f {
-  let place = pieceAt(piece, u, v, face);
+  // In a closed mouth there is no room: all of it folds up behind the lips.
+  let open = smoothstep(0.01, 0.16, face.lips.x);
+  let place = pieceAt(piece, u, v, face) * vec3f(1.0, mix(0.08, 1.0, open), mix(0.62, 1.0, open)) - vec3f(0.03 * (1.0 - open), 0.0, 0.0);
   return place + vec3f(0.0, lipLevel(place.x), 0.0);
 }
 fn pieceAt(piece: u32, u: f32, v: f32, face: Face) -> vec3f {
@@ -49,23 +47,20 @@ fn pieceAt(piece: u32, u: f32, v: f32, face: Face) -> vec3f {
   }
   if (piece == 2u) {
     let x = mix(-0.052, -0.175, u);
-    let wide = 0.027 * sqrt(saturate(u * 9.0 + 0.02)) * mix(1.0, 0.85, u);
+    let wide = 0.036 * sqrt(saturate(u * 9.0 + 0.02)) * mix(1.0, 0.85, u);
     // It lies in the lower jaw, with a groove, and comes up and forward with the breath.
     let comes = face.lips.x * (1.0 - u) * (1.0 - u);
-    let y = -0.013 + 0.012 * sin(u * 2.6) + 0.006 * (1.0 - v * v) - 0.004 * exp(-v * v * 30.0) - 0.012 * v * v;
+    let y = -0.009 + 0.012 * sin(u * 2.6) + 0.006 * (1.0 - v * v) - 0.004 * exp(-v * v * 30.0) - 0.012 * v * v;
     return vec3f(x + comes * 0.02, y + comes * 0.006, wide * v);
   }
   let number = piece - 3u;
-  let tooth = TEETH[number % 14u];
-  let side = select(-1.0, 1.0, number < 14u);
-  let up = select(1.0, -1.0, tooth.z > 0.0);
+  let tooth = TEETH[number % 4u];
+  let side = select(-1.0, 1.0, number < 4u);
   let turn_ = v * 3.14159;
-  let radius = tooth.w * pow(1.0 - u * u, 0.7);
-  // The canines bend back to the throat.
-  let bend = -0.22 * abs(tooth.z) * u * u;
-  // While the mouth is closed the teeth lie inside: the lips are thinner than a canine is long.
-  let root = up * mix(-abs(tooth.z) - 0.004, -0.004, smoothstep(0.04, 0.3, face.lips.x));
-  return vec3f(tooth.x + bend + radius * 1.2 * cos(turn_), root + up * abs(tooth.z) * u, (tooth.y + 0.85 * radius * sin(turn_)) * side);
+  let radius = tooth.w * pow(1.0 - u * u, 0.45);
+  // While the mouth is closed the teeth lie inside: the lips are thinner than a tooth is long.
+  let root = mix(tooth.z + 0.004, 0.004, smoothstep(0.04, 0.3, face.lips.x));
+  return vec3f(tooth.x + radius * 1.2 * cos(turn_), root - tooth.z * u, (tooth.y + 0.85 * radius * sin(turn_)) * side);
 }
 
 @vertex fn insideCorner(@builtin(vertex_index) index: u32, @builtin(instance_index) number: u32) -> Inside {
@@ -81,9 +76,11 @@ fn pieceAt(piece: u32, u: f32, v: f32, face: Face) -> vec3f {
   let a = insideAt(piece, u + 0.01, v, face) - insideAt(piece, u - 0.01, v, face);
   let b = insideAt(piece, u, v + 0.02, face) - insideAt(piece, u, v - 0.02, face);
   var normal = normalize(cross(a, b) + vec3f(0.0, 1e-9, 0.0));
-  let isLow = piece == 1u || piece == 2u || (piece > 2u && TEETH[(piece - 3u) % 14u].z < 0.0);
+  let isLow = piece == 1u || piece == 2u;
   var still: Found;
   var at = place + vec3f(NOSE.x, NOSE.w, 0.0);
+  let side = select(-1.0, 1.0, at.z > 0.0);
+  at = smiled(vec3f(at.xy, at.z * side), face) * vec3f(1.0, 1.0, side);
   if (isLow) { at = vec3f(hung(at.xy, face, 1.0), at.z); }
   still.position = at * face.joint.w + face.joint.xyz;
   still.normal = normal;
@@ -99,7 +96,7 @@ fn pieceAt(piece: u32, u: f32, v: f32, face: Face) -> vec3f {
   return out;
 }
 
-/** Wet skin and old teeth, matte. The deeper it lies the less light comes in. */
+/** Wet skin and small teeth, matte. The deeper it lies the less light comes in. */
 @fragment fn inside(in: Inside) -> @location(0) vec4f {
   let eye = -normalize(in.world);
   var normal = normalize(in.normal);
@@ -112,7 +109,7 @@ fn pieceAt(piece: u32, u: f32, v: f32, face: Face) -> vec3f {
     case 2u: {
       // Short thorns point to the throat.
       let points = furHash(floor(vec3f(in.at.x * 60.0, in.at.y * 16.0, 3.0))).x;
-      color = vec3f(0.42, 0.16, 0.14) * (0.8 + 0.3 * points) * (1.0 - 0.35 * exp(-in.at.y * in.at.y * 40.0));
+      color = vec3f(0.36, 0.17, 0.155) * (0.8 + 0.3 * points) * (1.0 - 0.35 * exp(-in.at.y * in.at.y * 40.0));
     }
     default: {
       color = mix(vec3f(0.26, 0.12, 0.08), mix(vec3f(0.52, 0.4, 0.22), vec3f(0.72, 0.64, 0.48), smoothstep(0.2, 0.7, in.at.x)), smoothstep(0.02, 0.14, in.at.x));
