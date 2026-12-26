@@ -17,7 +17,7 @@ struct Fleck {
   @builtin(position) clip: vec4f,
   @location(0) across: vec2f,
   @location(1) light: vec4f,
-  // 0 is soft like dust, 1 is solid, 2 a ring on water, 3 glows.
+  // Less than 0 is a torn cloud of dust and says which one, 0 is soft like spray, 1 is solid, 2 a ring on water, 3 glows.
   @location(2) @interpolate(flat) form: f32,
 }
 
@@ -94,10 +94,11 @@ fn sheet(place: vec3f, corner: vec2f, size: f32, light: vec4f, form: f32) -> Fle
     let drift = (1.0 - exp(-age * 4.5)) / 4.5;
     let speed = vec3f(cos(turn), 0.75 + luck.w * 1.1, sin(turn)) * (0.5 + luck.y * 1.1) - ahead * (0.7 + more.x * 1.4);
     let at = burst.place.xyz + vec3f(0.0, 0.05, 0.0) + speed * drift * strength * 2.1 + vec3f(0.3, 0.1, 0.0) * look.wind * age;
-    let earth = spot.shares.x * vec3f(0.16, 0.12, 0.08) + spot.shares.y * vec3f(0.55, 0.4, 0.22) + spot.shares.z * vec3f(0.52, 0.27, 0.16) + spot.twilight * vec3f(0.1, 0.1, 0.12);
-    let light = earth * (sky * vec3f(1.12, 1.0, 0.84) + sun * 0.62);
+    let earth = spot.shares.x * vec3f(0.16, 0.12, 0.08) + spot.shares.y * vec3f(0.55, 0.4, 0.22) + spot.shares.z * vec3f(0.4, 0.25, 0.17) + spot.twilight * vec3f(0.1, 0.1, 0.12);
+    // In the shade it is only a little brighter than the ground, and it shines when it flies up into the sun.
+    let light = earth * (sky * vec3f(1.08, 1.02, 0.92) + sun * 0.7);
     let size = mix(0.08, 0.5 + dusty * 0.35 + more.y * 0.3, sqrt(t)) * (0.6 + 0.5 * strength);
-    return sheet(at, corner, size, vec4f(light, min(dusty * 0.62 * strength, 0.8) * smoothstep(0.0, 0.06, t) * (1.0 - t) * (1.0 - t) * smoothstep(1.2, 4.0, length(at))), 0.0);
+    return sheet(at, corner, size, vec4f(light, min(dusty * 0.62 * strength, 0.8) * smoothstep(0.0, 0.06, t) * (1.0 - t) * (1.0 - t) * smoothstep(1.2, 4.0, length(at))), -1.0 - luck.w * 40.0 - age * 0.7);
   }
 
   let away = vec3f(cos(turn), 0.0, sin(turn));
@@ -172,6 +173,11 @@ const BOX = 32.0;
 @fragment fn fleck(in: Fleck) -> @location(0) vec4f {
   let far = length(in.across);
   var share = smoothstep(1.0, 0.0, far);
+  if (in.form < 0.0) {
+    // A cloud is torn by the air: thick lumps, holes, and never a round edge.
+    let torn = lump(vec3f(in.across * 1.5 + 7.0, in.form)) * 0.65 + lump(vec3f(in.across * 3.4 - 5.0, in.form * 1.7)) * 0.35;
+    share = smoothstep(0.02, 0.6, share * 0.95 - (1.0 - torn) * 0.55 + 0.12) * smoothstep(1.0, 0.7, far);
+  }
   if (in.form == 1.0) { share = smoothstep(1.0, 0.55, far); }
   if (in.form == 2.0) { share = smoothstep(0.7, 0.86, far) * smoothstep(1.0, 0.9, far); }
   if (in.form == 3.0) { share = smoothstep(0.32, 0.2, far) + 0.16 * share * share; }

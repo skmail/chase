@@ -4,24 +4,24 @@ import type { Look } from '../engine/render/look.ts';
 const FOREST: Look = {
   sunYaw: 0.24, sunPitch: 0.62,
   zenith: [0.3, 0.46, 0.58], horizon: [0.36, 0.46, 0.42], sunHaze: [0.74, 0.62, 0.38], sun: [1.3, 1.15, 0.85], depth: [0.2, 0.24, 0.18],
-  sunLight: [6.4, 5.4, 4], bounce: [0.36, 0.4, 0.23],
-  haze: 290, mist: 0.7, mistHigh: 3, roof: 1.15, leafLight: 0.9, wind: 0.3, exposure: 0.92, night: 0,
+  sunLight: [6.4, 5.4, 4], bounce: [0.46, 0.48, 0.27],
+  haze: 290, mist: 0.7, mistHigh: 3, roof: 1.45, leafLight: 0.9, wind: 0.3, exposure: 0.92, night: 0,
 };
 
 /** Late afternoon over golden hills: a low sun ahead, long shadows towards us, and dust that glows in the air. */
 const GRASSLAND: Look = {
   sunYaw: -0.42, sunPitch: 0.27,
   zenith: [0.2, 0.38, 0.68], horizon: [0.62, 0.68, 0.72], sunHaze: [1.1, 0.88, 0.58], sun: [1.6, 1.25, 0.8], depth: [0.42, 0.31, 0.18],
-  sunLight: [7.6, 5.9, 3.9], bounce: [0.52, 0.4, 0.22],
-  haze: 620, mist: 0.3, mistHigh: 5, roof: 1, leafLight: 1.1, wind: 0.85, exposure: 0.66, night: 0,
+  sunLight: [7.6, 5.9, 3.9], bounce: [0.78, 0.58, 0.3],
+  haze: 620, mist: 0.3, mistHigh: 5, roof: 1.4, leafLight: 1.1, wind: 0.85, exposure: 0.66, night: 0,
 };
 
 /** A red canyon: one wall in the sun, one in shade, long shadows across the floor, and red light from the ground. */
 const CANYON: Look = {
   sunYaw: -0.95, sunPitch: 0.6,
   zenith: [0.17, 0.34, 0.66], horizon: [0.66, 0.64, 0.62], sunHaze: [1, 0.86, 0.66], sun: [1.5, 1.2, 0.85], depth: [0.4, 0.2, 0.12],
-  sunLight: [8.2, 6.2, 4.1], bounce: [0.7, 0.46, 0.38],
-  haze: 520, mist: 0.4, mistHigh: 6, roof: 1.05, leafLight: 0.8, wind: 0.4, exposure: 0.72, night: 0,
+  sunLight: [8.2, 6.2, 4.1], bounce: [1, 0.66, 0.5],
+  haze: 520, mist: 0.4, mistHigh: 6, roof: 1.5, leafLight: 0.8, wind: 0.4, exposure: 0.72, night: 0,
 };
 
 /** A marsh after rain: a warm low sun breaks through thin cloud, over blue mist that hugs the wet ground. */
