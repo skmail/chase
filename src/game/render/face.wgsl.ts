@@ -141,6 +141,8 @@ fn restOf(position: vec3f, actor: u32, isEye: bool) -> vec3f {
 const MUZZLE = vec3f(0.4, 0.27, 0.145);
 /** What the coat of a face shows from near: a dark line of the lips, rows of dark points where the whiskers grow, and a pale upper lip. \`rest\` is against the nose and the mouth. */
 fn painted(color: vec3f, rest: vec3f, open: f32) -> vec3f {
+  // Behind the eyes there is only the coat.
+  if (rest.x < -0.26) { return color; }
   var out = nosed(color, rest);
   let isMuzzle = smoothstep(-0.17, -0.09, rest.x);
   let line = lipLine(rest);
