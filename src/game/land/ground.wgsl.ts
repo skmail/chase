@@ -147,6 +147,9 @@ fn soilAt(kind: i32, at: Footing, wide: f32) -> Soil {
   return out;
 }
 
+/** Shares at which over() gives only the first or only the second kind: the other one needs no picture. */
+const NONE = 0.02;
+const ALL = 0.98;
 /** The higher of two kinds wins at each point, so moss lies between stones and does not fade over them. */
 fn over(a: Soil, b: Soil, share: f32) -> Soil {
   let t = smoothstep(-0.12, 0.12, (b.high - a.high) * 0.6 + (share - 0.5) * 1.5);
@@ -177,14 +180,29 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
     dark.color *= vec3f(0.62, 0.55, 0.46);
   }
   if (spot.shares.x > 0.0) { // Needles and old leaves in the wood, trodden earth with small stones where the animals run, and moss only in islands.
-    let needles = soilAt(6, at, small);
-    let floor_ = over(dark, needles, saturate(broad * 1.5 - 0.45));
-    var stones = soilAt(7, at, wide);
-    stones.color *= vec3f(0.36, 0.3, 0.24);
-    let trodden = over(over(earthy(soilAt(3, at, wide)), stones, saturate((small - 0.4) * 1.5) * 0.75), needles, saturate((wide - 0.45) * 1.7) * 0.7);
-    var deep = soilAt(1, at, small);
-    deep.color *= vec3f(0.5, 0.56, 0.42);
-    soil = mixed(soil, over(over(floor_, trodden, worn * 0.8), deep, saturate(broad * 0.8 + wide * 0.75 - worn * 0.7 - 0.52)), spot.shares.x);
+    let mossy = saturate(broad * 0.8 + wide * 0.75 - worn * 0.7 - 0.52);
+    var wood = dark;
+    if (mossy < ALL) {
+      let run = worn * 0.8;
+      let needles = soilAt(6, at, small);
+      if (run < ALL) { wood = over(dark, needles, saturate(broad * 1.5 - 0.45)); }
+      if (run > NONE) {
+        var earth = earthy(soilAt(3, at, wide));
+        let stony = saturate((small - 0.4) * 1.5) * 0.75;
+        if (stony > NONE) {
+          var stones = soilAt(7, at, wide);
+          stones.color *= vec3f(0.36, 0.3, 0.24);
+          earth = over(earth, stones, stony);
+        }
+        wood = over(wood, over(earth, needles, saturate((wide - 0.45) * 1.7) * 0.7), run);
+      }
+    }
+    if (mossy > NONE) {
+      var deep = soilAt(1, at, small);
+      deep.color *= vec3f(0.5, 0.56, 0.42);
+      wood = over(wood, deep, mossy);
+    }
+    soil = mixed(soil, wood, spot.shares.x);
   }
   if (spot.shares.y > 0.0) { soil = mixed(soil, over(soilAt(2, at, wide), soilAt(3, at, wide), worn * 0.55 + (broad - 0.5) * 0.4), spot.shares.y); }
   if (spot.shares.z > 0.0) { soil = mixed(soil, soilAt(4, at, wide), spot.shares.z); }

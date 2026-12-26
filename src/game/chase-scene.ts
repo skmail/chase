@@ -209,6 +209,7 @@ export class ChaseScene {
     pose.joints[place + 1] = y - position[1];
     // 64-bit numbers: the difference is exact, however long the chase runs.
     pose.joints[place + 2] = -s - position[2];
+    actor.far = Math.hypot(pose.joints[place], pose.joints[place + 1], pose.joints[place + 2]);
     actor.write(this.animals.bones, number);
   }
 }

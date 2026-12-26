@@ -1,13 +1,15 @@
+// SWAP='old=>new' changes the text of all shaders, SWAP='a=>b;;c=>d' two places.
 // Milliseconds of the graphics card in each pass, the middle of 40 pictures. SKIP=label,label leaves out pipelines:   node scratch/passes.mjs 20 44 ...
 import { chromium } from 'playwright-core';
 const wide = Number(process.env.WIDE ?? 2560);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=metal', '--enable-dawn-features=allow_unsafe_apis', '--disable-dawn-features=timestamp_quantization'] });
+const swaps = (process.env.SWAP ?? '').split(';;').filter(Boolean).map((one) => one.split('=>'));
 const page = await browser.newPage({ viewport: { width: wide, height: (wide * 9) / 16 } });
 page.on('pageerror', (error) => console.error(error.message));
 await page.addInitScript((skip) => {
   const ask = GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice = async function (given = {}) {
-    const device = await ask.call(this, { ...given, requiredFeatures: [...(given.requiredFeatures ?? []), 'timestamp-query'] });
+    const device = await ask.call(this, { ...given, requiredFeatures: [...(given.requiredFeatures ?? []), 'timestamp-query', 'rg11b10ufloat-renderable'] });
     window.card = device;
     window.clock = { set: device.createQuerySet({ type: 'timestamp', count: 64 }), buffer: device.createBuffer({ size: 512, usage: 512 | 4 }), read: device.createBuffer({ size: 512, usage: 1 | 8 }), names: [], on: false };
     return device;
@@ -31,6 +33,25 @@ await page.addInitScript((skip) => {
   proto.setPipeline = function (one) { off = skip.includes(one.label); return setPipeline.call(this, one); };
   for (const name of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) { const real = proto[name]; proto[name] = function (...a) { if (!off) real.apply(this, a); }; }
 }, (process.env.SKIP ?? '').split(','));
+await page.addInitScript((all) => {
+  const real = GPUDevice.prototype.createShaderModule;
+  GPUDevice.prototype.createShaderModule = function (given) { return real.call(this, { ...given, code: all.reduce((code, [from, to]) => code.replaceAll(from, to), given.code) }); };
+}, swaps);
+// ANISO=2 changes the slanted looks of all samplers.
+await page.addInitScript((most) => {
+  const real = GPUDevice.prototype.createSampler;
+  GPUDevice.prototype.createSampler = function (given) { return real.call(this, most && given?.maxAnisotropy ? { ...given, maxAnisotropy: most } : given); };
+}, Number(process.env.ANISO ?? 0));
+// HDR=rg11b10ufloat draws the scene into another format, only to measure it: the water needs the alpha.
+await page.addInitScript((format) => {
+  if (!format) return;
+  const { createTexture, createRenderPipelineAsync } = GPUDevice.prototype;
+  GPUDevice.prototype.createTexture = function (given) { return createTexture.call(this, /^scene (picture|samples)/.test(given.label) ? { ...given, format } : given); };
+  GPUDevice.prototype.createRenderPipelineAsync = function (given) {
+    if (given.multisample?.count === 4) given.fragment.targets = given.fragment.targets.map((one) => ({ ...one, format }));
+    return createRenderPipelineAsync.call(this, given);
+  };
+}, process.env.HDR ?? '');
 await page.goto('http://localhost:5181/');
 await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 30_000 });
 for (const at of process.argv.slice(2).map(Number)) console.log(String(at).padStart(4), await page.evaluate(async (second) => {

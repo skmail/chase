@@ -15,30 +15,33 @@ const SHADOW_WIDE = array(20.28, 71.76, 296.4);
 const SHADOW_DEEP = array(180.28, 231.76, 456.4);
 /** Metres that the edge of a shadow gets wider for each metre between a thing and its shadow: a sun behind thin air. */
 const SOFT = 0.055;
-const RIM = 14.0;
+/** Looks for the things that stand in the light, and looks at the edge of their shadow: a wide edge needs many, a sharp one few. */
+struct Looks { search: f32, least: f32, most: f32, turn: f32 }
+const EXACT = Looks(8.0, 5.0, 14.0, 0.0);
 
 /** One shadow picture: sharp where a thing touches the ground, and softer the farther away it is. */
-fn shadowIn(cascade: u32, spot: vec3f) -> f32 {
+fn shadowIn(cascade: u32, spot: vec3f, looks: Looks) -> f32 {
   let uv = vec2f(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5);
   let point = 1.0 / 2048.0;
   let most = min(1.3 / SHADOW_WIDE[cascade], 26.0 * point);
   // First how far away the things are that stand in the light.
   var gap = 0.0;
   var found = 0.0;
-  for (var k = 0.0; k < 8.0; k += 1.0) {
-    let turn = k * 2.3999632;
-    let at = uv + vec2f(cos(turn), sin(turn)) * sqrt((k + 0.5) / 8.0) * most;
+  for (var k = 0.0; k < looks.search; k += 1.0) {
+    let turn = k * 2.3999632 + looks.turn;
+    let at = uv + vec2f(cos(turn), sin(turn)) * sqrt((k + 0.5) / looks.search) * most;
     let away = spot.z - textureLoad(shadowMaps, vec2u(clamp(at, vec2f(0.0), vec2f(0.9999)) * 2048.0), cascade, 0);
     if (away > 0.0004) { gap += away; found += 1.0; }
   }
   if (found == 0.0) { return textureSampleCompareLevel(shadowMaps, shadowed, uv, cascade, spot.z); }
   let wide = clamp(gap / found * SHADOW_DEEP[cascade] * SOFT / SHADOW_WIDE[cascade], 1.4 * point, most);
+  let rim = clamp(ceil(wide / point * 1.6 + 2.0), looks.least, looks.most);
   var sum = 0.0;
-  for (var k = 0.0; k < RIM; k += 1.0) {
-    let turn = k * 2.3999632;
-    sum += textureSampleCompareLevel(shadowMaps, shadowed, uv + vec2f(cos(turn), sin(turn)) * sqrt((k + 0.5) / RIM) * wide, cascade, spot.z);
+  for (var k = 0.0; k < rim; k += 1.0) {
+    let turn = k * 2.3999632 + looks.turn;
+    sum += textureSampleCompareLevel(shadowMaps, shadowed, uv + vec2f(cos(turn), sin(turn)) * sqrt((k + 0.5) / rim) * wide, cascade, spot.z);
   }
-  return sum / RIM;
+  return sum / rim;
 }
 
 /** The sun on a leaf: its own form and the wind hide small steps, so four looks are as soft as nine. Beyond the first two pictures the wide one is enough. */
@@ -58,7 +61,8 @@ fn sunOnLeaf(place: vec3f, normal: vec3f) -> f32 {
 }
 
 /** How much of the sun reaches a place, 0 to 1. place: metres relative to the camera. */
-fn sunAt(place: vec3f, normal: vec3f) -> f32 {
+fn sunAt(place: vec3f, normal: vec3f) -> f32 { return sunBy(place, normal, EXACT); }
+fn sunBy(place: vec3f, normal: vec3f, looks: Looks) -> f32 {
   var before = 0.0;
   var left = 1.0;
   for (var c = 0u; c < 3u; c++) {
@@ -69,7 +73,7 @@ fn sunAt(place: vec3f, normal: vec3f) -> f32 {
     if (edge > 0.98 || spot.z > 1.0 || spot.z < 0.0) { continue; }
     // Near its edge one picture goes over into the next one, without a line.
     let share = left * smoothstep(0.98, 0.86, edge);
-    before += share * shadowIn(c, spot);
+    before += share * shadowIn(c, spot, looks);
     left -= share;
     if (left < 0.01) { break; }
   }
@@ -86,10 +90,11 @@ fn skylight(normal: vec3f, open: f32) -> vec3f {
 }
 
 /** All light that a matte surface gets. */
-fn daylight(normal: vec3f, place: vec3f, open: f32) -> vec3f {
+fn daylight(normal: vec3f, place: vec3f, open: f32) -> vec3f { return daylightBy(normal, place, open, EXACT); }
+fn daylightBy(normal: vec3f, place: vec3f, open: f32, looks: Looks) -> vec3f {
   let facing = max(dot(normal, look.sunDirection), 0.0);
   var sun = 0.0;
-  if (facing > 0.0) { sun = facing * sunAt(place, normal); }
+  if (facing > 0.0) { sun = facing * sunBy(place, normal, looks); }
   return sun * look.sunLight + skylight(normal, open);
 }
 

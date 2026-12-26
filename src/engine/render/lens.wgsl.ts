@@ -1,6 +1,8 @@
 import { AIR_WGSL } from './air.wgsl.ts';
 import { FRAME_WGSL } from './frame.wgsl.ts';
 
+/** Cells of the noise of the mist along each side, before it repeats. */
+export const LUMPS = 32;
 /** Metres that stand for the sky. */
 const ENDLESS = '9000.0';
 
@@ -31,6 +33,8 @@ fn grainAt(at: vec2f) -> f32 { return fract(52.9829189 * fract(dot(floor(at), ve
 export const BEAMS_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
 @group(1) @binding(0) var<uniform> lens: Lens;
 @group(1) @binding(1) var depths: texture_depth_multisampled_2d;
+@group(1) @binding(2) var lumps: texture_3d<f32>;
+@group(1) @binding(3) var mixing: sampler;
 
 fn litAt(place: vec3f) -> f32 {
   for (var c = 0u; c < 3u; c++) {
@@ -41,19 +45,11 @@ fn litAt(place: vec3f) -> f32 {
   return 1.0;
 }
 
+/** Soft noise from 0 to 1 with one cell for each metre: the card mixes the eight corners of a cell. */
 fn lump(p: vec3f) -> f32 {
   let i = floor(p);
   let f = p - i;
-  let u = f * f * (3.0 - 2.0 * f);
-  var sum = 0.0;
-  for (var k = 0u; k < 8u; k++) {
-    let c = vec3f(f32(k & 1u), f32((k >> 1u) & 1u), f32(k >> 2u));
-    let w = mix(1.0 - u, u, c);
-    var q = fract((i + c) * vec3f(0.1031, 0.1030, 0.0973));
-    q += dot(q, q.yxz + 33.33);
-    sum += fract((q.x + q.y) * q.z) * w.x * w.y * w.z;
-  }
-  return sum;
+  return textureSampleLevel(lumps, mixing, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${LUMPS}.0, 0.0).r;
 }
 /** Mist lies in banks that drift with the wind: 0 in a gap between two of them, about 1 in the mean. */
 fn bankAt(place: vec3f) -> f32 {

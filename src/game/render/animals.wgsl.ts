@@ -83,9 +83,12 @@ fn roughAt(rest: vec3f) -> f32 { return 1.0 - 0.9 * smoothstep(-0.16, -0.1, rest
 
 fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   let normal = relief(normalize(in.normal), in.world, in.uv, slope);
-  // Short fur: the points of the hairs catch the light of the sky at the rim of the body.
-  let rim = pow(1.0 - saturate(dot(normal, -normalize(in.world))), 3.0) * 0.35;
-  return hazed(graded(coat, part.surface) * (daylight(normal, in.world, openOf(normal)) + skylight(normal, 1.0) * rim + glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor)), in.world);
+  return hazed(graded(coat, part.surface) * coatLight(in.world, normal, EXACT), in.world);
+}
+/** All light on a coat. Short fur: the points of the hairs catch the light of the sky at the rim of the body. */
+fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
+  let rim = pow(1.0 - saturate(dot(normal, -normalize(world_))), 3.0) * 0.35;
+  return daylightBy(normal, world_, openOf(normal), looks) + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
 }
 
 @fragment fn skin(in: Corner) -> @location(0) vec4f {

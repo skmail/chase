@@ -1,6 +1,6 @@
 import type { Camera, Vec3 } from '../camera/camera.ts';
 import { SCENE_FORMAT, type Gpu } from '../gpu/open-gpu.ts';
-import { AIRED_WGSL, BEAMS_WGSL, CREASES_WGSL, OUTPUT_WGSL, SMALLER_WGSL } from './lens.wgsl.ts';
+import { AIRED_WGSL, BEAMS_WGSL, CREASES_WGSL, LUMPS, OUTPUT_WGSL, SMALLER_WGSL } from './lens.wgsl.ts';
 
 const HALOS = 4;
 const MOVERS = 3;
@@ -26,13 +26,26 @@ export async function makeLensPipelines({ device, format }: Gpu, frame: GPUBindG
     });
   };
   const [beams, creases, aired, smaller, output] = await Promise.all([
-    make('beams', BEAMS_WGSL, { entries: [uniform, depth], into: SCENE_FORMAT }),
+    make('beams', BEAMS_WGSL, { entries: [uniform, depth, { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } }, sampler(3)], into: SCENE_FORMAT }),
     make('creases', CREASES_WGSL, { entries: [uniform, depth], into: SCENE_FORMAT }),
     make('aired', AIRED_WGSL, { entries: [uniform, depth, picture(2), picture(3), sampler(4), picture(5)], into: SCENE_FORMAT }),
     make('smaller', SMALLER_WGSL, { entries: [picture(0), sampler(1)], into: SCENE_FORMAT }),
     make('output', OUTPUT_WGSL, { entries: [uniform, picture(1), picture(2), sampler(3)], into: format }),
   ]);
   return { beams, creases, aired, smaller, output };
+}
+
+/** The corners of the noise of the mist: even numbers without order, and the same in each game. */
+function makeLumps(device: GPUDevice): GPUTexture {
+  const texture = device.createTexture({ label: 'mist', dimension: '3d', format: 'r8unorm', size: [LUMPS, LUMPS, LUMPS], usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  const corners = new Uint8Array(LUMPS ** 3);
+  let number = 0x9e3779b9;
+  for (let i = 0; i < corners.length; i++) {
+    number ^= number << 13; number ^= number >>> 17; number ^= number << 5;
+    corners[i] = number >>> 24;
+  }
+  device.queue.writeTexture({ texture }, corners, { bytesPerRow: LUMPS, rowsPerImage: LUMPS }, [LUMPS, LUMPS, LUMPS]);
+  return texture;
 }
 
 interface Pass { pass: GPURenderPassDescriptor; pipeline: GPURenderPipeline; group: GPUBindGroup }
@@ -49,6 +62,8 @@ export class Lens {
   private readonly numbers = new Float32Array(FLOATS);
   private readonly buffer: GPUBuffer;
   private readonly sampler: GPUSampler;
+  private readonly mixing: GPUSampler;
+  private readonly lumps: GPUTextureView;
   private textures: GPUTexture[] = [];
   private passes: Pass[] = [];
   private outputGroup: GPUBindGroup | undefined;
@@ -64,6 +79,8 @@ export class Lens {
     this.pipelines = pipelines;
     this.buffer = device.createBuffer({ label: 'lens', size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampler = device.createSampler({ label: 'lens', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'nearest' });
+    this.mixing = device.createSampler({ label: 'mist', addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+    this.lumps = makeLumps(device).createView();
   }
 
   /** Something that runs with the camera and stays sharp while the land flies by. `floor`: the ground below it. */
@@ -92,7 +109,7 @@ export class Lens {
     });
     const depths = { binding: 1, resource: depth.createView() };
     this.passes = [
-      pass(pipelines.beams, beams.createView(), [uniform, depths]),
+      pass(pipelines.beams, beams.createView(), [uniform, depths, { binding: 2, resource: this.lumps }, { binding: 3, resource: this.mixing }]),
       pass(pipelines.creases, creases.createView(), [uniform, depths]),
       pass(pipelines.aired, aired.createView(), [uniform, depths, { binding: 2, resource: scene.createView() }, { binding: 3, resource: beams.createView() }, { binding: 4, resource: sampler }, { binding: 5, resource: creases.createView() }]),
     ];

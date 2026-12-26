@@ -53,8 +53,8 @@ fn levelsOf(view_: u32, kind: Kind, place: vec3f, size: f32) -> vec3f {
   if (view_ == 0u) {
     if (!isSeen(view.projection, middle, radius)) { return vec3f(9.0); }
   } else {
-    // Small plants throw no shadow into the wide picture: a point of it is larger than their leaves.
-    if (view_ == 3u && kind.box.y < 1.5) { return vec3f(9.0); }
+    // Grass and small plants throw no shadow: the map of light has the shade at their feet. Small stones throw none into the wide picture.
+    if (kind.box.y < 1.6 && (kind.box.w > 0.0 || view_ == 3u)) { return vec3f(9.0); }
     if (!isSeen(view.sun[view_ - 1u], middle, radius)) { return vec3f(9.0); }
   }
   let near = far / mix(size, 1.0, 0.5);

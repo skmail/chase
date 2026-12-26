@@ -3,7 +3,7 @@ import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
 import { ANIMALS_WGSL } from './animals.wgsl.ts';
 import { ACTOR_BONES, FACE_BONE } from './hair.wgsl.ts';
-import { LAYERS } from './fur.wgsl.ts';
+import { FUR_ENDS, LAYERS } from './fur.wgsl.ts';
 import { MOUTH } from './mouth.wgsl.ts';
 import type { PackedPart } from './packed-object.ts';
 
@@ -60,6 +60,8 @@ export class Actor {
 
   get coat(): PackedPart | undefined { return this.hasFace ? this.parts.find(({ name }) => name === 'coat') : undefined; }
 
+  /** Metres from the camera. */
+  far = 0;
   write(bones: Float32Array, number: number): void { this.pose.write(bones, HEAD_FLOATS + number * ACTOR_FLOATS); }
 }
 
@@ -95,7 +97,8 @@ export class Animals implements Drawing {
     this.show(pass, this.pipelines);
     for (let number = 0; number < this.actors.length; number++) {
       const { coat } = this.actors[number];
-      if (!coat) continue;
+      // Beyond FUR_ENDS all layers are clear already.
+      if (!coat || this.actors[number].far > FUR_ENDS) continue;
       pass.setBindGroup(1, coat.group);
       pass.setPipeline(this.pipelines.mouth);
       pass.draw(MOUTH.corners, MOUTH.pieces, 0, number * 64);

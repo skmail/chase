@@ -2,6 +2,8 @@ import { ACTOR_BONES } from './hair.wgsl.ts';
 
 /** Layers of the short fur. */
 export const LAYERS = 14;
+/** Metres from the camera at which the fur is gone, with room for the length of the body. */
+export const FUR_ENDS = 10.5;
 
 /**
  * Short fur in layers over the skin of the head, neck and back. Each layer shows only the hairs that are still there at its height, so the outline is
@@ -22,6 +24,8 @@ struct Hair {
   @location(8) @interpolate(flat) open: f32,
   @location(9) parted: f32,
   @location(10) @interpolate(flat) mane: f32,
+  // The corners lie closer together than the edge of a shadow is wide, so the light goes from corner to corner.
+  @location(11) light: vec3f,
 }
 
 /** How long the fur is, in metres. rest is against the nose and the mouth. */
@@ -64,6 +68,7 @@ fn furLong(rest: vec3f, at: vec3f, mane: f32) -> f32 {
   out.open = face.lips.x;
   out.parted = jawAt(rest);
   out.mane = face.mane;
+  out.light = coatLight(found.position, normalize(found.normal), Looks(5.0, 4.0, 8.0, 0.0));
   return out;
 }
 
@@ -97,7 +102,7 @@ fn furHash(cell: vec3f) -> vec2f {
   let gold = mix(vec3f(1.0), vec3f(1.04, 0.97, 0.86) * (0.7 + 0.6 * bunch), smoothstep(0.012, 0.032, in.long));
   // Very short hair hides no light, so it goes over into the bare skin without an edge.
   let depth = smoothstep(0.003, 0.011, in.long);
-  let light = lit(point, coat, seen.slope * roughAt(in.rest)) * mix(1.0, mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y), depth) * gold;
+  let light = hazed(graded(coat, part.surface) * in.light, in.world) * mix(1.0, mix(0.5, 1.22, height) * (0.82 + 0.36 * own.y), depth) * gold;
   return vec4f(light, alpha);
 }
 `;
