@@ -28,3 +28,5 @@ export type BedName = (typeof BEDS)[number];
 /** Loops with a place in the world. */
 export const WATERS = ['waterfall', 'river'] as const;
 export type WaterName = (typeof WATERS)[number];
+export const MUSIC = ['music-stalk', 'music-chase', 'music-night'] as const;
+export type MusicName = (typeof MUSIC)[number];

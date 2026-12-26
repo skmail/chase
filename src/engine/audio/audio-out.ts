@@ -25,6 +25,8 @@ const GLIDE = 0.03;
 
 interface Voice { panner: PannerNode; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number }
 
+/** `start`: from this second of the piece on. A second below 0 is so far in the future. */
+export interface Music { readonly level: AudioParam; readonly start: (from: number) => void }
 export interface Source { readonly panner: PannerNode; readonly place: SoundPlace; readonly level: AudioParam }
 
 /** The ears are the camera. All sounds go through one mix that cannot get too loud. */
@@ -80,6 +82,24 @@ export class AudioOut {
     source.start();
     later.start(0, buffer.duration * 0.43);
     return gain.gain;
+  }
+
+  /** Music: it has no place in the world. Each start replaces the last one, and `gain` is silent until the game sets it. */
+  addMusic(buffer: AudioBuffer, loop: boolean): Music {
+    const { context } = this;
+    const gain = new GainNode(context, { gain: 0 });
+    gain.connect(this.master);
+    let source: AudioBufferSourceNode | null = null;
+    const start = (from: number): void => {
+      source?.disconnect();
+      source = null;
+      // A piece that lies in the future waits, and one that is over stays silent.
+      if (!loop && from >= buffer.duration) return;
+      source = new AudioBufferSourceNode(context, { buffer, loop });
+      source.connect(gain);
+      source.start(context.currentTime + Math.max(-from - this.late(), 0), from < 0 ? 0 : from % buffer.duration);
+    };
+    return { level: gain.gain, start };
   }
 
   /** A loop with a place in the world, like water. It is as loud as the recording up to `near` metres. Change its `place` and its `level`. */

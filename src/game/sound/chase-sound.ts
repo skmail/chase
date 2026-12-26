@@ -14,11 +14,12 @@ import { waterAt, wayX } from '../world/land.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
-import { BEDS, TAKES, WATERS, type BedName, type TakeName, type WaterName } from './takes.ts';
+import { Score } from './score.ts';
+import { BEDS, MUSIC, TAKES, WATERS, type BedName, type MusicName, type TakeName, type WaterName } from './takes.ts';
 
-type Name = TakeName | BedName | WaterName;
+type Name = TakeName | BedName | WaterName | MusicName;
 export type SoundFiles = Record<Name, AudioBuffer>;
-const NAMES: readonly Name[] = [...(Object.keys(TAKES) as TakeName[]), ...BEDS, ...WATERS];
+const NAMES: readonly Name[] = [...(Object.keys(TAKES) as TakeName[]), ...BEDS, ...WATERS, ...MUSIC];
 
 export async function readSounds(context: BaseAudioContext): Promise<SoundFiles> {
   const read = await Promise.all(NAMES.map(async (name) => {
@@ -106,6 +107,7 @@ export class ChaseSound {
   private planned = 0;
   /** Seconds of a picture, as a calm mean. */
   private picture = 1 / 60;
+  private readonly score: Score;
   private readonly fall: Source;
   private readonly river: Source;
   private readonly bed = { d: 0, s: 0, y: 0 };
@@ -125,6 +127,7 @@ export class ChaseSound {
     this.out = out;
     this.files = files;
     this.beds = BEDS.map((name) => [name, out.addBed(files[name])] as const);
+    this.score = new Score(out, files);
     this.fall = out.addSource(files.waterfall, WATER.fall.near);
     this.river = out.addSource(files.river, WATER.river.near);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
@@ -143,6 +146,7 @@ export class ChaseSound {
     else this.picture += (passed - this.picture) * 0.1;
     sharesAt(chase.s, this.shares);
     this.out.hear(camera);
+    this.score.at(seconds, this.shares);
     this.pace = 0.12 + 0.88 * chase.hunter.pace;
     this.setBeds(chase.hunter.run);
     this.setWaters(chase.s);
@@ -232,14 +236,7 @@ export class ChaseSound {
   }
 
   private planEntrance(from: number, until: number): void {
-    if (from < POUNCE) this.stalk.between(from, Math.min(until, POUNCE), ({ s, at }) => {
-      const { runner, height } = this.lion;
-      const x = runner.wayAt(s);
-      this.play('paw-earth', { x, y: height(x, s), s }, { gain: 0.05, near: 3, echo: 0.1, rate: 0.8, after: this.wait(at) });
-      // Leaves give way below the soft paw.
-      this.play('paw-sand', { x, y: height(x, s), s }, { gain: 0.016, near: 3, echo: 0.1, rate: 0.6, after: this.wait(at) + 0.03 });
-      if (hash(this.turn, 21, 17) < 0.25) this.play('twigs', { x, y: height(x, s), s }, { gain: 0.025, near: 3, after: this.wait(at) });
-    });
+    if (from < POUNCE) this.stalk.between(from, Math.min(until, POUNCE), ({ leg, s, at }) => { if (leg.endsWith('Front')) this.sneak(s, at); });
     for (const { at, take, who, gain } of ENTRANCE) if (at > from && at <= until) this.play(take, this[who].mouth, { gain, near: 6, echo: 0.5, after: this.wait(at) });
     this.planHeart(from, until);
     // The hooves of the whole herd, near at first and then away between the trees.
@@ -252,6 +249,17 @@ export class ChaseSound {
         this.play('hoof-earth', { x, y: this.gazelle.height(x, s), s }, { gain: 0.17 * Math.max(fades, 0), near: 9, echo: 0.6, rate: 0.75 + 0.3 * hash(one, 4, 23), after: this.wait(at) });
       });
     }
+  }
+
+  /** One step of a cat that hunts. Its hind paw comes down in the print of the front paw without a sound, so only the front paws are heard: few steps, and each one is clear. */
+  private sneak(s: number, at: number): void {
+    const { runner, height } = this.lion;
+    const place: SoundPlace = { x: runner.wayAt(s), y: 0, s };
+    place.y = height(place.x, s);
+    // First the pad finds the ground, then the weight presses the leaves down, and they give way.
+    this.play('paw-earth', place, { gain: 0.17, near: 4, echo: 0.25, rate: 0.72, after: this.wait(at) });
+    this.play('paw-sand', place, { gain: 0.075, near: 4, echo: 0.2, rate: 0.5, after: this.wait(at) + 0.05 });
+    if (hash(this.turn, 21, 17) < 0.3) this.play('twigs', place, { gain: 0.05, near: 4, echo: 0.3, rate: 0.8, after: this.wait(at) + 0.12 });
   }
 
   /** The hooves of one animal of a herd between two moments. Each has its own stride, and no two strides are the same. */
