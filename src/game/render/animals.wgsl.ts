@@ -74,7 +74,7 @@ fn undercoat(coat: vec3f, rest: vec3f, mane: f32) -> vec3f {
   return mix(coat, deep * (0.55 + 1.6 * brightness(coat)), woolAt(rest) * mane);
 }
 /** Single locks far down behind the shoulder hang on nothing: they thin out. */
-fn strayAt(rest: vec3f) -> f32 { return smoothstep(-0.5, -0.66, rest.x) * smoothstep(-0.12, -0.3, rest.y); }
+fn strayAt(rest: vec3f) -> f32 { return smoothstep(-0.46, -0.58, rest.x) * smoothstep(0.16, 0.0, rest.y); }
 
 /** The relief of the old picture has the edges of its old nose and mouth: the muzzle is smooth. */
 fn roughAt(rest: vec3f) -> f32 { return 1.0 - 0.9 * smoothstep(-0.16, -0.1, rest.x) * smoothstep(0.17, 0.12, rest.y); }

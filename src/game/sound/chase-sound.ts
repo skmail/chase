@@ -3,7 +3,7 @@ import type { EchoInput } from '../../engine/audio/echo.ts';
 import type { Camera } from '../../engine/camera/camera.ts';
 import { GAZELLE, LION, LIONESS } from '../chase/build.ts';
 import type { Chase } from '../chase/chase.ts';
-import { CHARGE, START } from '../chase/entrance-times.ts';
+import { CHARGE, POUNCE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
 import type { Runner } from '../chase/runner.ts';
 import { breaksOutAt, LANE, PACE as HERD_PACE, RUN, runAfter, stampedesIn } from '../life/stampede.ts';
@@ -69,8 +69,9 @@ const PUFF_AT = 2.6;
 /** The voices of the entrance, in seconds of the chase. */
 const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; gain: number }[] = [
   { at: START + 1.6, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.2, take: 'breath', who: 'lion', gain: 0.3 }, { at: START + 7, take: 'breath', who: 'lion', gain: 0.3 },
-  { at: -1.7, take: 'snort', who: 'gazelle', gain: 0.55 }, { at: 1, take: 'breath', who: 'lion', gain: 0.28 }, { at: 3.9, take: 'snort', who: 'gazelle', gain: 0.7 },
-  { at: CHARGE - 0.05, take: 'breath', who: 'lion', gain: 0.5 }, { at: CHARGE + 0.7, take: 'wings', who: 'gazelle', gain: 0.6 },
+  { at: -1.7, take: 'snort', who: 'gazelle', gain: 0.55 }, { at: 1, take: 'breath', who: 'lion', gain: 0.28 }, { at: 2.35, take: 'breath', who: 'lion', gain: 0.22 },
+  { at: POUNCE, take: 'breath', who: 'lion', gain: 0.5 }, { at: POUNCE + 0.5, take: 'wings', who: 'gazelle', gain: 0.6 },
+  { at: POUNCE + 1, take: 'landing', who: 'lion', gain: 0.35 }, { at: POUNCE + 1.75, take: 'breath', who: 'lion', gain: 0.3 }, { at: CHARGE - 0.55, take: 'snort', who: 'gazelle', gain: 0.5 },
 ];
 const HERD = { hooves: 64, every: 0.055 };
 /** Seconds between two hooves of a herd that runs along. */
@@ -220,7 +221,7 @@ export class ChaseSound {
   }
 
   private planEntrance(from: number, until: number): void {
-    if (from < CHARGE) this.stalk.between(from, Math.min(until, CHARGE), ({ s, at }) => {
+    if (from < POUNCE) this.stalk.between(from, Math.min(until, POUNCE), ({ s, at }) => {
       const { runner, height } = this.lion;
       const x = runner.wayAt(s);
       this.play('paws', { x, y: height(x, s), s }, { gain: 0.1, near: 3, rate: 0.8, after: this.wait(at) });
@@ -229,9 +230,9 @@ export class ChaseSound {
     for (const { at, take, who, gain } of ENTRANCE) if (at > from && at <= until) this.play(take, this[who].mouth, { gain, near: 6, echo: 0.5, after: this.wait(at) });
     // The hooves of the whole herd, near at first and then away between the trees.
     for (let k = 0; k < HERD.hooves; k++) {
-      const at = CHARGE + 0.4 + k * HERD.every;
+      const at = POUNCE + 0.35 + k * HERD.every;
       if (at <= from || at > until) continue;
-      const s = RUNS_FROM.gazelle + 3 + (at - CHARGE) * 8 + hash(k, 1, 23) * 9;
+      const s = RUNS_FROM.gazelle + 3 + (at - POUNCE) * 8 + hash(k, 1, 23) * 9;
       const x = this.gazelle.runner.wayAt(s) + (hash(k, 2, 23) - 0.5) * 15;
       this.play('hooves', { x, y: this.gazelle.height(x, s), s }, { gain: 0.34 * (1 - k / HERD.hooves), near: 9, echo: 0.6, after: this.wait(at) });
     }

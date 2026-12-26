@@ -9,7 +9,7 @@ import { obstacleOf, OBSTACLE_STEP, sideOf } from './obstacles.ts';
 import { carLane } from '../chase/drive.ts';
 import { clearedAt } from '../chase/relay.ts';
 import { LANE, RUN, stampedesIn } from '../life/stampede.ts';
-import { COVER, sneakAt } from '../chase/story.ts';
+import { besideAt, COVER } from '../chase/story.ts';
 import { hasPerch, perchOf, PERCH_SINK } from './perches.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
 import { sharesAt, WORLDS } from './worlds.ts';
@@ -166,9 +166,13 @@ function meetsCar(s: number, d: number, crown: number): boolean {
   return d > from - crown && d < to + crown;
 }
 
+/** The lion of the entrance creeps here. It slips through ferns, but not through wood. */
+const CREEPS = { from: 48, to: 90, reach: 1.7 } as const;
+const isInCreep = (id: string, s: number, d: number): boolean => s > CREEPS.from && s < CREEPS.to && /young|bush|branch|brushwood|rock|stump|log/.test(id) && Math.abs(d - besideAt('lion', s)) < CREEPS.reach;
+
 /** Rock is bare, and tall plants do not stand in front of what is worth a look. */
-function isKeptFree({ world, step, lies, crown, size }: Planting, s: number, d: number): boolean {
-  if (crown && meetsCar(s, d, crown * size[1])) return true;
+function isKeptFree({ id, world, step, lies, crown, size }: Planting, s: number, d: number): boolean {
+  if ((crown && meetsCar(s, d, crown * size[1])) || isInCreep(id, s, d)) return true;
   if (world === 'canyon' && isInWall(s, d)) return true;
   if (world === 'marsh' && step > 2 && step < 5 && isLagoon(s, d)) return true;
   return isBare(s, d) || (step > 5 && !lies && isView(s, d));
@@ -210,7 +214,7 @@ const PERCH_TURN = -Math.PI / 2;
 function plantObstacles(planter: Planter, chunk: number): void {
   const near = Math.floor((chunk * CHUNK) / OBSTACLE_STEP);
   if (chunk < 3) {
-    for (let s = 48; s < 96; s += 3) planter.take(s, sneakAt(s), 1.7);
+    for (let s = 48; s < 96; s += 3) planter.take(s, besideAt('lion', s), 2.2);
     for (const { id, s, d, size } of COVER) planter.put({ id, s, d, size, turn: s, sink: 0.12, lies: false, shade: id === 'fern' ? 0.5 : 1.4, own: 0.5 });
   }
   // Nothing large stands in the lane of a herd.

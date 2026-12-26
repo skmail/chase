@@ -32,7 +32,7 @@ export function sneakAt(s: number): number {
 }
 /** The trunks that it uses as cover, and ferns that it goes through. */
 export const COVER: readonly { id: string; s: number; d: number; size: number }[] = [
-  { id: 'forest-oak', s: 54.3, d: -7.55, size: 0.85 }, { id: 'forest-oak', s: 58.6, d: -5.35, size: 0.8 }, { id: 'forest-oak', s: 63.4, d: -7.6, size: 0.95 },
+  { id: 'forest-oak', s: 54.3, d: -8.75, size: 0.85 }, { id: 'forest-oak', s: 58.6, d: -5.35, size: 0.8 }, { id: 'forest-oak', s: 63.4, d: -8.7, size: 0.95 },
   { id: 'fern', s: 53.6, d: -4.9, size: 1 }, { id: 'fern', s: 55.6, d: -6.6, size: 0.9 }, { id: 'fern', s: 60.2, d: -5.5, size: 1.05 }, { id: 'fern', s: 61.6, d: -7.6, size: 1.1 }, { id: 'fern', s: 65.2, d: -4.6, size: 1 }, { id: 'fern', s: 67.4, d: -6.3, size: 0.9 },
 ];
 
@@ -121,8 +121,20 @@ export function diveOf(s: number): { onto: Leap; dive: Leap } {
   return { onto: { s: dive.s - 4.6 - (2.2 + dive.extra) / 2, extra: 2.2, high: 0.26, lunge: false }, dive };
 }
 
+/** The pounce of the entrance, that misses. */
+const POUNCES: Leap = { s: 76, extra: 2.7, high: 0.5, lunge: true };
 /** Metres of the way before which nothing leaps. */
 const FIRST_LEAP = 104;
+
+/** The leaps of the attack before an obstacle. */
+function leapsAt(next: Obstacle): Leap[] {
+  if (hasPerch(next.index)) {
+    const { onto, dive } = diveOf(next.s);
+    return [onto, dive];
+  }
+  // The lunge begins when the gap is smallest: the lion is then behind the middle of the chase.
+  return [{ s: next.s - LUNGE + 0.6, extra: 2.6, high: 0.16, lunge: true }];
+}
 
 /** All leaps between one obstacle and the next one, with the leap over the first of them. */
 export function leapsOf(who: Who, index: number): Leap[] {
@@ -130,16 +142,9 @@ export function leapsOf(who: Who, index: number): Leap[] {
   // Before the first obstacle there is only the entrance. The strides need a place to count from.
   const from = { s: here.s, extra: 0, high: 0, lunge: false };
   if (index < 0) return [from];
+  if (who === 'lion' && index === 0) return [from, POUNCES, ...leapsAt(next)];
   const over = index < 1 ? from : { s: here.s, extra: who === 'lion' ? 4.4 : 5, high: here.height * (who === 'lion' ? 0.74 : 0.84), lunge: false };
-  if (who === 'lion' && hasPerch(next.index)) {
-    const { onto, dive } = diveOf(next.s);
-    return [over, onto, dive];
-  }
-  if (who === 'lion') return [
-    over,
-    // The lunge begins when the gap is smallest: the lion is then behind the middle of the chase.
-    { s: next.s - LUNGE + 0.6, extra: 2.6, high: 0.16, lunge: true },
-  ];
+  if (who === 'lion') return [over, ...leapsAt(next)];
   const leaps: Leap[] = [over];
   // Two or three high bounds, for no reason but strength.
   const count = 2 + Math.round(hash(index, 6, 5));

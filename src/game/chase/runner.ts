@@ -1,3 +1,4 @@
+import { STILL, swayOf, type Prowl, type Sway } from './prowl.ts';
 import { Leg } from '../../engine/animation/leg.ts';
 import { JOINT, Pose, type Bone } from '../../engine/animation/skeleton.ts';
 import { keep, multiply, setAngles, turn } from '../../engine/animation/turns.ts';
@@ -92,6 +93,9 @@ export class Runner {
   wayAt(s: number): number { return this.lineAt(s) + this.aside(s); }
   /** The same without what this one does beside the story: the camera follows this line. */
   lineAt(s: number): number { return this.land.wayX(s) + besideAt(this.who, s); }
+  /** What the body does while it creeps. */
+  prowl: Prowl | null = null;
+  private sway: Readonly<Sway> = STILL;
   /** Metres beside the line of the story at a place. */
   aside: (s: number) => number = () => 0;
 
@@ -121,14 +125,17 @@ export class Runner {
 
   /** What moves while it creeps or stands: the end of the tail twitches, and the head goes where the eyes look. */
   idle(seconds: number): void {
-    const { pose, build, spine: { tail, head, neck } } = this;
+    const { pose, build, sway, spine: { tail, head, neck } } = this;
+    const tense = this.prowl?.tense ?? 0;
     const twitch = Math.max(Math.sin(seconds * 1.3), 0) ** 6;
-    for (let i = 1; i < tail.length; i++) pose.bend(tail[i], (0.05 + 0.3 * twitch * (i / tail.length)) * Math.sin(seconds * 2.6 - i * 0.7), 0, 0.05 + 0.06 * Math.sin(seconds * 0.9 - i * 0.5));
+    for (let i = 1; i < tail.length; i++) pose.bend(tail[i], (0.05 + (0.3 * twitch + 0.32 * tense) * (i / tail.length) ** 2) * Math.sin(seconds * 2.6 - i * 0.7) + 0.16 * tense * (i / tail.length) ** 2 * Math.sin(seconds * 9 - i * 0.8), 0, 0.05 + 0.06 * Math.sin(seconds * 0.9 - i * 0.5));
     const aside = -headAside(seconds) + 0.012 * Math.sin(seconds * 0.6);
     const up = headUp(seconds) + 0.012 * Math.sin(seconds * 2.3);
     // The neck carries most of a turn, so the mane goes with the head in one form.
     const share = 0.68 / neck.length;
-    for (const joint of neck) pose.bend(joint, aside * share, 0, build.neck.low / neck.length + up * share);
+    // The head stays on its aim, and the body moves behind it.
+    const [yaw, roll] = [-sway.chestYaw / neck.length, -sway.chestRoll / neck.length];
+    for (const joint of neck) pose.bend(joint, aside * share + yaw, roll, build.neck.low / neck.length + up * share);
     pose.bend(head, aside * 0.32, 0, build.neck.head - build.neck.low + up * 0.32);
   }
 
@@ -144,6 +151,7 @@ export class Runner {
     this.yaw = this.headingAt(s);
     // It leans into a turn a little before it: the body falls to the inside, and the feet follow.
     this.lean = ((this.leanAt(s - 0.4) + this.leanAt(s + 0.9) * 2) / 3) * pace * pace;
+    this.sway = this.prowl ? swayOf(this.phase, build.beats, this.prowl) : STILL;
     this.setGround();
     this.bendBody(rhythm.high(s), rhythm.lunge(s));
     for (const leg of LEGS) this.step(leg, strides);
@@ -159,7 +167,7 @@ export class Runner {
   }
 
   private bendBody(leapt: number, lunge: number): void {
-    const { pose, build, phase, spine, s } = this;
+    const { pose, build, phase, spine, s, sway } = this;
     const beat = (at: number, times = 1) => Math.cos((phase - at) * TURN * times);
     const { height } = this.land;
     const slope = Math.atan((height(this.wayAt(s + 0.55), s + 0.55) - height(this.wayAt(s - 0.55), s - 0.55)) / 1.1);
@@ -168,20 +176,22 @@ export class Runner {
     const rock = build.rock * beat(build.flight - 0.2) + climb * 0.75 + slope - lunge * 0.05;
     // The back is long in one flight and round in the other one.
     const round = (1 - beat(build.flight + 0.06)) / 2;
-    const coil = build.coil * (round - 0.3) * (1 - lunge * 0.4) - lunge * 0.1;
+    const coil = build.coil * (round - 0.3) * (1 - lunge * 0.4) - lunge * 0.1 + sway.bow;
     const long = build.stretch * beat(build.flight);
     const bend = (this.headingAt(s + 0.55) - this.headingAt(s - 0.55)) / 2;
     const { pelvis, back, chest } = spine;
     const at = pose.bones[pelvis].at;
-    const high = -build.low + build.bob * beat(build.flight, 2) + leapt - lunge * 0.075 - 0.1 * (this.lean / build.mostLean) ** 2;
+    const high = -build.low + build.bob * beat(build.flight, 2) + leapt - lunge * 0.075 - 0.1 * (this.lean / build.mostLean) ** 2 + sway.high;
     // The body turns around its middle and not around the hips, and a round back lifts it there.
     const angle = rock + coil;
     const arm = at[0] - build.middle;
-    pose.bend(pelvis, -bend, 0, angle);
-    pose.shift(pelvis, (Math.cos(rock) - 1) * arm - long - build.middle, Math.sin(rock) * arm + high + coil * 0.05, -bend * arm);
-    pose.bend(back, bend, 0, -coil);
+    pose.bend(pelvis, sway.hipYaw - bend, sway.hipRoll, angle);
+    pose.shift(pelvis, (Math.cos(rock) - 1) * arm - long - build.middle + sway.ahead, Math.sin(rock) * arm + high + coil * 0.05, sway.hipSide - bend * arm);
+    // Half of the way from the hips to the shoulders is in each joint of the back.
+    const [yaw, roll] = [(sway.chestYaw - sway.hipYaw) / 2, (sway.chestRoll - sway.hipRoll) / 2];
+    pose.bend(back, bend + yaw, roll, -coil);
     pose.shift(back, long, 0, 0);
-    pose.bend(chest, bend, 0, -coil * 0.9);
+    pose.bend(chest, bend + yaw, roll, -coil * 0.9);
     pose.shift(chest, long, 0, 0);
     pose.solve(pelvis);
     pose.solve(back);

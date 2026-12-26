@@ -188,7 +188,8 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
   spot.y += dot(spot.xz, thing.turn.yz);
   let bend = windAt(place.xz, own) * look.wind * kind.box.w * up * up * size * kind.box.y;
   spot += vec3f(bend.x, -dot(bend, bend) * 0.5 / max(kind.box.y * size, 0.1), bend.y);
-  if (kind.box.y < 2.6 && length(place) < 26.0) { spot += brushed(place, up) * min(kind.box.y * size, 0.9); }
+  // Wood and stone have no flex, and nothing moves them.
+  if (kind.box.w > 0.0 && kind.box.y < 2.6 && length(place) < 26.0) { spot += brushed(place, up) * min(kind.box.y * size, 0.9); }
   if (isLeaf) {
     // Each spray trembles by itself.
     let own_ = dot(found.position, vec3f(7.1, 5.3, 9.7));

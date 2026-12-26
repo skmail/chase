@@ -43,7 +43,7 @@ function groupFrom(cell: number, step: number, bandsOf: (world: WorldName) => re
   return { cell, band, world, s, d, fleeS, alertS: fleeS - ALERT * SPEED };
 }
 /** The herd of the entrance stands on both sides of the way, and it runs when the lion breaks out. No other group is near. */
-const ENTRANCE = { from: 0, to: 130, s: 91, flees: 5 } as const;
+const ENTRANCE = { from: 0, to: 130, s: 85.5, flees: 3.2 } as const;
 const AT_START: readonly Group[] = ([[-1, 4.4], [-2, -4.6]] as const).map(([cell, d], k) => ({
   cell, world: 'forest', s: ENTRANCE.s + k * 3, d, fleeS: ENTRANCE.flees * SPEED, alertS: (ENTRANCE.flees - ALERT) * SPEED,
   band: { ...BANDS.forest[0], beside: [4, 5], who: k === 0 ? [['stag', 1, 1], ['hind', 4, 4], ['fawn', 2, 2]] : [['fallow', 3, 3], ['hind', 3, 3], ['fawn', 1, 1]] },

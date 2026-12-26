@@ -58,7 +58,7 @@ export interface LoadedThing { object: BakedObject; levels: PackedPart[][] }
 /** Metres from which a kind is gone, and how far the wind bends its top as a part of its height. */
 function wayOf(id: ObjectId, radius: number, high: number): { far: number; flex: number } {
   if (high > 4) return { far: 620, flex: /wall|stack|bridge/.test(id) ? 0 : 0.022 };
-  if (/rock|log|stump/.test(id)) return { far: 60 + radius * 170, flex: 0 };
+  if (/rock|stone|log|stump|perch|branch|brushwood|river-bank/.test(id)) return { far: 60 + radius * 170, flex: 0 };
   if (id === 'litter') return { far: 34, flex: 0 };
   return { far: 40 + Math.max(radius, high) * 40, flex: /glow-(blue|amber)/.test(id) ? 0 : 0.16 };
 }

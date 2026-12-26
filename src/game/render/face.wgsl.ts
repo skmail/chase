@@ -60,8 +60,8 @@ fn smiled(p: vec3f, face: Face) -> vec3f {
   return p + corner * face.lips.y * vec3f(-0.012, 0.022, 0.007);
 }
 
-/** Large round eyes make the character. The skin around an eye goes outward with it, so the lids still fit. */
-const EYE_GROWS = 0.42;
+/** Eyes a little larger than in nature make the character. The skin around an eye goes outward with it, so the lids still fit. */
+const EYE_GROWS = 0.16;
 fn wideEyed(p: vec3f) -> vec3f {
   let away = p - EYE.xyz;
   return p + away * EYE_GROWS * smoothstep(0.095, 0.03, length(away));
@@ -138,7 +138,7 @@ fn restOf(position: vec3f, actor: u32, isEye: bool) -> vec3f {
   return select(p - vec3f(NOSE.x, NOSE.w, 0.0), (p - EYE.xyz) / max(EYE.w, 0.001), isEye);
 }
 
-const MUZZLE = vec3f(0.35, 0.255, 0.155);
+const MUZZLE = vec3f(0.4, 0.27, 0.145);
 /** What the coat of a face shows from near: a dark line of the lips, rows of dark points where the whiskers grow, and a pale upper lip. \`rest\` is against the nose and the mouth. */
 fn painted(color: vec3f, rest: vec3f, open: f32) -> vec3f {
   var out = nosed(color, rest);
@@ -151,7 +151,7 @@ fn painted(color: vec3f, rest: vec3f, open: f32) -> vec3f {
   let eye = length((rest - vec3f(EYE.x - NOSE.x, EYE.y - NOSE.w, EYE.z)) * vec3f(0.8, 1.0, 1.0));
   let tear = length((rest - vec3f(-0.085, 0.165, 0.04)) * vec3f(0.8, 0.7, 1.0));
   let light = max(smoothstep(0.07, 0.04, eye), smoothstep(0.055, 0.025, tear)) * smoothstep(0.029, 0.036, eye);
-  out = mix(out, vec3f(0.3, 0.195, 0.1) * (0.55 + 0.9 * saturate(brightness(color) * 3.0)), light * 0.8);
+  out = mix(out, vec3f(0.33, 0.19, 0.08) * (0.55 + 0.9 * saturate(brightness(color) * 3.0)), light * 0.8);
   // Four rows of points.
   let row = (rest.y - 0.028) / 0.0115;
   let place = vec2f((rest.x + 0.02) / 0.016 + 0.5 * floor(row), row);
@@ -182,7 +182,7 @@ fn nosed(color: vec3f, rest: vec3f) -> vec3f {
   let y = rest.y - 0.083;
   // The coat around it, without the old spot.
   let around = smoothstep(0.1, 0.045, length((rest - vec3f(-0.012, 0.083, 0.0)) * vec3f(0.7, 1.0, 0.9)));
-  let coat = vec3f(0.27, 0.18, 0.095) * (0.75 + 0.5 * saturate(brightness(color) * 3.0));
+  let coat = vec3f(0.3, 0.175, 0.075) * (0.75 + 0.5 * saturate(brightness(color) * 3.0));
   var out = mix(color, coat, around);
   let wide = mix(0.006, 0.037, smoothstep(-0.034, 0.012, y)) - 0.012 * smoothstep(0.012, 0.024, y);
   let edge = max(rest.z - wide, max(y - 0.022 + rest.z * 0.12, -0.036 - y));
@@ -205,7 +205,7 @@ fn isSlit(rest: vec3f, open: f32, parted: f32) -> bool {
 /** How the lids cover the eye: x says how much lid is here, y how dark the eye is below the edge of the lid. \`at\` goes from -1 to 1 over the eye. */
 fn lidded(at: vec3f, state: vec4f) -> vec3f {
   let bow = at.z * at.z;
-  let high = mix(0.86, -0.42, max(state.x, state.y * 0.42)) - 0.34 * bow - 0.16 * at.z;
+  let high = mix(0.74, -0.42, max(state.x, state.y * 0.42)) - 0.34 * bow - 0.16 * at.z;
   let low = mix(-0.66, -0.42, max(state.x, state.y * 0.8)) + 0.3 * bow;
   let soft = fwidth(at.y) + 0.02;
   let lid = max(smoothstep(high - soft, high + soft, at.y), smoothstep(low + soft, low - soft, at.y));

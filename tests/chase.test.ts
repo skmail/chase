@@ -126,11 +126,16 @@ test('the chase car drives without a jump, stays behind the lion, and never come
   const drive = new Chase({ lion: bonesOf('lion'), lioness: bonesOf('lioness'), gazelle: bonesOf('gazelle') }, { wayX, height: heightAt });
   let last: number[] = [];
   let speed: number[] = [];
+  let wasChase = false;
   for (let t = START; t < 240; t += 1 / 60) {
     drive.at(t);
     chaseCar(camera, drive);
     entranceCamera(camera, drive);
-    const now = [camera.position[0], camera.position[1], camera.position[2] + drive.s, camera.yaw, camera.pitch, camera.roll];
+    // In the chase it is measured against the chase, which goes slowly in a dive. Before it, the animals start with a jerk that the camera must not have.
+    const isChase = t >= BEGIN + 1.4;
+    if (isChase !== wasChase) [last, speed] = [[], []];
+    wasChase = isChase;
+    const now = [camera.position[0], camera.position[1], camera.position[2] + (isChase ? drive.s : 0), camera.yaw, camera.pitch, camera.roll];
     const moved = last.length ? now.map((value, k) => (value - last[k]) * 60) : [];
     if (speed.length) for (const [k, value] of moved.entries()) assert.ok(Math.abs(value - speed[k]) < (k < 3 ? 0.12 : 0.03), `axis ${k} changes its speed by ${value - speed[k]} in a frame at ${t}`);
     [last, speed] = [now, moved];

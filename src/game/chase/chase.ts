@@ -5,6 +5,7 @@ import { asideOf, hunterAt, wearyAt, type Hunter } from './relay.ts';
 import { Runner, type Land } from './runner.ts';
 import { wayAfter } from './dive.ts';
 import { BEGIN } from './entrance-times.ts';
+import { prowlAt } from './prowl.ts';
 import { creepingAt, entranceOf, stalkOf } from './entrance.ts';
 import { apartAt, SPEED, type Who } from './story.ts';
 
@@ -55,6 +56,7 @@ export class HuntingLion {
     this.creeps = seconds < BEGIN && name === 'lion' ? creepingAt(seconds) : smooth(0.4, 0.12, this.pace);
     run.run(s, this.pace);
     if (this.creeps <= 0) return;
+    stalk.prowl = prowlAt(seconds, this.pace);
     stalk.run(s, this.pace);
     stalk.idle(seconds);
     run.pose.near(stalk.pose, this.creeps);
