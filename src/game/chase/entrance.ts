@@ -62,7 +62,7 @@ export function entranceOf(who: Who, seconds: number): number {
     return launch(seconds - FLIGHT, BEGIN - FLIGHT, [to, speed], { end, rise: 0.75 });
   }
   if (seconds < POUNCE) return creep(seconds);
-  if (seconds < LANDS) return launch(seconds - POUNCE, LANDS - POUNCE, [CREEP[CREEP.length - 1][1], 0.1], { end: [MISSED.s, MISSED.speed], rise: 0.15 });
+  if (seconds < LANDS) return launch(seconds - POUNCE, LANDS - POUNCE, [CREEP[CREEP.length - 1][1], 0.1], { end: [MISSED.s, MISSED.speed], rise: 0.2 });
   return launch(seconds - LANDS, BEGIN - LANDS, [MISSED.s, MISSED.speed], { end, rise: 1.2 });
 }
 
@@ -119,9 +119,9 @@ function along(seconds: number, key: keyof Station): number {
 }
 
 /** The camera has no muscles: when the lion pounces it starts too, but it gets its speed slowly. This is the middle of the chase for it, as `s` is in Chase. */
-const middleAt = (seconds: number): number => launch(seconds - POUNCE, CATCHES - POUNCE, [CREEP[CREEP.length - 1][1] + BEHIND, 0], { end: [CATCHES * SPEED, SPEED], rise: 3 });
+const middleAt = (seconds: number): number => launch(seconds - POUNCE, CATCHES - POUNCE, [CREEP[CREEP.length - 1][1] + BEHIND, 0], { end: [CATCHES * SPEED, SPEED], rise: 3.7 });
 /** From here on the camera is the car of the chase. */
-const CATCHES = BEGIN + 1.4;
+const CATCHES = BEGIN + 2.5;
 /** Metres from the lion to the middle of the chase. */
 const BEHIND = 3.44;
 
@@ -143,7 +143,7 @@ interface Ground { height: (x: number, s: number) => number }
 
 /** Goes from the camera of the entrance into the car. `camera` stands where the car has it already. */
 export function entranceCamera(camera: Camera, { s: middle, seconds, lion, gazelle, land }: { s: number; seconds: number; lion: Runner; gazelle: Runner; land: Ground }): void {
-  const car = hang(CHARGE - 0.3, CATCHES, seconds);
+  const car = hang(CHARGE, CATCHES, seconds);
   if (car >= 1) return;
   // The car has the same soft start.
   if (seconds > POUNCE) camera.position[2] -= middleAt(seconds) - middle;
@@ -169,5 +169,7 @@ export function entranceCamera(camera: Camera, { s: middle, seconds, lion, gazel
   camera.yaw += Math.atan2(Math.sin(carYaw - camera.yaw), Math.cos(carYaw - camera.yaw)) * car;
   camera.pitch = mix(camera.pitch, carPitch, car);
   camera.roll *= car;
-  camera.fov = mix(along(seconds, 'fov'), camera.fov, car);
+  // An upright phone sees as much to the sides as a square picture.
+  const fov = 2 * Math.atan(Math.tan(along(seconds, 'fov') / 2) / Math.min(camera.aspect, 1));
+  camera.fov = mix(fov, camera.fov, car);
 }

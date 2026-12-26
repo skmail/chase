@@ -3,7 +3,7 @@ import { GpuWatch } from './dev/perf/watch-gpu.ts';
 import { describeChase, watchFrom } from './dev/scene/look-at-chase.ts';
 import { AudioOut, wakeWithPlayer } from './engine/audio/audio-out.ts';
 import { Camera } from './engine/camera/camera.ts';
-import { openGpu } from './engine/gpu/open-gpu.ts';
+import { openGpu, type Pictures } from './engine/gpu/open-gpu.ts';
 import { JobPool } from './engine/jobs/job-pool.ts';
 import { LoadTimeline } from './engine/load/load-timeline.ts';
 import { LoadingScreen } from './engine/load/loading-screen.ts';
@@ -41,6 +41,7 @@ const pool = new JobPool<Jobs>({
 if (import.meta.env.DEV) addLoadReport(() => timeline.text(false));
 
 let device: GPUDevice;
+let pictures: Pictures;
 let renderer: Renderer;
 let files: SceneFiles;
 let pipelines: ScenePipelines;
@@ -50,29 +51,29 @@ let speakers: AudioContext;
 let soundFiles: SoundFiles;
 let echoes: Float32Array<ArrayBuffer>[];
 const loop = new FrameLoop((seconds) => {
+  camera.aspect = renderer.aspect;
   scene.at(seconds, camera, renderer.look);
   renderer.draw(camera, scene.chase.seconds);
   // Before the first click or key there is no sound, and nothing waits to be heard later.
   if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
 }, profiler, START);
 
-/** Objects that are built at the same time. Each has five workers of its own, and needs up to 2 GB. */
-const BUILDERS = Math.min(Math.max(Math.floor((navigator.hardwareConcurrency || 2) / 3), 1), 4);
-
 /** The first visit builds every object here, which takes minutes. The next ones find them on the device. */
 async function makeObjects(report: (part: number) => void): Promise<void> {
+  // Each object that is built has five workers of its own and needs much memory, and a phone closes a page that takes too much.
+  const builders = pictures === 'phone' ? 1 : Math.min(Math.max(Math.floor((navigator.hardwareConcurrency || 2) / 3), 1), 4);
   const made: [ObjectId, BakedObject][] = [];
   const ids = [...new Set(SCENE_OBJECTS)];
   const count = ids.length;
   const build = async (): Promise<void> => {
     for (let id = ids.shift(); id; id = ids.shift()) {
-      made.push([id, await pool.run('make object', id)]);
+      made.push([id, await pool.run('make object', { id, pictures })]);
       report(made.length / count);
     }
   };
-  await Promise.all(Array.from({ length: BUILDERS }, build));
+  await Promise.all(Array.from({ length: builders }, build));
   files = new Map(made);
-  void pool.run('forget old objects', undefined);
+  void pool.run('forget old objects', pictures);
 }
 
 /** The page stands still while the browser opens the sound device, so this comes first: the workers and the card load at the same time. */
@@ -90,6 +91,7 @@ function* buildSound(): Generator<void, void> {
 async function startRenderer(): Promise<void> {
   const gpu = await openGpu(canvas);
   device = gpu.device;
+  pictures = gpu.pictures;
   if (import.meta.env.DEV) startDevTools(new GpuWatch(device, profiler));
   void device.lost.then(({ message }) => {
     loop.stop();
@@ -131,8 +133,9 @@ function startDevTools(watch: GpuWatch): void {
 /** Everything that the game loads is a stage here. Nothing heavy runs outside this list, and nothing heavy runs after it. */
 const stages: LoadStage[] = [
   { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
-  { name: 'objects', text: 'Loading', weight: 30, run: makeObjects },
+  // First the card: a device that cannot show the game says so before it builds for minutes.
   { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
+  { name: 'objects', text: 'Loading', weight: 30, after: ['renderer'], run: makeObjects },
   { name: 'sound files', text: 'Loading', weight: 1, run: readSound },
   { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
   { name: 'sound', text: 'Loading', weight: 1, after: ['scene', 'sound files'], run: buildSound },

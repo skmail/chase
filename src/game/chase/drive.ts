@@ -8,10 +8,10 @@ interface Shot {
   /** Metres to the animal that it is about, and over the ground: always over the tops of the grass. */
   far: number;
   high: number;
-  /** What it is about, and what it looks at: 0 is the lion, 1 the gazelle. `lookHigh` in metres. */
+  /** What it is about: 0 is the lion, 1 the gazelle. */
   about: number;
-  look: number;
-  lookHigh: number;
+  /** The middle between the two is so much below the middle of the picture, as a part of half its height: what lies ahead gets this room. */
+  ahead: number;
   /** The angle of the lens from the lower to the upper edge, in radians. */
   fov: number;
 }
@@ -19,17 +19,17 @@ interface Shot {
 /** What the views show: they differ in height, in distance and in what lies ahead, and not in the side. */
 const SHOTS: readonly Shot[] = [
   // Over the shoulder of the lion.
-  { angle: 0.034, far: 4.6, high: 2, about: 0, look: 0.5, lookHigh: 0.85, fov: 0.72 },
+  { angle: 0.034, far: 4.6, high: 2.3, about: 0, ahead: 0.1, fov: 0.72 },
   // High up: the way of the gazelle through the land.
-  { angle: 0.014, far: 8.6, high: 5, about: 0.1, look: 0.7, lookHigh: 0.5, fov: 0.7 },
+  { angle: 0.014, far: 8.6, high: 5, about: 0.1, ahead: 0, fov: 0.7 },
   // Close above the mane through a wide lens: the ground flies past, and the gazelle is right in front.
-  { angle: 0.02, far: 3.9, high: 2.2, about: 0, look: 0.8, lookHigh: 0.8, fov: 0.9 },
+  { angle: 0.02, far: 3.9, high: 2.55, about: 0, ahead: 0.12, fov: 0.9 },
   // Far back through a long lens: the hills come near and stand large over the two.
-  { angle: 0.02, far: 12, high: 2.9, about: 0, look: 0.6, lookHigh: 1.1, fov: 0.4 },
+  { angle: 0.02, far: 12, high: 2.9, about: 0, ahead: 0.2, fov: 0.4 },
   // A little to one side, so that the gap between the two is seen.
-  { angle: 0.044, far: 6, high: 2.2, about: 0.2, look: 0.5, lookHigh: 0.8, fov: 0.62 },
+  { angle: 0.044, far: 6, high: 2.5, about: 0.2, ahead: 0.08, fov: 0.62 },
   // The follow of a car.
-  { angle: 0.022, far: 6, high: 2.9, about: 0, look: 0.55, lookHigh: 0.7, fov: 0.68 },
+  { angle: 0.022, far: 6, high: 2.9, about: 0, ahead: 0.12, fov: 0.68 },
 ];
 
 /** Seconds of a view with the move into the next one, as a mean, and how much earlier or later a move begins. */
@@ -80,8 +80,8 @@ export function glide(seconds: number, key: keyof Shot): number {
 
 /** In the high golden grass it stays close behind them: from the side the stalks cover the legs. This is the share of each angle that is left. */
 export const TIGHT = 0.35;
-/** For a relay of the lions it goes so far back and up, and turns so many metres to the side of the fresh one. */
-export const RELAY = { far: 4, high: 0.7, aside: 2.6 };
+/** For a relay of the lions it goes so far back and up, opens its lens by so many radians, and shows so many metres more to each side for each metre ahead: the fresh one comes from one side, the tired one leaves to the other, and the gazelle runs between them. */
+export const RELAY = { far: 4, high: 0.7, fov: 0.28, aside: 0.24 };
 const shares: Shares = [0, 0, 0, 0, 0];
 
 /** How far the picture is turned away from the way, as a slope to the right: a large form of the land lies where the camera looks. */

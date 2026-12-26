@@ -21,6 +21,8 @@ export class Camera {
   roll = 0;
   /** Vertical field of view in radians. */
   fov = 0.7;
+  /** Width of the picture for each height. */
+  aspect = 16 / 9;
 
   lookAt([x, y, z]: Vec3): void {
     const dx = x - this.position[0];

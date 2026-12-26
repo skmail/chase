@@ -1,4 +1,4 @@
-import type { Camera, Vec3 } from '../../engine/camera/camera.ts';
+import type { Camera } from '../../engine/camera/camera.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { mix } from '../world/noise.ts';
 import type { Chase } from './chase.ts';
@@ -11,22 +11,19 @@ const ALONG = 0.92;
 const ROOM = 1.5;
 /** Metres that it is higher where the plants are high, so that it always looks over them and never goes through them. */
 const OVER = { grassland: 0.95, marsh: 0.6 };
-/** There it also looks higher, over them to the hills: the grass must not fill the whole picture. */
-const AHEAD_UP = 0.75;
-/** In the twilight it looks up to the moon over the lake. */
-const MOON_UP = 0.85;
+/** There it also looks higher, over them to the hills, and in the twilight up to the moon over the lake: so much is added to `ahead`. */
+const HIGHER = { golden: 0.1, night: 0.12 };
 
 /**
  * The camera follows a calm line and not the animals themselves: the mean of so many metres around a place. The picture turns so many metres
  * late, so an animal that cuts first moves in the picture, and then the camera comes after it.
  */
-const CALM = { drive: 10, look: 7, late: 1.8 };
+const CALM = { drive: 10, look: 4.5, late: 0.8 };
 const TAPS = 6;
 
-/** When the lion climbs on a rock, the camera goes up with it, looks higher and gives it room: so much for each metre. */
-const CLIMB = { up: 0.55, look: 0.6, far: 0.35, calm: 13 };
+/** When the lion climbs on a rock, the camera goes up with it and gives it room: so much for each metre. */
+const CLIMB = { up: 0.55, far: 0.35, calm: 13 };
 
-const target: Vec3 = [0, 0, 0];
 const shares: Shares = [0, 0, 0, 0, 0];
 
 /** The camera goes along with this part of the way that the player takes, so that the lion moves in the picture too. */
@@ -48,17 +45,34 @@ function calm(line: (s: number) => number, s: number, reach: number): number {
   return sum / all;
 }
 
-/** Metres from the middle of the lion back to its hind paws, the part of half the picture in which they stay, and how softly the picture gives way, in radians. */
+/** What must be seen of the two: metres from the middle of the lion back to its hind paws, and from the ground up to the horns of the gazelle. */
 const PAWS = 1.6;
-const FRAME = 0.84;
-const GIVES = 0.04;
-/** The whole lion stays in the picture, down to its paws: the camera looks down more when they come near the lower edge. */
-function keepIn(camera: Camera, ground: number, s: number): void {
-  const [, y, z] = camera.position;
-  const highest = Math.atan(Math.tan(camera.fov / 2) * FRAME) - Math.atan2(y - ground, s + z);
-  const over = camera.pitch - highest;
-  camera.pitch -= (over + Math.sqrt(over * over + GIVES * GIVES)) / 2;
+const HORNS = 1.35;
+/** The two fill at most this part of the picture from its middle to its edges, up and to the side. */
+const FILLS = { up: 0.56, aside: 0.4 };
+/** The least that is seen to each side, in metres for each metre ahead: an upright phone opens the lens for it. */
+const LEAST_ASIDE = 0.19;
+/** Half of the width of an animal, in metres, and how softly the lens gives way when they need more room. */
+const HALF_WIDE = 0.5;
+const GIVES = 0.03;
+
+/** One of the two as the camera sees it: metres ahead of the lens, and metres to the side and up from it. */
+interface Sight { away: number; aside: number; up: number }
+
+/** The middle between the two is always near the middle of the picture, and the lens opens when they do not fit. */
+function frame(camera: Camera, { paws, horns }: { paws: Sight; horns: Sight }, { ahead, least }: { ahead: number; least: number }): void {
+  const [left, right] = [Math.atan2(paws.aside, paws.away), Math.atan2(horns.aside, horns.away)];
+  const [low, high] = [Math.atan2(paws.up, paws.away), Math.atan2(horns.up, horns.away)];
+  const wide = Math.tan(Math.hypot(right - left, GIVES) / 2) + HALF_WIDE / paws.away;
+  const needs = softMost(wide / FILLS.aside, least) / camera.aspect;
+  const tall = Math.tan(Math.hypot(high - low, GIVES) / 2) / FILLS.up;
+  const larger = softMost(softMost(Math.tan(camera.fov / 2), needs), tall);
+  camera.fov = 2 * Math.atan(larger);
+  camera.yaw = -(left + right) / 2;
+  camera.pitch = (low + high) / 2 + Math.atan(larger * ahead);
 }
+/** The larger one of two, without a corner where they change places. */
+const softMost = (a: number, b: number): number => (a + b + Math.hypot(a - b, GIVES)) / 2;
 
 /** Metres between two points of the ground that the car knows. */
 const KNOT = 7;
@@ -85,30 +99,24 @@ function overPlants(s: number): number {
 /** Somebody hunts them with a car, and the camera hangs on a stabiliser: one take that never cuts, never jitters, and is a pure function of the chase. */
 export function chaseCar(camera: Camera, chase: Chase): void {
   const { seconds, lion, seen: lead, gazelle, s, land } = chase;
-  const about = glide(seconds, 'about');
-  const look = glide(seconds, 'look');
   const [, golden, , , night] = sharesAt(s, shares);
   const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * mix(1, LED, chase.hand.leads) * Math.PI * 2;
   const climbed = calm((at) => lion.raised(at), lead, CLIMB.calm);
-  const relay = relayView(lead);
-  const wide = Math.abs(relay);
-  const far = glide(seconds, 'far') + chase.hand.leads * LED_FAR + wide * RELAY.far + golden * ROOM + climbed * CLIMB.far;
-  const middle = s + (lead + (gazelle.s - lead) * about - s) * ALONG;
+  const wide = Math.abs(relayView(lead));
+  // In an upright picture it is nearer, so that the two do not become small.
+  const nearer = Math.sqrt(Math.min(Math.max(camera.aspect, 0.55), 1));
+  const far = glide(seconds, 'far') * nearer + chase.hand.leads * LED_FAR + wide * RELAY.far + golden * ROOM + climbed * CLIMB.far;
+  const middle = s + (lead + (gazelle.s - lead) * glide(seconds, 'about') - s) * ALONG;
   const own = middle - Math.cos(angle) * far;
   const ofLion = (at: number) => lion.lineAt(at) + chase.hand.beside(at) * HANDS;
   const between = (at: number) => mix(ofLion(at), gazelle.lineAt(at), 0.5);
   const x = calm(between, own, CALM.drive) + Math.sin(angle) * far;
-  camera.position[0] = x;
-  camera.position[1] = calmGround(chase, own, x - land.wayX(own)) + glide(seconds, 'high') + wide * RELAY.high + overPlants(own) + climbed * CLIMB.up;
-  camera.position[2] = -own;
-  const seen = lead + (gazelle.s - lead) * look;
-  const follow = (at: number) => mix(ofLion(at), gazelle.lineAt(at), look);
-  target[0] = calm(follow, seen - CALM.late, CALM.look) + relay * RELAY.aside;
-  target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP + night * MOON_UP + climbed * CLIMB.look;
-  target[2] = -seen;
-  camera.lookAt(target);
-  camera.fov = glide(seconds, 'fov');
-  keepIn(camera, calmGround(chase, lead, 0), lead - PAWS);
+  const y = calmGround(chase, own, x - land.wayX(own)) + glide(seconds, 'high') * mix(1, nearer, 0.5) + wide * RELAY.high + overPlants(own) + climbed * CLIMB.up;
+  [camera.position[0], camera.position[1], camera.position[2]] = [x, y, -own];
+  camera.fov = glide(seconds, 'fov') + wide * RELAY.fov;
+  const paws = { away: lead - PAWS - own, aside: calm(ofLion, lead - CALM.late, CALM.look) - x, up: calmGround(chase, lead, 0) - y };
+  const horns = { away: gazelle.s - own, aside: calm((at) => gazelle.lineAt(at), gazelle.s - CALM.late, CALM.look) - x, up: calmGround(chase, gazelle.s, 0) + HORNS + calm((at) => gazelle.raised(at), gazelle.s, CLIMB.calm) - y };
+  frame(camera, { paws, horns }, { ahead: glide(seconds, 'ahead') + golden * HIGHER.golden + night * HIGHER.night, least: LEAST_ASIDE + wide * RELAY.aside });
   // The car leans a little into a bend of the way.
   camera.roll = calm(between, own + 6, CALM.drive) * 0.002 + calm(between, own - 6, CALM.drive) * 0.002 - calm(between, own, CALM.drive) * 0.004;
 }

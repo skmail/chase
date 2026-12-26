@@ -1,20 +1,22 @@
 import { packBaked, unpackBaked, type BakedObject } from './baked-file.ts';
+import type { Pictures } from '../../engine/gpu/open-gpu.ts';
 import { buildObject } from './build/build-object.ts';
+import { forPhones } from './build/phone-pictures.ts';
 import { CATALOGUE, type ObjectId } from './catalogue.ts';
 import { fileNameOf } from './file-name.ts';
 
 /** The place on the device of the player where finished objects are kept, so that only the first visit builds them. */
 const KEPT = 'chase-objects';
-const addressOf = (name: string): string => `/objects/${name}`;
+const addressOf = (name: string, pictures: Pictures): string => `/objects/${pictures}/${name}`;
 
 /** A browser can refuse to keep anything, for example in a private window. Then each visit builds. */
 const openKept = (): Promise<Cache | null> => caches.open(KEPT).catch(() => null);
 
-async function keep(kept: Cache, name: string, made: BakedObject): Promise<void> {
+async function keep(kept: Cache, address: string, made: BakedObject): Promise<void> {
   try {
-    await kept.put(addressOf(name), new Response(await packBaked(made)));
+    await kept.put(address, new Response(await packBaked(made)));
   } catch (error) {
-    console.warn(`[objects] ${name} cannot be kept on this device, so the next visit builds it again: ${String(error)}`);
+    console.warn(`[objects] ${address} cannot be kept on this device, so the next visit builds it again: ${String(error)}`);
   }
 }
 
@@ -25,23 +27,25 @@ async function fromTools(name: string): Promise<BakedObject | null> {
 }
 
 /** Gives an object of the catalogue: from this device when it is there, else built now. Nothing is downloaded. */
-export async function makeObject(id: ObjectId): Promise<BakedObject> {
+export async function makeObject({ id, pictures }: { id: ObjectId; pictures: Pictures }): Promise<BakedObject> {
   const order = CATALOGUE.find((one) => one.id === id)!;
   const name = await fileNameOf(order);
+  const forCard = (made: BakedObject): BakedObject => (pictures === 'phone' ? forPhones(made) : made);
   const given = import.meta.env.DEV ? await fromTools(name) : null;
-  if (given) return given;
+  if (given) return forCard(given);
   const kept = await openKept();
-  const found = await kept?.match(addressOf(name));
+  const address = addressOf(name, pictures);
+  const found = await kept?.match(address);
   if (found) return unpackBaked(new Uint8Array(await found.arrayBuffer()));
-  const made = await buildObject(order);
-  if (kept) await keep(kept, name, made);
+  const made = forCard(await buildObject(order));
+  if (kept) await keep(kept, address, made);
   return made;
 }
 
 /** Forgets the objects of older versions of the game. */
-export async function forgetOld(): Promise<void> {
+export async function forgetOld(pictures: Pictures): Promise<void> {
   const kept = await openKept();
   if (!kept) return;
-  const wanted = new Set((await Promise.all(CATALOGUE.map(fileNameOf))).map(addressOf));
+  const wanted = new Set((await Promise.all(CATALOGUE.map(fileNameOf))).map((name) => addressOf(name, pictures)));
   for (const request of await kept.keys()) if (!wanted.has(new URL(request.url).pathname)) await kept.delete(request);
 }

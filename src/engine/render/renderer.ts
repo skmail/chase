@@ -140,6 +140,9 @@ export class Renderer {
     return new Renderer(canvas, gpu, layout, await makePipelines(gpu, layout));
   }
 
+  /** Width of the next picture for each height. */
+  get aspect(): number { return this.wanted[0] / Math.max(this.wanted[1], 1); }
+
   /** Drawings come in the order in which they were added. Add what covers much of the picture first. */
   add(...drawings: Drawing[]): void {
     this.drawings.push(...drawings);

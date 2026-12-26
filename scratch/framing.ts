@@ -8,10 +8,8 @@ import { BEGIN } from '../src/game/chase/entrance-times.ts';
 import { entranceCamera } from '../src/game/chase/entrance.ts';
 import { heightAt } from '../src/game/world/land.ts';
 import { wayX } from '../src/game/world/way.ts';
-import { wantedFiles } from '../tools/bake/files.mjs';
 const names = JSON.parse(fs.readFileSync(new URL('../.baked/manifest.json', import.meta.url), 'utf8'));
 const bones = (id: string) => { const b = zlib.gunzipSync(fs.readFileSync(new URL(`../.baked/${names[id]}`, import.meta.url))); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()).rig.skeleton; };
-void wantedFiles;
 const chase = new Chase({ lion: bones('lion'), lioness: bones('lioness'), gazelle: bones('gazelle') }, { wayX, height: heightAt });
 const camera = new Camera();
 const ASPECT = 16 / 9;
@@ -38,7 +36,7 @@ for (let t = BEGIN + 2; t < 600; t += 0.1) {
   const isBad = Math.abs(back.x) > 0.5 || Math.abs(gaz.x) > 0.5 || paws.y < -0.85 || gaz.y > 0.7 || Math.abs(middleX) > 0.3 || Math.abs(middleY) > 0.45 || isHidden;
   all.count++; if (isBad) all.bad++; if (isHidden) all.hidden++;
   all.lionX = Math.max(all.lionX, Math.abs(back.x)); all.lionLow = Math.min(all.lionLow, paws.y); all.gazX = Math.max(all.gazX, Math.abs(gaz.x)); all.gazY = Math.max(all.gazY, Math.abs(gaz.y)); all.middle = Math.max(all.middle, Math.abs(middleY));
-  if (Math.round(t * 10) % 40 === 0) list.push(`${t.toFixed(0).padStart(4)} lion ${back.x.toFixed(2)} paws ${paws.y.toFixed(2)} | gazelle ${gaz.x.toFixed(2)} ${gaz.y.toFixed(2)} | tall ${gaz.tall.toFixed(2)}${isBad ? ' BAD' : ''}`);
+  if (Math.round(t * 10) % 40 === 0 || (isBad && Math.round(t * 10) % 10 === 0)) list.push(`${t.toFixed(0).padStart(4)} lion ${back.x.toFixed(2)} paws ${paws.y.toFixed(2)} | gazelle ${gaz.x.toFixed(2)} ${gaz.y.toFixed(2)} | tall ${gaz.tall.toFixed(2)}${isBad ? ' BAD' : ''}`);
 }
-console.log(list.slice(0, 40).join('\n'));
+console.log(list.filter((l) => l.includes('BAD')).slice(0, 25).join('\n'));
 console.log(`not clear in ${((all.bad / all.count) * 100).toFixed(1)} %, gazelle behind the lion ${((all.hidden / all.count) * 100).toFixed(1)} %, most aside: lion ${all.lionX.toFixed(2)}, gazelle ${all.gazX.toFixed(2)}; lowest paws ${all.lionLow.toFixed(2)}, middle up to ${all.middle.toFixed(2)} from the middle`);
