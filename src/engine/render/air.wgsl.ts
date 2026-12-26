@@ -13,6 +13,10 @@ fn airAt(ray: vec3f) -> vec3f {
 /** Metres that one shadow picture is wide, and metres along the light in it. */
 const SHADOW_WIDE = array(20.28, 71.76, 296.4);
 const SHADOW_DEEP = array(180.28, 231.76, 456.4);
+/** How much deeper level land gets from the lower to the upper edge of a shadow picture. */
+fn levelSlope(cascade: u32) -> f32 {
+  return -length(look.sunDirection.xz) / max(look.sunDirection.y, 0.02) * SHADOW_WIDE[cascade] / SHADOW_DEEP[cascade];
+}
 /** Metres that the edge of a shadow gets wider for each metre between a thing and its shadow: a sun behind thin air. */
 const SOFT = 0.055;
 /** Looks for the things that stand in the light, and looks at the edge of their shadow: a wide edge needs many, a sharp one few. */
@@ -22,6 +26,14 @@ const EXACT = Looks(8.0, 5.0, 14.0, 0.0);
 /** One shadow picture: sharp where a thing touches the ground, and softer the farther away it is. */
 fn shadowIn(cascade: u32, spot: vec3f, looks: Looks) -> f32 {
   let uv = vec2f(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5);
+  if (cascade < 2u) {
+    // Nothing around stands in the light, or everything does.
+    let bounds = textureLoad(shadowBounds, vec2u(clamp(uv, vec2f(0.0), vec2f(0.9999)) * vec2f(textureDimensions(shadowBounds))), cascade, 0).xy;
+    let over = spot.z - uv.y * levelSlope(cascade);
+    // The search below does not count what is nearer than this either.
+    if (over <= bounds.x + 0.0004) { return textureSampleCompareLevel(shadowMaps, shadowed, uv, cascade, spot.z); }
+    if (over > bounds.y) { return 0.0; }
+  }
   let point = 1.0 / 2048.0;
   let most = min(1.3 / SHADOW_WIDE[cascade], 26.0 * point);
   // First how far away the things are that stand in the light.

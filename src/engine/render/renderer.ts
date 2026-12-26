@@ -4,13 +4,14 @@ import { CASCADES, SCENE_CLEAR, SCENE_DEPTH, SCENE_SAMPLES, SHADOW_DEPTH, type D
 import { LOOK_FLOATS } from './look.ts';
 import { makeNoise, type Noise } from './noise.ts';
 import { Lens, makeLensPipelines, type LensPipelines } from './lens.ts';
+import { BOUNDED, makeBoundsPipelines, ShadowBounds } from './shadow-bounds.ts';
 import { SKY_WGSL } from './sky.wgsl.ts';
 import { SHADOW_SIZE, SunView } from './sun-view.ts';
 
 /** A target that lives only inside one pass needs no memory on a card that draws in tiles. An older browser does not know the flag. */
 const IN_PASS = (GPUTextureUsage as { TRANSIENT_ATTACHMENT?: number }).TRANSIENT_ATTACHMENT ?? 0;
 
-interface Pipelines { sky: GPURenderPipeline; lens: LensPipelines }
+interface Pipelines { sky: GPURenderPipeline; lens: LensPipelines; bounds: GPUComputePipeline[] }
 
 function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
@@ -20,6 +21,7 @@ function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
       { binding: 2, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
       { binding: 3, visibility, sampler: { type: 'comparison' } },
       { binding: 4, visibility, texture: { viewDimension: '3d' } }, { binding: 5, visibility, sampler: {} },
+      { binding: 6, visibility, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } },
     ],
   });
 }
@@ -27,16 +29,16 @@ function makeFrameLayout(device: GPUDevice): GPUBindGroupLayout {
 async function makePipelines(gpu: Gpu, frame: GPUBindGroupLayout): Promise<Pipelines> {
   const { device } = gpu;
   const module = device.createShaderModule({ label: 'sky', code: SKY_WGSL });
-  const [sky, lens] = await Promise.all([
+  const [sky, lens, bounds] = await Promise.all([
     device.createRenderPipelineAsync({
       label: 'sky', layout: device.createPipelineLayout({ label: 'sky', bindGroupLayouts: [frame] }),
       vertex: { module, entryPoint: 'cover' }, fragment: { module, entryPoint: 'sky', targets: [{ format: SCENE_FORMAT }] },
       // After everything solid, and only where nothing covers it.
       depthStencil: { format: SCENE_DEPTH, depthWriteEnabled: false, depthCompare: 'equal' }, multisample: { count: SCENE_SAMPLES },
     }),
-    makeLensPipelines(gpu, frame),
+    makeLensPipelines(gpu, frame), makeBoundsPipelines(device, frame),
   ]);
-  return { sky, lens };
+  return { sky, lens, bounds };
 }
 
 /** The shadow pictures, and a frame group for each of them with the sun as the camera. */
@@ -45,22 +47,25 @@ class Shadows {
   readonly groups: GPUBindGroup[] = [];
   readonly pictures: GPUTextureView;
   readonly sampler: GPUSampler;
+  readonly bounds: ShadowBounds;
   readonly sun = new SunView();
   private readonly buffers: GPUBuffer[] = [];
   private readonly own: Float32Array<ArrayBuffer>[] = [];
 
-  constructor(device: GPUDevice, layout: GPUBindGroupLayout, { look, noise }: { look: GPUBuffer; noise: Noise }) {
+  constructor(device: GPUDevice, layout: GPUBindGroupLayout, { look, noise, bounds }: { look: GPUBuffer; noise: Noise; bounds: readonly GPUComputePipeline[] }) {
     const { RENDER_ATTACHMENT, TEXTURE_BINDING } = GPUTextureUsage;
     const texture = device.createTexture({ label: 'shadows', size: [SHADOW_SIZE, SHADOW_SIZE, CASCADES], format: SHADOW_DEPTH, usage: RENDER_ATTACHMENT | TEXTURE_BINDING });
-    // A pass cannot read the picture that it draws, so the sun gets an empty one.
+    // A pass cannot read the picture that it draws, so the sun gets empty ones.
+    const none = device.createTexture({ label: 'no shadow bounds', size: [1, 1, BOUNDED], format: 'rg32float', usage: TEXTURE_BINDING }).createView({ dimension: '2d-array' });
     const empty = device.createTexture({ label: 'no shadow', size: [1, 1, CASCADES], format: SHADOW_DEPTH, usage: TEXTURE_BINDING }).createView({ dimension: '2d-array' });
     this.pictures = texture.createView({ dimension: '2d-array' });
+    this.bounds = new ShadowBounds(device, bounds, this.pictures);
     this.sampler = device.createSampler({ label: 'shadow', compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' });
     for (let c = 0; c < CASCADES; c++) {
       const buffer = device.createBuffer({ label: `sun view ${c}`, size: VIEW_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.buffers.push(buffer);
       this.own.push(new Float32Array(VIEW_FLOATS));
-      this.groups.push(device.createBindGroup({ label: `sun view ${c}`, layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: { buffer: look } }, { binding: 2, resource: empty }, { binding: 3, resource: this.sampler }, { binding: 4, resource: noise.texture }, { binding: 5, resource: noise.sampler }] }));
+      this.groups.push(device.createBindGroup({ label: `sun view ${c}`, layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: { buffer: look } }, { binding: 2, resource: empty }, { binding: 3, resource: this.sampler }, { binding: 4, resource: noise.texture }, { binding: 5, resource: noise.sampler }, { binding: 6, resource: none }] }));
       this.passes.push({
         label: `shadow ${c}`, colorAttachments: [],
         depthStencilAttachment: { view: texture.createView({ dimension: '2d', baseArrayLayer: c, arrayLayerCount: 1 }), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
@@ -118,11 +123,11 @@ export class Renderer {
     this.viewBuffer = device.createBuffer({ label: 'view', size: VIEW_FLOATS * 4, usage });
     this.lookBuffer = device.createBuffer({ label: 'look', size: LOOK_FLOATS * 4, usage });
     const noise = makeNoise(device);
-    this.shadows = new Shadows(device, frameLayout, { look: this.lookBuffer, noise });
+    this.shadows = new Shadows(device, frameLayout, { look: this.lookBuffer, noise, bounds: pipelines.bounds });
     this.lens = new Lens(device, pipelines.lens);
     this.frameGroup = device.createBindGroup({
       label: 'frame', layout: frameLayout,
-      entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }, { binding: 2, resource: this.shadows.pictures }, { binding: 3, resource: this.shadows.sampler }, { binding: 4, resource: noise.texture }, { binding: 5, resource: noise.sampler }],
+      entries: [{ binding: 0, resource: { buffer: this.viewBuffer } }, { binding: 1, resource: { buffer: this.lookBuffer } }, { binding: 2, resource: this.shadows.pictures }, { binding: 3, resource: this.shadows.sampler }, { binding: 4, resource: noise.texture }, { binding: 5, resource: noise.sampler }, { binding: 6, resource: this.shadows.bounds.picture }],
     });
     this.wanted = [Math.round(canvas.clientWidth * devicePixelRatio), Math.round(canvas.clientHeight * devicePixelRatio)];
     this.followSize();
@@ -150,6 +155,7 @@ export class Renderer {
       for (const drawing of this.drawings) drawing.cast?.(shadow, c);
       shadow.end();
     }
+    this.shadows.bounds.measure(encoder, this.shadows.groups[0]);
     const scene = encoder.beginRenderPass(this.scenePass);
     scene.setBindGroup(0, this.frameGroup);
     for (const drawing of this.drawings) drawing.draw(scene);

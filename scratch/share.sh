@@ -4,7 +4,7 @@ cd ${0:h}/..
 at=(${=1}); shift
 r(){ printf '%-14s' $1; env "${@:3}" SKIP=$2 node scratch/passes.mjs $at | grep -oE '^ *-?[0-9]+|script|shadow . [0-9.]+|scene [0-9.]+' | tr '\n' ' ' | sed 's/script/ /g' | paste -sd'|' -; }
 r all none "$@"
-r leaves 'leaf things' "$@"
+r leaves 'leaf things,far leaf things' "$@"
 r solids 'solid things,patterned things' "$@"
 r animals 'corner,skin,patterned,eye,hair,animal,inside' "$@"
 r life 'life' "$@"
@@ -12,4 +12,4 @@ r ground 'ground,water' "$@"
 r water 'water' "$@"
 r flecks 'flecks,falls,drop,dust,petal' "$@"
 r sky 'sky' "$@"
-r nothing 'leaf,solid,patterned,skin,eye,hair,animal,inside,life,ground,water,flecks,falls,sky' "$@"
+r nothing 'leaf,far leaf,solid,patterned,skin,eye,hair,animal,inside,life,ground,water,flecks,falls,sky' "$@"

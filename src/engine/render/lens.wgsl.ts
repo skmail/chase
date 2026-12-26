@@ -355,7 +355,7 @@ fn graded(color: vec3f) -> vec3f {
   return rich * tint;
 }
 
-const TAPS = 14.0;
+const MOST_TAPS = 14.0;
 fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let here = textureSampleLevel(aired, softly, uv, 0.0);
   let size = vec2f(textureDimensions(aired));
@@ -365,11 +365,13 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let soft = softOf(here.a) + edge * look.night.y * 0.006;
   // Less than a point: nothing to do.
   if (length(drawn * size) < 1.0 && soft * size.y < 0.6) { return here.rgb; }
+  // Each point that the light runs over is looked at once: a short way needs fewer looks than a long one.
+  let taps = clamp(ceil(length(drawn * size) + soft * soft * size.y * size.y * 3.0), 4.0, MOST_TAPS);
   var sum = vec4f(here.rgb, 1.0);
-  for (var k = 0.0; k < TAPS; k += 1.0) {
+  for (var k = 0.0; k < taps; k += 1.0) {
     let turn = (k + grain) * 2.3999632;
-    let disc = vec2f(cos(turn) * size.y / size.x, sin(turn)) * sqrt((k + 0.5) / TAPS) * soft;
-    let at = uv + drawn * ((k + grain) / TAPS - 0.5) + disc;
+    let disc = vec2f(cos(turn) * size.y / size.x, sin(turn)) * sqrt((k + 0.5) / taps) * soft;
+    let at = uv + drawn * ((k + grain) / taps - 0.5) + disc;
     let found = textureSampleLevel(aired, softly, clamp(at, vec2f(0.0), vec2f(1.0)), 0.0);
     // A sharp thing in front does not run into what moves behind it.
     let share = smoothstep(0.72, 0.92, found.a / here.a) + 0.0001;

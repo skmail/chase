@@ -31,6 +31,8 @@ struct Look {
 @group(0) @binding(3) var shadowed: sampler_comparison;
 @group(0) @binding(4) var lumps: texture_3d<f32>;
 @group(0) @binding(5) var lumping: sampler;
+/** The nearest and the farthest depth around each cell of the shadow pictures, see shadow-bounds.ts. */
+@group(0) @binding(6) var shadowBounds: texture_2d_array<f32>;
 
 /** Soft noise from 0 to 1 with one cell for each unit: the card mixes the eight corners of a cell. It repeats after ${LUMPS} cells. */
 fn lump(p: vec3f) -> f32 {
