@@ -14,7 +14,7 @@ import { Renderer } from './engine/render/renderer.ts';
 import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import { START } from './game/chase/entrance-times.ts';
 import type { Manifest } from './game/objects/baked-file.ts';
-import { ChaseSound, ECHOES, readSounds } from './game/sound/chase-sound.ts';
+import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
 import type { Jobs } from './jobs/registry.ts';
 
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
@@ -45,6 +45,8 @@ let pipelines: ScenePipelines;
 let scene: ChaseScene;
 let sound: ChaseSound;
 let speakers: AudioContext;
+let soundFiles: SoundFiles;
+let echoes: Float32Array<ArrayBuffer>[];
 const loop = new FrameLoop((seconds) => {
   scene.at(seconds, camera, renderer.look);
   renderer.draw(camera, scene.chase.seconds);
@@ -58,10 +60,15 @@ async function readObjects(): Promise<void> {
   files = new Map(read);
 }
 
+/** The page stands still while the browser opens the sound device, so this comes first: the workers and the card load at the same time. */
 async function readSound(): Promise<void> {
   speakers = new AudioContext({ latencyHint: 'interactive' });
-  const [files, ...echoes] = await Promise.all([readSounds(speakers), ...ECHOES.map((echo) => pool.run('make echo', { ...echo, rate: speakers.sampleRate }))]);
-  sound = new ChaseSound(new AudioOut(speakers, LOUDNESS), files, { echoes, chase: scene.chase });
+  [soundFiles, ...echoes] = await Promise.all([readSounds(speakers), ...ECHOES.map((echo) => pool.run('make echo', { ...echo, rate: speakers.sampleRate }))]);
+}
+
+function* buildSound(): Generator<void, void> {
+  sound = new ChaseSound(new AudioOut(speakers, LOUDNESS), soundFiles, { echoes, chase: scene.chase });
+  yield;
   wakeWithPlayer(speakers);
 }
 
@@ -110,8 +117,9 @@ const stages: LoadStage[] = [
   { name: 'workers', text: 'Loading', weight: 1, run: () => pool.ready },
   { name: 'objects', text: 'Loading', weight: 3, run: readObjects },
   { name: 'renderer', text: 'Loading', weight: 2, run: startRenderer },
+  { name: 'sound files', text: 'Loading', weight: 1, run: readSound },
   { name: 'scene', text: 'Loading', weight: 1, after: ['objects', 'renderer'], run: buildScene },
-  { name: 'sound', text: 'Loading', weight: 1, after: ['scene'], run: readSound },
+  { name: 'sound', text: 'Loading', weight: 1, after: ['scene', 'sound files'], run: buildSound },
   // The loading screen goes only after the GPU finished a real frame.
   { name: 'land', text: 'Loading', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
   { name: 'first frame', text: 'Loading', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(); await device.queue.onSubmittedWorkDone(); } },
