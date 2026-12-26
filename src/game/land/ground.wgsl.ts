@@ -126,34 +126,57 @@ struct Soil { color: vec3f, high: f32, slope: vec2f, open: f32 }
 /** How the place in the pictures changes from one point of the screen to the next. It is known before any branch, so each kind is read only where it lies. */
 struct Footing { uv: vec2f, x: vec2f, y: vec2f, /** Pictures of the slopes are read only near enough to be seen. */ isNear: bool }
 
-/** One kind of ground, from two sizes of the same picture that never repeat together. */
-fn soilAt(kind: i32, at: Footing, wide: f32) -> Soil {
-  let turn = mat2x2f(0.3, 0.225, -0.225, 0.3);
-  let turned = turn * at.uv;
-  let turnedX = turn * at.x;
-  let turnedY = turn * at.y;
-  let a = textureSampleGrad(groundColors, evenly, at.uv, kind, at.x, at.y);
-  let b = textureSampleGrad(groundColors, evenly, turned, kind, turnedX, turnedY);
-  let t = smoothstep(0.35, 0.65, wide + (b.a - a.a) * 0.35);
-  var out = Soil(mix(a.rgb, b.rgb, t), mix(a.a, b.a, t), vec2f(0.0), 1.0);
+/** The lowest and the highest points of each picture, but for one of a thousand: measured by scratch/heights.mjs. They say where one of two pictures cannot win, so it is not read there. */
+const LOWEST = array<f32, 8>(0.12, 0.14, 0.39, 0.22, 0.15, 0.17, 0.16, 0.13);
+const HIGHEST = array<f32, 8>(0.95, 0.76, 0.56, 0.68, 0.76, 0.67, 0.61, 0.86);
+
+/** One look at a kind of ground. */
+fn lookAt(kind: i32, at: Footing) -> Soil {
+  let seen = textureSampleGrad(groundColors, evenly, at.uv, kind, at.x, at.y);
+  var out = Soil(seen.rgb, seen.a, vec2f(0.0), 1.0);
   if (at.isNear) {
-    let slopeA = textureSampleGrad(groundSlopes, evenly, at.uv, kind, at.x, at.y);
-    let slopeB = textureSampleGrad(groundSlopes, evenly, turned, kind, turnedX, turnedY);
-    let bent = slopeB.xy * 2.0 - 1.0;
-    let back = vec2f(bent.x * 0.8 + bent.y * 0.6, bent.y * 0.8 - bent.x * 0.6);
-    out.slope = mix(slopeA.xy * 2.0 - 1.0, back, t);
-    out.open = mix(slopeA.z, slopeB.z, t);
+    let slope = textureSampleGrad(groundSlopes, evenly, at.uv, kind, at.x, at.y);
+    out.slope = slope.xy * 2.0 - 1.0;
+    out.open = slope.z;
   }
   return out;
 }
+/** The same picture turned and larger. */
+fn turnedAt(kind: i32, at: Footing) -> Soil {
+  let turn = mat2x2f(0.3, 0.225, -0.225, 0.3);
+  var out = lookAt(kind, Footing(turn * at.uv, turn * at.x, turn * at.y, at.isNear));
+  out.slope = vec2f(out.slope.x * 0.8 + out.slope.y * 0.6, out.slope.y * 0.8 - out.slope.x * 0.6);
+  return out;
+}
+fn between(a: Soil, b: Soil, t: f32) -> Soil { return Soil(mix(a.color, b.color, t), mix(a.high, b.high, t), mix(a.slope, b.slope, t), mix(a.open, b.open, t)); }
 
-/** Shares at which over() gives only the first or only the second kind: the other one needs no picture. */
-const NONE = 0.02;
-const ALL = 0.98;
+/** One kind of ground, from two sizes of the same picture that never repeat together. */
+fn soilAt(kind: i32, at: Footing, wide: f32) -> Soil {
+  let most = (HIGHEST[kind] - LOWEST[kind]) * 0.35;
+  if (wide < 0.35 - most) { return lookAt(kind, at); }
+  if (wide > 0.65 + most) { return turnedAt(kind, at); }
+  let a = lookAt(kind, at);
+  let b = turnedAt(kind, at);
+  return between(a, b, smoothstep(0.35, 0.65, wide + (b.high - a.high) * 0.35));
+}
+
 /** The higher of two kinds wins at each point, so moss lies between stones and does not fade over them. */
-fn over(a: Soil, b: Soil, share: f32) -> Soil {
-  let t = smoothstep(-0.12, 0.12, (b.high - a.high) * 0.6 + (share - 0.5) * 1.5);
-  return Soil(mix(a.color, b.color, t), mix(a.high, b.high, t), mix(a.slope, b.slope, t), mix(a.open, b.open, t));
+fn over(a: Soil, b: Soil, share: f32) -> Soil { return between(a, b, smoothstep(-0.12, 0.12, (b.high - a.high) * 0.6 + (share - 0.5) * 1.5)); }
+/** The share up to which over() gives only the first kind, and the one from which it gives only the second. */
+fn onlyFirst(a: i32, b: i32) -> f32 { return 0.42 - 0.4 * (HIGHEST[b] - LOWEST[a]); }
+fn onlySecond(a: i32, b: i32) -> f32 { return 0.58 + 0.4 * (HIGHEST[a] - LOWEST[b]); }
+
+/** A kind of ground in a place: its picture, which of the two sizes, and its tone there. */
+struct Kind { number: i32, wide: f32, tone: vec3f }
+fn kindAt(kind: Kind, at: Footing) -> Soil {
+  var out = soilAt(kind.number, at, kind.wide);
+  out.color *= kind.tone;
+  return out;
+}
+fn kindOver(a: Kind, b: Kind, share: f32, at: Footing) -> Soil {
+  if (share <= onlyFirst(a.number, b.number)) { return kindAt(a, at); }
+  if (share >= onlySecond(a.number, b.number)) { return kindAt(b, at); }
+  return over(kindAt(a, at), kindAt(b, at), share);
 }
 
 fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
@@ -174,40 +197,36 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   // On steep rock the picture stands upright.
   let steep = vec2f(in.place.x + view.eye.x + in.place.z + view.eye.z, (in.place.y + view.eye.y) * 1.6) / 5.0;
   let wall = Footing(steep, dpdx(steep), dpdy(steep), false);
-  var dark: Soil;
-  if (spot.shares.x + spot.twilight > 0.0) {
-    dark = soilAt(0, at, wide);
-    dark.color *= vec3f(0.62, 0.55, 0.46);
-  }
+  let dark = Kind(0, wide, vec3f(0.62, 0.55, 0.46));
+  let plain = vec3f(1.0);
+  let moss = Kind(1, small, plain);
   if (spot.shares.x > 0.0) { // Needles and old leaves in the wood, trodden earth with small stones where the animals run, and moss only in islands.
     let mossy = saturate(broad * 0.8 + wide * 0.75 - worn * 0.7 - 0.52);
-    var wood = dark;
-    if (mossy < ALL) {
+    let deep = Kind(1, small, vec3f(0.5, 0.56, 0.42));
+    var wood: Soil;
+    // Moss against stones is the widest case of all.
+    if (mossy >= onlySecond(0, 1)) { wood = kindAt(deep, at); }
+    else {
       let run = worn * 0.8;
-      let needles = soilAt(6, at, small);
-      if (run < ALL) { wood = over(dark, needles, saturate(broad * 1.5 - 0.45)); }
-      if (run > NONE) {
-        var earth = earthy(soilAt(3, at, wide));
-        let stony = saturate((small - 0.4) * 1.5) * 0.75;
-        if (stony > NONE) {
-          var stones = soilAt(7, at, wide);
-          stones.color *= vec3f(0.36, 0.3, 0.24);
-          earth = over(earth, stones, stony);
-        }
-        wood = over(wood, over(earth, needles, saturate((wide - 0.45) * 1.7) * 0.7), run);
+      let needles = Kind(6, small, plain);
+      let least = onlyFirst(7, 6);
+      let most = onlySecond(0, 7);
+      if (run < most) { wood = kindOver(dark, needles, saturate(broad * 1.5 - 0.45), at); }
+      if (run > least) {
+        let earth = kindOver(Kind(3, wide, vec3f(0.6, 0.52, 0.44)), Kind(7, wide, vec3f(0.36, 0.3, 0.24)), saturate((small - 0.4) * 1.5) * 0.75, at);
+        let trodden = saturate((wide - 0.45) * 1.7) * 0.7;
+        var track = earth;
+        if (trodden > least) { track = over(earth, kindAt(needles, at), trodden); }
+        if (run < most) { wood = over(wood, track, run); } else { wood = track; }
       }
-    }
-    if (mossy > NONE) {
-      var deep = soilAt(1, at, small);
-      deep.color *= vec3f(0.5, 0.56, 0.42);
-      wood = over(wood, deep, mossy);
+      if (mossy > onlyFirst(7, 1)) { wood = over(wood, kindAt(deep, at), mossy); }
     }
     soil = mixed(soil, wood, spot.shares.x);
   }
-  if (spot.shares.y > 0.0) { soil = mixed(soil, over(soilAt(2, at, wide), soilAt(3, at, wide), worn * 0.55 + (broad - 0.5) * 0.4), spot.shares.y); }
+  if (spot.shares.y > 0.0) { soil = mixed(soil, kindOver(Kind(2, wide, plain), Kind(3, wide, plain), worn * 0.55 + (broad - 0.5) * 0.4, at), spot.shares.y); }
   if (spot.shares.z > 0.0) { soil = mixed(soil, soilAt(4, at, wide), spot.shares.z); }
-  if (spot.shares.w > 0.0) { soil = mixed(soil, over(soilAt(5, at, wide), soilAt(1, at, small), saturate(broad * 0.9 - spot.wet * 0.8)), spot.shares.w); }
-  if (spot.twilight > 0.0) { soil = mixed(soil, over(dark, soilAt(1, at, small), broad * 0.7 + 0.15), spot.twilight); }
+  if (spot.shares.w > 0.0) { soil = mixed(soil, kindOver(Kind(5, wide, plain), moss, saturate(broad * 0.9 - spot.wet * 0.8), at), spot.shares.w); }
+  if (spot.twilight > 0.0) { soil = mixed(soil, kindOver(dark, moss, broad * 0.7 + 0.15, at), spot.twilight); }
 
   let up = normalize(in.normal);
   // Far away the single blades are too small to see: the land itself has the colour of its grass, in tufts and in broad waves.
@@ -239,11 +258,4 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let color = soil.color * (0.8 + 0.4 * broad) * mix(1.0, 0.6, spot.wet);
   return vec4f(hazed(color * (daylight(normal, in.place, open) + glowAt(in.place, spot.beside, normal, 0.0)), in.place), 1.0);
 }
-
-fn earthy(soil: Soil) -> Soil {
-  var out = soil;
-  out.color *= vec3f(0.6, 0.52, 0.44);
-  return out;
-}
-
 `;

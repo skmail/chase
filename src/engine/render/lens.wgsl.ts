@@ -58,7 +58,7 @@ fn bankAt(place: vec3f) -> f32 {
   return smoothstep(0.3, 0.8, large * 0.68 + small * 0.32) * 2.1;
 }
 
-const STEPS = 28.0;
+const STEPS = 16.0;
 /** Air that is mostly in shade is as bright as the even haze says. */
 const EVEN = 0.38;
 const FARTHEST = 95.0;
@@ -165,6 +165,11 @@ export const AIRED_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${LENS_WGSL}
 @group(1) @binding(4) var softly: sampler;
 @group(1) @binding(5) var ahead_: texture_2d<f32>;
 
+fn aheadNear(uv: vec2f) -> f32 {
+  let size = vec2f(textureDimensions(ahead_));
+  return textureLoad(ahead_, vec2u(clamp(uv * size, vec2f(0.0), size - 1.0)), 0).r;
+}
+/** The exact one, for the edge of what the water mirrors. */
 fn aheadAt(uv: vec2f) -> f32 {
   let size = vec2f(textureDimensions(depths));
   return aheadOf(textureLoad(depths, vec2u(clamp(uv * size, vec2f(0.0), size - 1.0)), 0));
@@ -202,7 +207,7 @@ fn mirrored(place: vec3f, along: vec3f, start: f32) -> vec4f {
     if (clip.w < 0.1) { return vec4f(0.0); }
     let uv = uvOf(clip);
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return vec4f(0.0); }
-    let behind = clip.w - aheadAt(uv);
+    let behind = clip.w - aheadNear(uv);
     if (behind > 0.0 && behind < 0.4 + (far - last) * 2.0) {
       // Halve the last step to find the edge.
       var a = last;
