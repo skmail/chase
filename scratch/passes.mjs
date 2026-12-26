@@ -50,7 +50,14 @@ for (const at of process.argv.slice(2).map(Number)) console.log(String(at).padSt
     const times = new BigUint64Array(clock.read.getMappedRange().slice(0));
     clock.read.unmap();
     const one = new Map();
-    clock.names.forEach((name, i) => one.set(name, (one.get(name) ?? 0) + Number(times[i * 2 + 1] - times[i * 2]) / 1e6));
+    // Passes overlap on the card: each one counts only from the end of all that came before it.
+    let ended = 0n;
+    clock.names.forEach((name, i) => {
+      const from = times[i * 2] > ended ? times[i * 2] : ended;
+      const to = times[i * 2 + 1];
+      if (to > from) one.set(name, (one.get(name) ?? 0) + Number(to - from) / 1e6);
+      if (to > ended) ended = to;
+    });
     for (const [name, ms] of one) add(name, ms);
   }
   return [...sums].map(([name, all]) => `${name} ${all.sort((a, b) => a - b)[all.length >> 1].toFixed(1)}`).join('  ');

@@ -313,14 +313,16 @@ fn encode(color: vec3f) -> vec3f {
   return select(1.055 * pow(color, vec3f(1.0 / 2.4)) - 0.055, color * 12.92, color <= vec3f(0.0031308));
 }
 
-/** A print of a film: a soft S for depth, cool shade and warm light. */
+/** A print of a film. Its depth comes from colour and not from black: open shade that is cool, warm light, and more colour where there is little. */
 fn graded(color: vec3f) -> vec3f {
-  // The film holds detail in the shade.
-  let raised = color + 0.09 * color * (1.0 - color) / (color + 0.12);
-  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.36);
+  let raised = color + 0.05 * color * (1.0 - color) * (1.0 - color) / (color + 0.035);
+  let curved = mix(raised, raised * raised * (3.0 - 2.0 * raised), 0.42);
   let bright = dot(curved, vec3f(0.2126, 0.7152, 0.0722));
-  let tint = mix(vec3f(0.965, 1.0, 1.05), vec3f(1.025, 1.0, 0.965), smoothstep(0.1, 0.7, bright));
-  return mix(vec3f(bright), curved, 0.87) * tint;
+  let most = max(curved.r, max(curved.g, curved.b));
+  let has = (most - min(curved.r, min(curved.g, curved.b))) / (most + 0.02);
+  let rich = max(mix(vec3f(bright), curved, 1.02 + 0.26 * (1.0 - has)), vec3f(0.0));
+  let tint = mix(vec3f(0.95, 0.985, 1.12), vec3f(1.04, 0.995, 0.95), smoothstep(0.03, 0.42, bright));
+  return rich * tint;
 }
 
 const TAPS = 14.0;

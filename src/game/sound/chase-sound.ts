@@ -47,9 +47,10 @@ const BED_LEVELS: Record<BedName, Shares> = {
   rustle: [0.42, 0.8, 0.05, 0.36, 0.3],
 };
 const ECHO_LEVELS: readonly Shares[] = [[0.34, 0.05, 0.1, 0.16, 0.5], [0, 0, 0.5, 0, 0]];
-/** How often a foot comes down on leaves and twigs, and on gravel. */
+/** How often a foot comes down on twigs, on sand, and on mud. */
 const TWIGS: Shares = [0.4, 0.06, 0, 0.08, 0.35];
-const GRAVEL: Shares = [0, 0, 1, 0, 0];
+const SAND: Shares = [0, 0.35, 1, 0, 0];
+const MUD: Shares = [0, 0, 0, 0.8, 0];
 /** Running water: its level, the metres up to which it is loudest, and the metres of the way at which it is not heard any more. */
 const WATER = { fall: { gain: 2.4, near: 20, far: 170 }, river: { gain: 1.3, near: 6, far: 70 } };
 const SLOW = 0.4;
@@ -66,8 +67,8 @@ const CALL_AHEAD = 24;
 /** Metres of gap at which the lion puffs: it has come near again. */
 const PUFF_AT = 2.6;
 
-/** Recordings that are of one kind. Others in the same file are of harder ground, and a run over all of them sounds like many different animals. */
-const ALIKE: Partial<Record<TakeName, readonly number[]>> = { paws: [0, 1, 2], hooves: [0, 2, 5], breath: [2] };
+/** Recordings of a breath that are air and not a thud. */
+const ALIKE: Partial<Record<TakeName, readonly number[]>> = { breath: [2] };
 /** A twig breaks below its paw, and the gazelle looks up. */
 const TWIG = -2.3;
 /** While the gazelle looks, only the heart of the lion is heard: beats a second at the start and just before the pounce, and the rest of the wood goes down to this part. */
@@ -81,11 +82,13 @@ const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; 
   { at: POUNCE, take: 'breath', who: 'lion', gain: 0.5 }, { at: POUNCE + 0.5, take: 'wings', who: 'gazelle', gain: 0.6 },
   { at: POUNCE + 1, take: 'landing', who: 'lion', gain: 0.35 }, { at: POUNCE + 1.75, take: 'breath', who: 'lion', gain: 0.3 }, { at: CHARGE - 0.55, take: 'snort', who: 'gazelle', gain: 0.5 },
 ];
-const HERD = { hooves: 64, every: 0.055 };
-/** Seconds between two hooves of a herd that runs along. */
-const THUNDER = { every: 0.06, gain: 0.26 };
+const HERD = { animals: 14, strides: 6 };
+/** Animals of a herd that are heard one by one. */
+const THUNDER = { animals: 9, gain: 0.13 };
+/** When the hooves come down in one stride of a gallop: three close together, one more, and then the flight without a sound. An even beat would be a train. */
+const GALLOP = [0, 0.12, 0.2, 0.36] as const;
 
-interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; take: TakeName; gain: number; mouth: SoundPlace }
+interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; foot: 'paw' | 'hoof'; gain: number; mouth: SoundPlace }
 interface Tone { gain: number; near?: number; echo?: number; rate?: number; after?: number }
 
 /** The sound of the chase. Each sound has a cause: a foot that lands, a breath of a stride, a bird in a tree. */
@@ -127,9 +130,9 @@ export class ChaseSound {
     this.fall = out.addSource(files.waterfall, WATER.fall.near);
     this.river = out.addSource(files.river, WATER.river.near);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
-    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, RUNS_FROM.lion), take: 'paws', gain: 0.13, mouth: { x: 0, y: 0, s: 0 } };
-    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS), take: 'paws', gain: 0.115, mouth: { x: 0, y: 0, s: 0 } };
-    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, RUNS_FROM.gazelle), take: 'hooves', gain: 0.1, mouth: { x: 0, y: 0, s: 0 } };
+    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, RUNS_FROM.lion), foot: 'paw', gain: 0.13, mouth: { x: 0, y: 0, s: 0 } };
+    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS), foot: 'paw', gain: 0.115, mouth: { x: 0, y: 0, s: 0 } };
+    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, RUNS_FROM.gazelle), foot: 'hoof', gain: 0.1, mouth: { x: 0, y: 0, s: 0 } };
     this.hunter = this.lion;
   }
 
@@ -234,20 +237,32 @@ export class ChaseSound {
     if (from < POUNCE) this.stalk.between(from, Math.min(until, POUNCE), ({ s, at }) => {
       const { runner, height } = this.lion;
       const x = runner.wayAt(s);
-      this.play('paws', { x, y: height(x, s), s }, { gain: 0.05, near: 3, echo: 0.1, rate: 0.72, after: this.wait(at) });
+      this.play('paw-earth', { x, y: height(x, s), s }, { gain: 0.05, near: 3, echo: 0.1, rate: 0.8, after: this.wait(at) });
       // Leaves give way below the soft paw.
-      this.play('gravel', { x, y: height(x, s), s }, { gain: 0.018, near: 3, echo: 0.1, rate: 0.55, after: this.wait(at) + 0.03 });
+      this.play('paw-sand', { x, y: height(x, s), s }, { gain: 0.016, near: 3, echo: 0.1, rate: 0.6, after: this.wait(at) + 0.03 });
       if (hash(this.turn, 21, 17) < 0.25) this.play('twigs', { x, y: height(x, s), s }, { gain: 0.025, near: 3, after: this.wait(at) });
     });
     for (const { at, take, who, gain } of ENTRANCE) if (at > from && at <= until) this.play(take, this[who].mouth, { gain, near: 6, echo: 0.5, after: this.wait(at) });
     this.planHeart(from, until);
     // The hooves of the whole herd, near at first and then away between the trees.
-    for (let k = 0; k < HERD.hooves; k++) {
-      const at = POUNCE + 0.35 + k * HERD.every;
-      if (at <= from || at > until) continue;
-      const s = RUNS_FROM.gazelle + 3 + (at - POUNCE) * 8 + hash(k, 1, 23) * 9;
-      const x = this.gazelle.runner.wayAt(s) + (hash(k, 2, 23) - 0.5) * 15;
-      this.play('hooves', { x, y: this.gazelle.height(x, s), s }, { gain: 0.2 * (1 - k / HERD.hooves), near: 9, echo: 0.6, after: this.wait(at) });
+    for (let one = 0; one < HERD.animals; one++) {
+      const starts = POUNCE + 0.25 + hash(one, 3, 23) * 0.7;
+      this.gallop({ one, starts, strides: HERD.strides, from, until }, (at) => {
+        const s = RUNS_FROM.gazelle + 3 + (at - POUNCE) * 8 + hash(one, 1, 23) * 9;
+        const x = this.gazelle.runner.wayAt(s) + (hash(one, 2, 23) - 0.5) * 15;
+        const fades = 1 - (at - starts) / 3.4;
+        this.play('hoof-earth', { x, y: this.gazelle.height(x, s), s }, { gain: 0.17 * Math.max(fades, 0), near: 9, echo: 0.6, rate: 0.75 + 0.3 * hash(one, 4, 23), after: this.wait(at) });
+      });
+    }
+  }
+
+  /** The hooves of one animal of a herd between two moments. Each has its own stride, and no two strides are the same. */
+  private gallop({ one, starts, strides, from, until }: { one: number; starts: number; strides: number; from: number; until: number }, heard: (at: number) => void): void {
+    const long = 0.42 + 0.13 * hash(one, 5, 23);
+    const first = Math.max(Math.floor((from - starts) / long) - 1, 0);
+    for (let k = first; k < strides && starts + k * long <= until; k++) for (const [hoof, beat] of GALLOP.entries()) {
+      const at = starts + (k + beat + 0.07 * (hash(k * 4 + hoof, one, 37) - 0.5)) * long;
+      if (at > from && at <= until) heard(at);
     }
   }
 
@@ -260,8 +275,8 @@ export class ChaseSound {
       const at = HEART.from + (Math.sqrt(HEART.slow ** 2 + 2 * grows * k) - HEART.slow) / grows;
       if (at <= from) continue;
       if (at > until) return;
-      this.play('paws', this.lion.mouth, { gain: HEART.gain, near: 6, echo: 0, rate: 0.45, after: this.wait(at) });
-      this.play('paws', this.lion.mouth, { gain: HEART.gain * 0.6, near: 6, echo: 0, rate: 0.55, after: this.wait(at) + HEART.second });
+      this.play('paw-earth', this.lion.mouth, { gain: HEART.gain, near: 6, echo: 0, rate: 0.6, after: this.wait(at) });
+      this.play('paw-earth', this.lion.mouth, { gain: HEART.gain * 0.6, near: 6, echo: 0, rate: 0.72, after: this.wait(at) + HEART.second });
     }
   }
 
@@ -270,33 +285,38 @@ export class ChaseSound {
     const { runner, height } = this.gazelle;
     for (const herd of stampedesIn(runner.s - RUN, runner.s + LANE.long + 40)) {
       const starts = breaksOutAt(herd);
-      for (let k = Math.max(Math.ceil((from - starts) / THUNDER.every), 0); starts + k * THUNDER.every <= until; k++) {
-        const at = starts + k * THUNDER.every;
+      for (let one = 0; one < THUNDER.animals; one++) this.gallop({ one: herd.number * 31 + one, starts: starts + hash(one, herd.number, 41) * 0.8, strides: 60, from, until }, (at) => {
         const way = runAfter(at - starts, HERD_PACE);
-        if (at <= from || way > RUN - 8) continue;
-        const s = herd.s + way + hash(k, herd.number, 29) * LANE.long;
-        const x = wayX(s) + herd.side * (LANE.near + hash(k, herd.number, 31) * (LANE.far - LANE.near));
-        this.play('hooves', { x, y: height(x, s), s }, { gain: THUNDER.gain, near: 8, echo: 0.4, rate: 0.72, after: this.wait(at) });
-      }
+        if (way > RUN - 8) return;
+        const s = herd.s + way + hash(one, herd.number, 29) * LANE.long;
+        const x = wayX(s) + herd.side * (LANE.near + hash(one, herd.number, 31) * (LANE.far - LANE.near));
+        this.play(`hoof-${this.groundAt(-1)}`, { x, y: height(x, s), s }, { gain: THUNDER.gain, near: 8, echo: 0.4, rate: 0.66 + 0.2 * hash(one, herd.number, 43), after: this.wait(at) });
+      });
     }
   }
 
   /** Seconds from now until a moment of the chase is seen on the screen. */
   private wait(at: number): number { return at - this.seconds + this.picture * SEEN_AFTER; }
 
-  private land({ runner, height, take, gain, mouth }: Tread, { leg, s, at, leapt }: Footfall): void {
+  /** What a foot steps on. `below`: metres of the water below the ground. */
+  private groundAt(below: number): 'earth' | 'sand' | 'mud' {
+    if (below > -0.25 || hash(this.turn, 11, 17) < this.level(MUD)) return 'mud';
+    return hash(this.turn, 7, 17) < this.level(SAND) ? 'sand' : 'earth';
+  }
+
+  private land({ runner, height, foot, gain, mouth }: Tread, { leg, s, at, leapt }: Footfall): void {
     const place: SoundPlace = { x: runner.wayAt(s), y: 0, s };
     place.y = height(place.x, s);
     const after = this.wait(at);
     const water = waterAt(place.x, place.s);
     const isWet = place.y < water;
-    if (isWet) this.play('splash', place, { gain: gain * 2.4, after, rate: take === 'paws' ? 0.85 : 1.1 });
-    else this.play(hash(this.turn, 7, 17) < this.level(GRAVEL) ? 'gravel' : take, place, { gain, after });
+    if (isWet) this.play('splash', place, { gain: gain * 2.4, after, rate: foot === 'paw' ? 0.85 : 1.1 });
+    else this.play(`${foot}-${this.groundAt(water - place.y)}`, place, { gain: gain * (leg.endsWith('Front') ? 1 : 0.7), after });
     if (!isWet && hash(this.turn, 9, 17) < this.level(TWIGS)) this.play('twigs', place, { gain: gain * 0.45, after });
     // The first foot after a high leap takes the whole weight.
     if (leapt > 0) this.play(isWet ? 'plunge' : 'landing', place, { gain: gain * 2.6, after });
     // A runner breathes out with each stride, when the front feet take its weight.
-    if (take === 'paws' && leg === 'leftFront') this.play('breath', mouth, { gain: 0.07 + 0.22 * this.weary, near: 3, echo: 0.1, rate: 1.45, after });
+    if (foot === 'paw' && leg === 'leftFront') this.play('breath', mouth, { gain: 0.07 + 0.22 * this.weary, near: 3, echo: 0.1, rate: 1.45, after });
     // Deep water flies up in front of the chest.
     if (isWet && leg === 'leftFront' && place.y < water - 0.1) this.play('plunge', place, { gain: gain * 1.1, after, rate: 1.15 });
   }

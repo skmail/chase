@@ -8,16 +8,11 @@ RATE = 48000
 ROOT = Path(__file__).resolve().parents[2]
 # name: take, where each sound starts, seconds of a slot, low and high end in Hz
 CUTS = {
-    'paws': ('paws', [0.78, 1.34, 1.87, 2.40, 5.36], 0.26, 45, 5000),
-    'hooves': ('hooves', [3.20, 3.39, 3.59, 3.75, 3.95, 4.71, 5.09], 0.16, 90, 7000),
     'splash': ('splash', [2.16, 2.58, 2.78, 3.02, 3.23, 3.67], 0.21, 90, 6000),
     'landing': ('landing', [0.60], 0.55, 40, 5000),
     'breath': ('breath', [1.38, 1.68, 2.04], 0.28, 80, 5000),
-    'snarl': ('snarl', [0.31], 1.25, 50, 7000),
-    'gravel': ('gravel', [1.57, 2.28, 2.97, 3.72, 4.45, 5.14, 5.85], 0.28, 90, 6500),
     'twigs': ('twigs', [1.59, 1.97, 2.69, 3.77, 4.00], 0.11, 300, 7000),
     'plunge': ('plunge', [0.33, 1.18], 0.85, 60, 6000),
-    'growl': ('growl', [0.50, 1.07, 2.75], 0.95, 45, 3500),
     'snort': ('snort', [1.25, 4.38], 0.65, 70, 6500),
     'wings': ('wings', [0.87], 1.3, 120, 6000),
     'stones': ('stones', [0.58], 1.6, 150, 6500),
@@ -37,6 +32,7 @@ BEDS = {
 }
 WATERS = ('waterfall', 'river')
 
+quoted = lambda name: f"'{name}'" if '-' in name else name
 def read(name, sides=1):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ROOT / f'scratch/sound/takes/{name}.mp3', '-ac', str(sides), '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.float32).astype(np.float64)
@@ -57,6 +53,39 @@ def slot(x, start, seconds):
     window = int(n * 0.15)
     loudest = max(db(cut[i:i + window]) for i in range(0, n - window, window // 3))
     return cut, loudest - db(cut[-n // 4:])
+
+def step(dice, seconds, weight, ground, grains=0):
+    """One step: the weight that comes down, the ground that gives way below it, and loose grains that fall back. weight: Hz, seconds, level. ground: low, high, seconds, level."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    vary = lambda x, much=0.12: x * dice.uniform(1 - much, 1 + much)
+    hz, long, level = weight
+    hz, long = vary(hz), vary(long)
+    # A soft body has no tone: its pitch falls at once, and a low noise lies over it.
+    thud = np.sin(2 * np.pi * (hz * t + hz * 0.02 * (1 - np.exp(-t / 0.02)))) * np.exp(-t / long) * np.minimum(t / 0.007, 1)
+    low = band(dice.standard_normal(n + 4000), 40, 260)[2000:2000 + n]
+    thud = level * (0.6 * thud + 0.8 * low / np.abs(low).max() * np.exp(-t / (long * 0.8)) * np.minimum(t / 0.006, 1))
+    a, b, gives, loud = ground
+    noise = band(dice.standard_normal(n + 4000), vary(a), vary(b))[2000:2000 + n]
+    # The heel, and a moment later the toes.
+    late = dice.uniform(0.018, 0.034)
+    form = np.exp(-t / vary(gives)) * np.minimum(t / 0.005, 1) + 0.6 * np.exp(-np.maximum(t - late, 0) / vary(gives)) * np.clip((t - late) / 0.006, 0, 1)
+    out = thud + loud * noise / np.abs(noise).max() * form
+    for _ in range(int(vary(grains, 0.4))):
+        at, wide = int(dice.exponential(0.035) * RATE + 0.01 * RATE), int(dice.uniform(0.001, 0.004) * RATE)
+        if at + wide < n * 0.7: out[at:at + wide] += dice.standard_normal(wide) * np.hanning(wide) * dice.uniform(0.02, 0.09) * loud * 2
+    out = band(np.pad(out, 2000), 40, 6000)[2000:-2000]
+    out *= np.cos(np.clip((t / seconds - 0.4) / 0.6, 0, 1) * np.pi / 2) ** 3
+    return 0.5 * out / np.abs(out).max()
+
+STEPS = {
+    'paw-earth': lambda dice: step(dice, 0.24, (62, 0.045, 1), (180, 1400, 0.028, 0.3), 6),
+    'paw-sand': lambda dice: step(dice, 0.26, (58, 0.035, 0.7), (500, 3400, 0.045, 0.36), 26),
+    'paw-mud': lambda dice: step(dice, 0.26, (70, 0.05, 0.9), (220, 1100, 0.05, 0.6)),
+    'hoof-earth': lambda dice: step(dice, 0.17, (98, 0.024, 0.9), (260, 1900, 0.015, 0.4), 5),
+    'hoof-sand': lambda dice: step(dice, 0.18, (88, 0.02, 0.7), (600, 3600, 0.03, 0.42), 18),
+    'hoof-mud': lambda dice: step(dice, 0.2, (104, 0.03, 0.8), (240, 1300, 0.035, 0.6)),
+}
 
 failed, sounds = [], {}
 for name, (take, starts, seconds, low, high) in CUTS.items():
@@ -79,7 +108,14 @@ for name, (take, low, high) in BEDS.items():
     print(f'{name}: loop of {len(x) / RATE:.1f} s, above 6 kHz {hiss:.0f} dB')
     if hiss > -20: failed.append(f'{name} hisses')
     write(name, x)
-lines = '\n'.join(f"  {name}: {{ count: {s['count']}, seconds: {s['seconds']} }}," for name, s in sounds.items())
+for name, make in STEPS.items():
+    cuts = [make(np.random.default_rng([k, len(name), ord(name[-1])])) for k in range(12)]
+    falls = [max(db(cut[i:i + 960]) for i in range(0, len(cut) - 960, 480)) - db(cut[-len(cut) // 4:]) for cut in cuts]
+    print(f'{name}: 12 steps made by code, fall {min(falls):.0f} to {max(falls):.0f} dB')
+    if min(falls) < 15: failed.append(f'{name} does not fall 15 dB to its end')
+    write(name, np.concatenate(cuts))
+    sounds[name] = {'count': 12, 'seconds': len(cuts[0]) / RATE}
+lines = '\n'.join(f"  {quoted(name)}: {{ count: {s['count']}, seconds: {s['seconds']} }}," for name, s in sounds.items())
 (ROOT / 'src/game/sound/takes.ts').write_text(f"""/** Made by tools/sound/cut.py: how many sounds each file of public/sound holds, and the seconds of each one. */
 export const TAKES = {{
 {lines}

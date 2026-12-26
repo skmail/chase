@@ -1,11 +1,8 @@
 /** Made by tools/sound/cut.py: how many sounds each file of public/sound holds, and the seconds of each one. */
 export const TAKES = {
-  paws: { count: 5, seconds: 0.26 },
-  hooves: { count: 7, seconds: 0.16 },
   splash: { count: 6, seconds: 0.21 },
   landing: { count: 1, seconds: 0.55 },
   breath: { count: 3, seconds: 0.28 },
-  gravel: { count: 7, seconds: 0.28 },
   twigs: { count: 5, seconds: 0.11 },
   plunge: { count: 2, seconds: 0.85 },
   snort: { count: 2, seconds: 0.65 },
@@ -17,6 +14,12 @@ export const TAKES = {
   owl: { count: 1, seconds: 1.35 },
   frog: { count: 2, seconds: 0.85 },
   cricket: { count: 8, seconds: 0.3 },
+  'paw-earth': { count: 12, seconds: 0.24 },
+  'paw-sand': { count: 12, seconds: 0.26 },
+  'paw-mud': { count: 12, seconds: 0.26 },
+  'hoof-earth': { count: 12, seconds: 0.17 },
+  'hoof-sand': { count: 12, seconds: 0.18 },
+  'hoof-mud': { count: 12, seconds: 0.2 },
 } as const;
 export type TakeName = keyof typeof TAKES;
 
