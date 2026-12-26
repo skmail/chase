@@ -1,7 +1,6 @@
 import { AIR_WGSL } from '../../engine/render/air.wgsl.ts';
 import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
-import { WATER } from '../world/land.ts';
-import { worldWgsl } from './world.wgsl.ts';
+import { MAP_ROWS, worldWgsl } from './world.wgsl.ts';
 
 /** The order of the pictures of the ground, see `GROUND_KINDS`. */
 export const GROUND_WGSL = /* wgsl */ `${FRAME_WGSL}${AIR_WGSL}${worldWgsl(1)}
@@ -21,10 +20,11 @@ fn fieldAt(corner: vec2u, slot: u32) -> Ground {
 
 @vertex fn field(@location(0) corner: vec2u, @builtin(instance_index) slot: u32) -> Ground { return fieldAt(corner, slot); }
 
-/** The same grid, flat: the water of the marsh. */
+/** The same grid, flat: at the height of the water. */
 @vertex fn pool(@location(0) corner: vec2u, @builtin(instance_index) slot: u32) -> Ground {
   var out = fieldAt(corner, slot);
-  out.place.y = ${WATER} - world.eye.z;
+  let row = rowAt(i32(world.slots[slot].y) + i32(corner.y));
+  out.place.y = textureLoad(landMap, vec2i(i32(corner.x), row), 0).w - world.eye.z;
   out.clip = view.projection * vec4f(out.place, 1.0);
   out.normal = vec3f(0.0, 1.0, 0.0);
   return out;
@@ -34,26 +34,72 @@ fn wave(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
   return along * cos(dot(at, along) * 6.2831853 / long + world.eye.w * speed);
 }
 
-/** Dark still water: it shows the sky and the ground below it, and small waves run over it. */
+/** The pattern of running water: it is drawn along with the water for a moment, and two of these moments take turns, so that it never tears. */
+fn drawn(place: vec2f, flow: vec2f, cell: f32) -> vec3f {
+  let t = world.eye.w / 1.6;
+  var sum = vec3f(0.0);
+  for (var k = 0; k < 2; k++) {
+    let phase = fract(t + f32(k) * 0.5);
+    // Forward is -z.
+    let at = place - vec2f(flow.x, -flow.y) * (phase - 0.5) * 1.6 + vec2f(f32(k) * 7.3, 0.0);
+    let here = patches(at, cell);
+    let step = cell * 0.22;
+    let bent = vec2f(patches(at + vec2f(step, 0.0), cell) - here, patches(at + vec2f(0.0, step), cell) - here);
+    sum += vec3f(here, bent) * (1.0 - abs(phase * 2.0 - 1.0));
+  }
+  return sum;
+}
+
+/** The foam around stones: from the fourth byte of the map of light. */
+fn foamAt(place: vec3f, beside: f32) -> f32 {
+  let uv = vec2f((beside * 2.0 + 64.0) / 128.0, (world.eye.x - place.z) / ${MAP_ROWS}.0);
+  let found = textureSampleLevel(glowMap, evenly, uv, 0.0).a;
+  return found * found * smoothstep(32.0, 26.0, abs(beside));
+}
+
+/** Water: it shows the sky, the bed through its shallow edge, and its own dark depth. A river runs, and breaks white at stones and over its fords. */
 @fragment fn water(in: Ground) -> @location(0) vec4f {
   let spot = landAt(in.place.xz);
-  let marsh = smoothstep(0.35, 0.8, spot.shares.w);
   let deep = in.place.y - spot.height;
-  if (marsh <= 0.0 || deep <= 0.0) { discard; }
+  if (deep <= 0.0) { discard; }
+  let marsh = spot.shares.w;
+  let speed = length(spot.flow);
+  let runs = saturate(speed);
   let far = length(in.place);
   let at = vec2f(in.place.x + view.eye.x, in.place.z + view.eye.z);
   let calm = exp(-far / 30.0);
   let bend = wave(at, vec2f(0.8, 0.6), 1.28, 1.9) + wave(at, vec2f(-0.6, 0.8), 0.64, 2.7) * 0.6 + wave(at, vec2f(0.28, -0.96), 0.32, 3.9) * 0.35;
-  let normal = normalize(vec3f(bend.x, 0.0, bend.y) * 0.022 * calm + vec3f(0.0, 1.0, 0.0));
+  var tilt = bend * 0.022 * calm;
+  var broken = 0.0;
+  if (runs > 0.0) {
+    let large = drawn(in.place.xz, spot.flow, 1.5);
+    let small = drawn(in.place.xz, spot.flow * 1.15, 0.375);
+    let fine = drawn(in.place.xz, spot.flow * 0.9, 0.1875);
+    tilt = (large.yz * 0.55 + small.yz * 0.4 * exp(-far / 22.0)) * runs;
+    // Foam comes in scattered flakes: many near a stone, a few where the water is shallow and quick.
+    let shallow = smoothstep(0.32, 0.08, deep) * smoothstep(0.01, 0.06, deep) * 0.2;
+    let many = foamAt(in.place, spot.beside) * 0.75 + shallow;
+    let flakes = small.x * 0.5 + fine.x * 0.28 + large.x * 0.22;
+    let soft = 0.07 + 0.1 * smoothstep(8.0, 40.0, far);
+    broken = smoothstep(1.0 - soft, 1.0 + soft, flakes + many) * runs;
+  }
+  let normal = normalize(vec3f(tilt.x, 1.0, tilt.y));
   let ray = in.place / far;
   let mirrored = reflect(ray, normal);
   let sky = airAt(normalize(vec3f(mirrored.x, abs(mirrored.y) + 0.02, mirrored.z)));
   let shine = 0.03 + 0.97 * pow(1.0 - saturate(dot(-ray, normal)), 5.0);
   let open = openAt(in.place, spot.beside, vec3f(0.0, 1.0, 0.0));
-  let murk = vec3f(0.02, 0.03, 0.028) * (look.sunLight * sunAt(in.place, normal) * 0.3 + skylight(normal, 1.0)) * 3.0;
-  let light = mix(murk, sky * mix(0.45, 1.0, open), shine);
-  // At its edge the water is thin: the mud shows through it.
-  let cover = saturate(shine + 1.0 - exp(-deep * 14.0)) * smoothstep(0.0, 0.03, deep) * marsh;
+  let lit = look.sunLight * sunAt(in.place, normal);
+  let around = skylight(vec3f(0.0, 1.0, 0.0), open);
+  // Three tones: the bed at the edge, green in the shallows, and dark in the deep.
+  let clear = mix(vec3f(0.045, 0.075, 0.06), vec3f(0.012, 0.026, 0.028), smoothstep(0.12, 0.8, deep));
+  let murk = mix(clear, vec3f(0.06, 0.09, 0.084) * 0.33, marsh) * (lit * 0.3 + around) * 3.0;
+  var light = mix(murk, sky * mix(0.45, 1.0, open), shine);
+  let white = vec3f(0.4, 0.43, 0.43) * (lit * 0.3 + around);
+  light = mix(light, white, broken * 0.8);
+  // At its edge the water is thin: the bed shows through it.
+  let murky = mix(4.2, 14.0, marsh);
+  let cover = saturate(max(shine + 1.0 - exp(-deep * murky), broken * 0.85)) * smoothstep(0.0, 0.035, deep);
   return vec4f(hazed(light, in.place), cover);
 }
 
@@ -121,10 +167,19 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   // Far away the single blades are too small to see: the land itself has the colour of its grass, in tufts and in broad waves.
   let straw = vec3f(0.6, 0.39, 0.15) * (0.42 + 0.55 * patches(in.place.xz, 1.5) + 0.35 * broad);
   soil.color = mix(soil.color, straw, spot.shares.y * mix(0.72, 1.0, smoothstep(8.0, 48.0, far)));
+  // Stones and wet gravel lie at the edge of all water that is not in the marsh.
+  var shore = gravel;
+  shore.color *= mix(vec3f(0.5, 0.45, 0.38), vec3f(0.85, 0.5, 0.36), spot.shares.z) * mix(1.0, 0.5, spot.twilight);
+  let bank = smoothstep(-0.55, -0.02, spot.water - spot.height + (wide - 0.5) * 0.45) * (1.0 - spot.shares.w);
+  soil = over(soil, shore, bank * step(0.001, bank));
   // Steep land is bare rock in layers.
   let layer = patches(vec2f(in.place.x * 0.06, in.place.y + view.eye.y) , 0.75);
   let rock = mix(vec3f(0.36, 0.15, 0.085), vec3f(0.56, 0.27, 0.15), layer);
   soil.color = mix(soil.color, rock, spot.shares.z * smoothstep(0.9, 0.7, up.y));
+  let ledge = patches(vec2f(in.place.x * 0.05 + in.place.z * 0.03, in.place.y + view.eye.y), 1.5) * 0.6 + layer * 0.4;
+  let pale = mix(vec3f(0.3, 0.21, 0.13), vec3f(0.55, 0.42, 0.27), ledge);
+  let grey = mix(vec3f(0.07, 0.08, 0.06), vec3f(0.17, 0.175, 0.15), ledge);
+  soil.color = mix(soil.color, mix(grey, pale, spot.shares.y), (1.0 - spot.shares.z) * (1.0 - spot.shares.w) * smoothstep(0.74, 0.6, up.y + (wide - 0.5) * 0.14));
   // The pictures lie flat on the land: their x is x, and their y is z.
   let near = exp(-far / 60.0);
   let normal = normalize(up + vec3f(-soil.slope.x, 0.0, -soil.slope.y) * -1.5 * near);

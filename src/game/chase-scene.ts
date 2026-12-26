@@ -9,6 +9,7 @@ import type { Runner } from './chase/runner.ts';
 import { ChunkRing } from './land/chunk-ring.ts';
 import { drawGroundPictures, GROUND_KINDS, makeFlatPipeline } from './land/ground-pictures.ts';
 import { Ground, makeGroundPipelines, type GroundPipelines } from './land/ground.ts';
+import { Falls, makeFallPipelines, type FallPipelines } from './land/falls.ts';
 import { LandView, worldLayout } from './land/land-view.ts';
 import { makeThingPipelines, Things, type LoadedThing, type ThingPipelines } from './land/things.ts';
 import { LEVELS } from './land/things.wgsl.ts';
@@ -22,7 +23,8 @@ import { Flecks, makeFleckPipelines, type FleckPipelines } from './render/flecks
 import { packedLayout, PackedLoader, type PackedPart } from './render/packed-object.ts';
 import { MOST_THINGS, type Chunk } from './world/chunk-job.ts';
 import { WALL_KINDS } from './world/canyon.ts';
-import { heightAt, WATER, wayX } from './world/land.ts';
+import { heightAt, wayX } from './world/land.ts';
+import { mirrorAt } from './world/forms.ts';
 import { PERCH_KINDS } from './world/perches.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
@@ -33,17 +35,17 @@ const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_K
 export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'gazelle', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
 
 export type SceneFiles = ReadonlyMap<ObjectId, BakedObject>;
-export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; flecks: FleckPipelines; life: LifePipelines }
+export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; flecks: FleckPipelines; falls: FallPipelines; life: LifePipelines }
 export interface SceneParts { device: GPUDevice; renderer: Renderer; files: SceneFiles; pipelines: ScenePipelines; makeLand: (chunk: number) => Promise<Chunk> }
 
 export async function makeScenePipelines(device: GPUDevice, frame: GPUBindGroupLayout): Promise<ScenePipelines> {
   const packed = packedLayout(device);
   const world = worldLayout(device);
-  const [animals, flat, ground, things, life, flecks] = await Promise.all([
+  const [animals, flat, ground, things, life, flecks, falls] = await Promise.all([
     makeAnimalPipelines(device, { frame, packed, world }), makeFlatPipeline(device, frame, packed), makeGroundPipelines(device, frame, world), makeThingPipelines(device, { frame, packed, world }), makeLifePipelines(device, { frame, packed, world }),
-    makeFleckPipelines(device, frame, world),
+    makeFleckPipelines(device, frame, world), makeFallPipelines(device, frame, world),
   ]);
-  return { packed, world, animals, flat, ground, things, life, flecks };
+  return { packed, world, animals, flat, ground, things, life, flecks, falls };
 }
 
 function bonesOf({ head }: BakedObject) {
@@ -69,6 +71,7 @@ export class ChaseScene {
   /** Pieces of land that came before the life was loaded. */
   private readonly early: Chunk[] = [];
 
+  private falls: Falls | undefined;
   constructor(given: SceneParts) {
     const { device, pipelines, makeLand } = given;
     this.given = given;
@@ -115,7 +118,8 @@ export class ChaseScene {
     this.life = new Life(device, pipelines.life, { world: this.land.group, loaded: beasts });
     for (const chunk of this.early.splice(0)) this.life.learn(chunk);
     this.flecks = new Flecks(device, pipelines.flecks, this.land.group);
-    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land), this.life, this.flecks);
+    this.falls = new Falls(device, pipelines.falls, this.land.group);
+    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land), this.life, this.falls, this.flecks);
   }
 
   /** Load work, and for a jump in time: all land that is seen at this moment. */
@@ -142,6 +146,7 @@ export class ChaseScene {
     land!.see(camera, chase, chase.seconds);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
   }
+    this.falls!.at(camera);
 
   private graze(): void {
     const { seconds, gazelle: { pose } } = this.chase;
@@ -167,7 +172,14 @@ export class ChaseScene {
     // At the start only the lion is sharp, and then the focus goes over to the herd.
     const herd = focusAt(this.chase.seconds);
     lens.far = (near + 1.6) * (1 - herd) + (far + 6) * herd;
-    lens.water = WATER;
+    lens.water = mirrorAt(-position[2]);
+  }
+
+  /** The face of the lion. */
+  private feel(): void {
+    const { seconds, lion: { phase }, gap } = this.chase;
+    setMood(this.mood, { seconds, runs: 1 - creepingAt(seconds), phase, gap });
+    writeFace(this.animals.bones, 0, { face: LION_FACE, mood: this.mood });
   }
 
   private put(number: number, actor: Actor, { pose, x, y, s }: Runner, { position }: Camera): void {

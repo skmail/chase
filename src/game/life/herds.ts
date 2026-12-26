@@ -1,6 +1,6 @@
 import { SPEED } from '../chase/story.ts';
 import { isInWall } from '../world/canyon.ts';
-import { heightAt, WATER, wayX } from '../world/land.ts';
+import { heightAt, waterAt, wayX } from '../world/land.ts';
 import { clamp, Dice, smooth } from '../world/noise.ts';
 import { sharesAt, WORLDS, type WorldName } from '../world/worlds.ts';
 import { BANDS, SKY, SPECIES, type Band, type Species } from './kinds.ts';
@@ -132,7 +132,7 @@ export function membersOf(group: Group, blocks: readonly Block[]): Member[] {
       const calm = kind.calm[Math.floor(dice.next() * kind.calm.length)];
       const facing = found.flight + dice.between(-1.5, 1.5);
       const height = heightAt(found.x, found.s);
-      const y = band.on === 'water' ? WATER : band.on === 'air' ? height + band.high! + i * 4 : height;
+      const y = band.on === 'water' ? waterAt(found.x, found.s) : band.on === 'air' ? height + band.high! + i * 4 : height;
       const canWalk = calm !== kind.walk || isClear(found, facing + Math.PI, { long: 9, body: kind.body, blocks });
       members.push({ ...found, species, kind, on: band.on, y, size, facing, calm: canWalk ? calm : kind.calm[0], own, fleesAt: group.fleeS / SPEED + dice.between(0, 0.65), looks: dice.between(0.9, ALERT) });
     }
@@ -150,7 +150,7 @@ function placeIn({ band, s, d }: Group, given: { kind: Species; dice: Dice; wish
     if (Math.abs(beside) < band.beside[0] - 1.5 || beside * d < 0) continue;
     const place = { x: wayX(at) + beside, s: at };
     if (members.some((one) => (one.x - place.x) ** 2 + (one.s - at) ** 2 < Math.max(one.kind.apart, kind.apart) ** 2)) continue;
-    if (band.on === 'water' && heightAt(place.x, at) > WATER - 0.05) continue;
+    if (band.on === 'water' && heightAt(place.x, at) > waterAt(place.x, at) - 0.05) continue;
     const flight = flightFrom(place, wish + dice.between(-0.12, 0.12), kind.body, blocks);
     if (flight) return { ...place, ...flight };
   }

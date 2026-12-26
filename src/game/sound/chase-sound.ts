@@ -6,7 +6,7 @@ import type { Chase } from '../chase/chase.ts';
 import { CHARGE, RUNS_FROM, START, stalkOf } from '../chase/entrance.ts';
 import type { Runner } from '../chase/runner.ts';
 import { hash } from '../world/noise.ts';
-import { WATER } from '../world/land.ts';
+import { waterAt } from '../world/land.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
@@ -193,7 +193,8 @@ export class ChaseSound {
     const place: SoundPlace = { x: runner.wayAt(s), y: 0, s };
     place.y = height(place.x, s);
     const after = this.wait(at);
-    const isWet = place.y < WATER;
+    const water = waterAt(place.x, place.s);
+    const isWet = place.y < water;
     if (isWet) this.play('splash', place, { gain: gain * 1.9, after, rate: take === 'paws' ? 0.85 : 1.1 });
     else this.play(hash(this.turn, 7, 17) < this.level(GRAVEL) ? 'gravel' : take, place, { gain, after });
     if (!isWet && hash(this.turn, 9, 17) < this.level(TWIGS)) this.play('twigs', place, { gain: gain * 0.8, after });
@@ -202,7 +203,7 @@ export class ChaseSound {
     // A runner breathes out with each stride, when the front feet take its weight.
     if (take === 'paws' && leg === 'leftFront') this.play('breath', mouth, { gain: 0.32, near: 3, echo: 0.1, after });
     // Deep water flies up in front of the chest.
-    if (isWet && leg === 'leftFront' && place.y < WATER - 0.1) this.play('plunge', place, { gain: gain * 1.1, after, rate: 1.15 });
+    if (isWet && leg === 'leftFront' && place.y < water - 0.1) this.play('plunge', place, { gain: gain * 1.1, after, rate: 1.15 });
   }
 
   /** An animal calls when the chase comes near to its place. */

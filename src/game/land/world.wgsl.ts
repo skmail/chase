@@ -18,9 +18,9 @@ struct World {
   bodies: array<vec4f, ${BODIES}>,
 }
 @group(${group}) @binding(0) var<uniform> world: World;
-/** For each metre of the way a row, and columns that lie close together near the way: height, slope along x and z, wetness. */
+/** For each metre of the way a row, and columns that lie close together near the way: height, slope along x and z, height of the water. */
 @group(${group}) @binding(1) var landMap: texture_2d<f32>;
-/** For each metre of the way: x of its middle and the shares of the worlds. */
+/** For each metre of the way: x of its middle, the shares of the worlds, and how the water runs: metres in a second along x and along the way. */
 @group(${group}) @binding(2) var wayMap: texture_2d<f32>;
 @group(${group}) @binding(3) var shadeMap: texture_2d<f32>;
 @group(${group}) @binding(4) var groundColors: texture_2d_array<f32>;
@@ -33,6 +33,9 @@ struct Spot {
   height: f32,
   slope: vec2f,
   wet: f32,
+  // Height of the water relative to the camera: under the ground where there is none.
+  water: f32,
+  flow: vec2f,
   // Metres beside the middle of the way.
   beside: f32,
   // Forest, grassland, canyon, marsh. The twilight has the rest.
@@ -71,10 +74,12 @@ fn landAt(place: vec2f) -> Spot {
     mix(textureLoad(landMap, vec2i(c, r.y), 0), textureLoad(landMap, vec2i(c + 1, r.y), 0), u), t);
   out.height = found.x - world.eye.z;
   out.slope = found.yz;
-  out.wet = found.w;
+  out.water = found.w - world.eye.z;
+  out.wet = saturate((out.water + 0.16 - out.height) * 5.0);
   let more = mix(textureLoad(wayMap, vec2i(1, r.x), 0), textureLoad(wayMap, vec2i(1, r.y), 0), t);
   out.shares = vec4f(way.yzw, more.x);
   out.twilight = more.y;
+  out.flow = more.zw;
   return out;
 }
 

@@ -1,7 +1,6 @@
 import { AIR_WGSL } from '../../engine/render/air.wgsl.ts';
 import { FRAME_WGSL } from '../../engine/render/frame.wgsl.ts';
 import { worldWgsl } from '../land/world.wgsl.ts';
-import { WATER } from '../world/land.ts';
 
 /** Numbers of one step on the card, and the pieces that it throws up: first the rings on water, then soft dust, then solid bits. */
 export const BURST_FLOATS = 8;
@@ -56,8 +55,8 @@ fn sheet(place: vec3f, corner: vec2f, size: f32, light: vec4f, form: f32) -> Fle
   let age = burst.place.w;
   let strength = burst.way.z;
   let spot = landAt(burst.place.xz);
-  let water = ${WATER} - world.eye.z;
-  let isWet = spot.height < water && spot.shares.w > 0.3;
+  let water = spot.water;
+  let isWet = spot.height < water;
   let luck = dice(burst.way.w * 97.0 + number, number * 1.7 + 3.0);
   let more = dice(number * 2.3 + 11.0, burst.way.w * 61.0 + number);
   let turn = luck.x * 6.2831853;

@@ -53,6 +53,13 @@ function glide(seconds: number, key: Number): number {
   return valueAt(i, key) + (valueAt(i + 1, key) - valueAt(i, key)) * eased;
 }
 
+/** How far the picture is turned away from the way, as a slope to the right: a large form of the land lies where the camera looks. */
+export function lookAside(seconds: number, golden: number): number {
+  const angle = glide(seconds, 'angle') * mix(1, TIGHT, golden) * Math.PI * 2;
+  const far = glide(seconds, 'far');
+  return (-Math.sin(angle) * far) / (Math.cos(angle) * far + 3);
+}
+
 /** How much of a surge of an animal the camera goes along with. The rest shows as pulling away or falling back. */
 const ALONG = 0.92;
 /** From the side the camera must see both animals: for each metre of gap it goes back so far, and comes near again when the lion does. */

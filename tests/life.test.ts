@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { fleeSpeedOf, groupOf, GROUP_STEP, isClear, membersOf, skyGroupOf, State, stateOf, type Member, type Moves } from '../src/game/life/herds.ts';
 import { Roster } from '../src/game/life/roster.ts';
 import { makeChunk } from '../src/game/world/chunk-job.ts';
-import { WATER, heightAt, wayX } from '../src/game/world/land.ts';
+import { heightAt, waterAt, wayX } from '../src/game/world/land.ts';
 import { ROUND_LENGTH, WORLDS } from '../src/game/world/worlds.ts';
 
 const move = (seconds: number, speed: number) => ({ seconds, speed, frames: 24, first: 0 });
@@ -45,7 +45,7 @@ test('nobody crosses the way or stands in rock, and ducks float', () => {
   for (const member of members) {
     if (member.on === 'air') continue;
     expect(isClear(member, member.flight, { long: 20, body: 0, blocks: [] })).toBe(true);
-    if (member.on === 'water') expect(heightAt(member.x, member.s)).toBeLessThan(WATER);
+    if (member.on === 'water') expect(heightAt(member.x, member.s)).toBeLessThan(waterAt(member.x, member.s));
     const side = Math.sign(member.x - wayX(member.s));
     for (let t = -12; t < 12; t += 0.25) {
       stateOf(member, MOVES, member.fleesAt + t, state);

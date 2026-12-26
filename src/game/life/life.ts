@@ -6,7 +6,7 @@ import type { BakedObject } from '../objects/baked-file.ts';
 import type { ObjectId } from '../objects/catalogue.ts';
 import type { PackedPart } from '../render/packed-object.ts';
 import type { Chunk } from '../world/chunk-job.ts';
-import { CHUNK, heightAt, WATER } from '../world/land.ts';
+import { CHUNK, heightAt, waterAt } from '../world/land.ts';
 import { smooth } from '../world/noise.ts';
 import { State, stateOf, type Member, type Moves } from './herds.ts';
 import { SPECIES } from './kinds.ts';
@@ -124,7 +124,7 @@ export class Life implements Drawing {
     const high = kind.high * member.size;
     const ground = state.isAtHome || member.on !== 'ground' ? member.y : heightAt(state.x, state.s);
     // A bird that leaves the water flies over the banks.
-    const y = (member.on === 'water' ? WATER : ground) + state.up - position[1];
+    const y = (member.on === 'water' ? waterAt(state.x, state.s) : ground) + state.up - position[1];
     const isSeen = this.isSeen(x, y + high / 2, z, high * 1.6);
     const hasShadow = far < SHADOW;
     if (!isSeen && !hasShadow) return;

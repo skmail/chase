@@ -1,6 +1,6 @@
 import { CATALOGUE } from '../objects/catalogue.ts';
 import { CHUNK, COLUMNS, distanceOf, heightBeside, waySlope, wayX } from './land.ts';
-import { facesBetween, flowAt, isBare, waterBeside } from './forms.ts';
+import { facesBetween, flowAt, isBare, isView, waterBeside } from './forms.ts';
 import { MARSH_WATER } from './open-land.ts';
 import { isInWall, wallsBetween } from './canyon.ts';
 import { GLOW_MOST, GLOWS, type Glow } from './glow.ts';
@@ -113,7 +113,7 @@ class Planter {
     const flow = flowAt(s, this.flow);
     if (flow[0] === 0 && flow[1] === 0) return;
     if (waterBeside(s, d) < heightBeside(s, d)) return;
-    const [row, column, wide] = [(s - this.start) * 2, d * 2 + SHADE_WIDTH / 2, (0.5 + size * 1.5) * 2];
+    const [row, column, wide] = [(s - this.start) * 2, d * 2 + SHADE_WIDTH / 2, (0.2 + size * 0.62) * 2];
     const long = Math.ceil(wide * 2.6);
     const speed = Math.hypot(...flow);
     for (let r = Math.max(Math.floor(row - long), 0); r <= Math.min(row + long, SHADE_ROWS - 1); r++) {
@@ -123,7 +123,7 @@ class Planter {
         const aside = Math.abs(a * flow[0] - b * flow[1]) / speed;
         const far = Math.hypot(down > 0 ? down / 2.4 : down * 1.3, aside);
         const at = (r * SHADE_WIDTH + c) * 4 + 3;
-        if (far < 1) this.glow[at] = Math.max(this.glow[at], (1 - far) ** 0.8 * GLOW_MOST);
+        if (far < 1) this.glow[at] = Math.max(this.glow[at], (1 - far) ** 1.2 * GLOW_MOST);
       }
     }
   }
@@ -154,6 +154,12 @@ function mayStand(order: Planting, number: number, { s, d }: { s: number; d: num
   return over > 0.06 || order.world === 'marsh';
 }
 
+/** Rock is bare, and tall plants do not stand in front of what is worth a look. */
+function isKeptFree({ world, step, lies }: Planting, s: number, d: number): boolean {
+  if (world === 'canyon' && isInWall(s, d)) return true;
+  return isBare(s, d) || (step > 5 && !lies && isView(s, d));
+}
+
 /** Light goes as its square root, so that a weak shine at the edge keeps its steps. */
 const packedLight = (light: number): number => Math.round(Math.sqrt(clamp(light / GLOW_MOST)) * 255);
 
@@ -164,7 +170,6 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
   const [first, last] = [Math.floor((chunk * CHUNK - 5) / step), Math.ceil(((chunk + 1) * CHUNK + 5) / step)];
   const wide = Math.ceil(to / step);
   const isLarge = order.shade >= 0.9 && step > 5;
-  const isTall = step > 5 && !order.lies;
   for (let i = first; i <= last; i++) {
     for (let j = -wide; j <= wide; j++) {
       const dice = new Dice(i * 4099 + j, number * 131 + 7);
@@ -172,10 +177,8 @@ function plant(planter: Planter, order: Planting, number: number, chunk: number)
       const d = (j + 0.5 + (dice.next() - 0.5) * 0.9) * step;
       const far = Math.abs(d);
       if (far < from || far > to) continue;
-      if (order.world === 'canyon' && isInWall(s, d)) continue;
-      if (isBare(s, d, isTall)) continue;
       const share = sharesAt(s)[world];
-      if (share < 0.02 || !mayStand(order, number, { s, d }, share, dice.next())) continue;
+      if (share < 0.02 || isKeptFree(order, s, d) || !mayStand(order, number, { s, d }, share, dice.next())) continue;
       const size = dice.between(...order.size) * (0.6 + 0.4 * smooth(0, 0.5, share)) * (order.trodden ? 0.55 + 0.45 * smooth(1, 8, far) : 1);
       if (isLarge) {
         if (!planter.isFree(s, d, order.shade * size * 0.6)) continue;

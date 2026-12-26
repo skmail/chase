@@ -6,6 +6,7 @@ import { JOINT } from '../../engine/animation/skeleton.ts';
 import type { Chunk } from '../world/chunk-job.ts';
 import { ROWS, SHADE_ROWS, SHADE_WIDTH, THING_FLOATS } from '../world/chunk-job.ts';
 import { CHUNK, COLUMNS, wayX } from '../world/land.ts';
+import { flowAt } from '../world/forms.ts';
 import { sharesAt } from '../world/worlds.ts';
 import { ChunkRing } from './chunk-ring.ts';
 import type { GroundPictures } from './ground-pictures.ts';
@@ -42,6 +43,7 @@ export class LandView {
   private readonly wayMap: GPUTexture;
   private readonly shadeMap: GPUTexture;
   private readonly glowMap: GPUTexture;
+  private readonly flow: [number, number] = [0, 0];
   private readonly wayRows = new Float32Array(CHUNK * 8);
 
   constructor(device: GPUDevice, layout: GPUBindGroupLayout, options: { ring: ChunkRing; pictures: GroundPictures; mostThings: number }) {
@@ -83,6 +85,7 @@ export class LandView {
       wayRows[row * 8] = wayX(s);
       const shares = sharesAt(s);
       for (let k = 0; k < shares.length; k++) wayRows[row * 8 + 1 + k] = shares[k];
+      wayRows.set(flowAt(s, this.flow), row * 8 + 6);
     }
     queue.writeTexture({ texture: this.wayMap, origin: [0, y] }, wayRows, { bytesPerRow: 32 }, [2, CHUNK]);
     queue.writeBuffer(this.things, (slot * this.things.size) / SLOTS, things);
