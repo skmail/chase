@@ -121,6 +121,15 @@ export function runAfter(since: number, speed: number): number {
   return way < last ? way : last + REST * Math.tanh((way - last) / REST);
 }
 
+const spot = { x: 0, s: 0 };
+/** Where an animal of a stampede is. The answer is used again by the next call. */
+export function laneAt({ s, own, lane, fleesAt }: Member, seconds: number): Readonly<typeof spot> {
+  const way = seconds < fleesAt ? 0 : runAfter(seconds - fleesAt, lane!.speed);
+  spot.s = s + way;
+  spot.x = wayX(spot.s) + lane!.d + weaveOf(way, own);
+  return spot;
+}
+
 /** Metres between two clouds of dust that one animal leaves. */
 const PUFFS = 3.4;
 /** The dust behind a herd: gives the place, the seconds since the hooves were there, and a number for each cloud. */

@@ -4,7 +4,7 @@ import { READER } from '../../world-objects/pack/reader.ts';
 import { COMMON } from '../../world-objects/shader.ts';
 import { MOST_THINGS } from '../world/chunk-job.ts';
 import { CHUNK } from '../world/land.ts';
-import { BODIES, BODY, SLOTS, worldWgsl } from './world.wgsl.ts';
+import { BODY, TRAIL, TREADERS, SLOTS, worldWgsl } from './world.wgsl.ts';
 
 /** Pictures in which things are drawn: the camera and three shadows. */
 export const VIEWS = 4;
@@ -183,21 +183,43 @@ fn windAt(place: vec2f, own: f32) -> vec2f {
   return vec2f(0.75, 0.66) * (0.55 + 0.45 * wave) + vec2f(-0.66, 0.75) * small * 0.16;
 }
 
-/** A small plant bends away from an animal that runs through it, and swings for a moment after it. The first two balls of each animal are its trunk. */
+/** Metres beside the camera at which an animal ran, so many metres behind where it is now. */
+fn ranAt(animal: u32, behind: f32) -> f32 {
+  let at = clamp(behind, 0.0, ${TRAIL - 1.001});
+  let k = u32(at);
+  let a = world.trails[animal * ${TRAIL / 4}u + k / 4u][k % 4u];
+  let b = world.trails[animal * ${TRAIL / 4}u + (k + 1u) / 4u][(k + 1u) % 4u];
+  return mix(a, b, at - f32(k));
+}
+
+/** A body of some width that runs through plants: they open before it, swing after it, and stay pressed down in its track for some seconds. */
+fn pressed(aside: f32, behind: f32, wide: f32) -> vec3f {
+  if (abs(aside) > 1.6 || behind < -1.8 || behind > ${TRAIL}.0) { return vec3f(0.0); }
+  let side = select(-1.0, 1.0, aside > 0.0);
+  let after = max(behind, 0.0) / 12.0;
+  let comes = smoothstep(-1.8, -0.5, behind);
+  let swing = comes * exp(-after * 3.2) * cos(after * 13.0) * exp(-aside * aside * 1.6);
+  // The track itself is narrow, and rises slowly.
+  let track = comes * exp(-after * 0.45) * smoothstep(${TRAIL}.0, ${TRAIL - 8}.0, behind) * exp(-aside * aside * 5.0);
+  return (vec3f(side * 0.62, -0.34 * abs(swing), -0.5) * swing + vec3f(side * 0.35, -0.75, -0.6) * track * (1.0 - 0.6 * abs(swing))) * wide * 3.0;
+}
+
+/** What the animals do to a small plant. The first two balls of each of the three are its trunk. */
 fn brushed(place: vec3f, up: f32) -> vec3f {
-  var pushed = vec3f(0.0);
-  for (var i = 0u; i < ${BODIES}u; i += ${BODY}u) {
-    let body = (world.bodies[i].xyz + world.bodies[i + 1u].xyz) * 0.5;
-    let off = place.xz - body.xz;
-    if (abs(off.x) > 1.6 || off.y < -1.8 || off.y > 14.0) { continue; }
-    let side = select(-1.0, 1.0, off.x > 0.0);
-    let beside = exp(-off.x * off.x * 1.6);
-    // The seconds since the middle of the animal was here.
-    let after = off.y / 12.0;
-    let open = smoothstep(-1.8, -0.5, off.y) * exp(-max(after, 0.0) * 3.2) * select(1.0, cos(after * 13.0), after > 0.0);
-    pushed += vec3f(side * 0.62, -0.34 * abs(open), -0.5) * open * beside * world.bodies[i].w * 3.0;
+  var push = vec3f(0.0);
+  for (var animal = 0u; animal < 3u; animal++) {
+    let i = animal * ${BODY}u;
+    let behind = place.z - (world.bodies[i].z + world.bodies[i + 1u].z) * 0.5;
+    if (behind < -1.8 || behind > ${TRAIL}.0) { continue; }
+    push += pressed(place.x - ranAt(animal, behind), behind, world.bodies[i].w);
   }
-  return pushed * up;
+  for (var i = 0u; i < ${TREADERS}u; i++) {
+    let one = world.treaders[i];
+    if (one.w == 0.0) { break; }
+    push += pressed(place.x - one.x, place.z - one.z, one.w);
+  }
+  // Where many ran, a plant lies flat and goes no deeper.
+  return push / max(1.0, length(push) / 0.95) * up * smoothstep(34.0, 26.0, length(place));
 }
 
 fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
@@ -221,7 +243,7 @@ fn stand(index: u32, listed: u32, isLeaf: bool) -> Shown {
   let bend = windAt(place.xz, own) * look.wind * kind.box.w * up * up * size * kind.box.y;
   spot += vec3f(bend.x, -dot(bend, bend) * 0.5 / max(kind.box.y * size, 0.1), bend.y);
   // Wood and stone have no flex, and nothing moves them.
-  if (kind.box.w > 0.0 && kind.box.y < 2.6 && length(place) < 26.0) { spot += brushed(place, up) * min(kind.box.y * size, 0.9); }
+  if (kind.box.w > 0.0 && kind.box.y < 2.6 && length(place) < 34.0) { spot += brushed(place, up) * min(kind.box.y * size, 0.9); }
   if (isLeaf) {
     // Each spray trembles by itself.
     let own_ = dot(found.position, vec3f(7.1, 5.3, 9.7));

@@ -158,7 +158,7 @@ export class ChaseScene {
     this.flecks!.at(chase, camera, this.life!.roster);
     this.falls!.at(camera);
     this.focus(camera);
-    land!.see(camera, chase, chase.seconds);
+    land!.see(camera, chase, chase.seconds, this.life!.roster);
     writeLook(look, LOOKS, sharesAt(chase.s), heightAt(wayX(chase.s), chase.s) - camera.position[1]);
     look[EXPOSURE] *= irisAt(chase.seconds);
     look[MIST] *= mistAt(chase.seconds);

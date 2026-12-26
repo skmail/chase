@@ -92,12 +92,12 @@ fn sheet(place: vec3f, corner: vec2f, size: f32, light: vec4f, form: f32) -> Fle
     let t = age / long;
     // The air stops it soon: it swells and stays behind.
     let drift = (1.0 - exp(-age * 4.5)) / 4.5;
-    let speed = vec3f(cos(turn), 0.75 + luck.w * 1.1, sin(turn)) * (0.5 + luck.y * 0.9) - ahead * (0.7 + more.x * 1.4);
+    let speed = vec3f(cos(turn), 0.75 + luck.w * 1.1, sin(turn)) * (0.5 + luck.y * 1.1) - ahead * (0.7 + more.x * 1.4);
     let at = burst.place.xyz + vec3f(0.0, 0.05, 0.0) + speed * drift * strength * 2.1 + vec3f(0.3, 0.1, 0.0) * look.wind * age;
     let earth = spot.shares.x * vec3f(0.16, 0.12, 0.08) + spot.shares.y * vec3f(0.55, 0.4, 0.22) + spot.shares.z * vec3f(0.52, 0.27, 0.16) + spot.twilight * vec3f(0.1, 0.1, 0.12);
-    let light = earth * (sky + sun * 0.42);
-    let size = mix(0.07, 0.42 + more.y * 0.25, sqrt(t)) * (0.6 + 0.5 * strength);
-    return sheet(at, corner, size, vec4f(light, dusty * 0.36 * strength * smoothstep(0.0, 0.08, t) * (1.0 - t) * (1.0 - t)), 0.0);
+    let light = earth * (sky * vec3f(1.12, 1.0, 0.84) + sun * 0.62);
+    let size = mix(0.08, 0.5 + dusty * 0.35 + more.y * 0.3, sqrt(t)) * (0.6 + 0.5 * strength);
+    return sheet(at, corner, size, vec4f(light, min(dusty * 0.62 * strength, 0.8) * smoothstep(0.0, 0.06, t) * (1.0 - t) * (1.0 - t) * smoothstep(1.2, 4.0, length(at))), 0.0);
   }
 
   let away = vec3f(cos(turn), 0.0, sin(turn));

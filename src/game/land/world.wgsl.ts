@@ -8,6 +8,10 @@ export const SLOTS = 16;
 /** Balls of one animal: two of its trunk, and its feet. */
 export const BODY = 6;
 export const BODIES = BODY * 3;
+/** Metres behind each hunter and the gazelle for which the plants know where it ran. */
+export const TRAIL = 32;
+/** Animals of a running herd that the plants near the camera feel. */
+export const TREADERS = 16;
 
 /** The land itself as pictures, and the numbers of this frame. Each shader says in which group it has them. */
 export const worldWgsl = (group: number): string => /* wgsl */ `
@@ -18,6 +22,10 @@ struct World {
   slots: array<vec4f, ${SLOTS}>,
   // Metres relative to the camera, and the radius.
   bodies: array<vec4f, ${BODIES}>,
+  // For each of the three animals: metres beside the camera at which it ran, one number for each metre behind it.
+  trails: array<vec4f, ${(TRAIL / 4) * 3}>,
+  // Animals of a herd: metres relative to the camera, and the radius. The radius is 0 where there is none, and after the first of these no more follow.
+  treaders: array<vec4f, ${TREADERS}>,
 }
 @group(${group}) @binding(0) var<uniform> world: World;
 /** For each metre of the way a row, and columns that lie close together near the way: height, slope along x and z, height of the water. */
