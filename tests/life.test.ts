@@ -54,6 +54,9 @@ test('nobody crosses the way or stands in rock, and ducks float', () => {
   }
 });
 
+/** The most that a herd goes: its speed along the way, longer where the way itself goes across, and 0.05 for its own weaving. */
+const alongAt = (s: number, speed: number): number => speed * Math.hypot(1, Math.abs(wayX(s + 0.5) - wayX(s - 0.5)) + 0.05) + 0.02;
+
 test('no jump at any moment, and the feet go with the ground', () => {
   const [a, b] = [new State(), new State()];
   const step = 1 / 240;
@@ -61,7 +64,7 @@ test('no jump at any moment, and the feet go with the ground', () => {
     stateOf(member, MOVES, member.fleesAt + t, a);
     stateOf(member, MOVES, member.fleesAt + t + step, b);
     const gone = Math.hypot(b.x - a.x, b.s - a.s);
-    expect(gone).toBeLessThan((member.on === 'air' ? 20 : member.lane ? 12.5 : fleeSpeedOf(member, MOVES) * 1.05 + 1) * step);
+    expect(gone).toBeLessThan((member.lane ? alongAt(a.s, member.lane.speed) : member.on === 'air' ? 20 : fleeSpeedOf(member, MOVES) * 1.05 + 1) * step);
     if (a.now !== b.now || member.kind.climb > 0 || member.on === 'air' || t < 0) continue;
     const { speed, seconds } = MOVES[a.now];
     expect(Math.abs((b.nowTurns - a.nowTurns) * speed * seconds * member.size - gone)).toBeLessThan(member.lane ? gone * 0.01 + 1e-6 : 1e-6);
