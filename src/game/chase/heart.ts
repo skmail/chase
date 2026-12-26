@@ -2,7 +2,7 @@ import { BEGIN, CHARGE, POUNCE } from './entrance-times.ts';
 import { smooth } from '../world/noise.ts';
 
 /** A twig breaks below the paw of the lion, and the gazelle looks up. */
-export const TWIG = -2.3;
+export const TWIG = 0;
 /** While the gazelle looks, the lion hears and sees only it: beats of its heart in a second at the start and just before the pounce. */
 export const HEART = { from: TWIG + 0.5, slow: 1.1, fast: 2.3 };
 /** Beats a second, more in each second. */

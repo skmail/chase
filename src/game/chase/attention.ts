@@ -1,5 +1,5 @@
 import { smooth } from '../world/noise.ts';
-import { CHARGE, POUNCE } from './entrance-times.ts';
+import { POUNCE } from './entrance-times.ts';
 
 /** What the face of the lion does. Angles in radians, positive to the right and up. All others go from 0 to 1. */
 export interface Mood {
@@ -32,8 +32,8 @@ function follow(track: Track, long: number, seconds: number): number {
 }
 
 /** Where the attention of the lion is. The eyes jump there and hold, and the head comes after them: that is what makes a look alive. */
-const ASIDE: Track = [[-99, 0.05], [-19.2, -0.14], [-17.7, 0.05], [-10.2, 0.2], [-9.1, 0]];
-const UP: Track = [[-99, -0.1], [-20.4, 0.03], [-19.2, 0.06], [-17.7, 0], [-13.9, -0.12], [-12.9, 0.04], [-10.2, 0.09], [-9.1, 0]];
+const ASIDE: Track = [[-99, 0.05], [-7.9, 0.2], [-6.8, 0]];
+const UP: Track = [[-99, -0.1], [-7.9, 0.09], [-6.8, 0]];
 const EYES = 0.07;
 const HEAD = { long: 0.75, late: 0.1, share: 0.8 };
 const headAt = (track: Track, seconds: number): number => HEAD.share * follow(track, HEAD.long, seconds - HEAD.late);
@@ -45,15 +45,15 @@ const BEHIND = 0.16;
 export const lateAside = (seconds: number): number => headAside(seconds) - headAside(seconds - BEHIND);
 export const lateUp = (seconds: number): number => headUp(seconds - BEHIND) - headUp(seconds);
 
-const SQUINT: Track = [[-99, 0.35], [-8.8, 0.45], [-2, 0.15], [1.6, 0.5], [POUNCE - 0.3, 0.2], [CHARGE - 1.2, 0.45]];
-const EAR_RIGHT: Track = [[-99, 0.3], [-21, 0], [-19.4, 0.9], [-18.2, 0], [-12.6, 0.8], [-11.8, 0.1], [-10.35, 1], [-9, 0], [-0.6, 0.5], [0.3, 0]];
-const EAR_LEFT: Track = [[-99, 0.5], [-20.6, 0.9], [-19.6, 0], [-15.4, 0.8], [-14.2, 0], [-9.6, 0.5], [-8.7, 0], [-3.8, 0.7], [-2.9, 0]];
-const FLAT: Track = [[-99, 0.15], [-2, 0], [1.4, 0.45], [POUNCE, 0.6], [CHARGE - 1.4, 0.3]];
+const SQUINT: Track = [[-99, 0.35], [-6.5, 0.45], [0.3, 0.15], [3.9, 0.5], [POUNCE - 0.3, 0.2]];
+const EAR_RIGHT: Track = [[-99, 0.3], [-8.05, 1], [-6.7, 0], [1.7, 0.5], [2.6, 0]];
+const EAR_LEFT: Track = [[-99, 0.5], [-7.3, 0.5], [-6.4, 0], [-1.5, 0.7], [-0.6, 0]];
+const FLAT: Track = [[-99, 0.15], [0.3, 0], [3.7, 0.45], [POUNCE, 0.6]];
 /** Its look is fixed and hungry, but not angry. */
-const BROW: Track = [[-99, 0.3], [-2, 0.1], [1.6, 0.5], [POUNCE, 0.2], [CHARGE - 1.2, 0.45]];
+const BROW: Track = [[-99, 0.3], [0.3, 0.1], [3.9, 0.5], [POUNCE, 0.2]];
 /** Its lips part once when it smells the herd. */
-const JAW: Track = [[-99, 0], [-7.4, 0.12], [-6, 0], [POUNCE - 0.2, 0.3], [CHARGE - 1.4, 0.1]];
-const BLINKS = [-21.3, -18.6, -14.6, -11.2, -7.2, -4.4] as const;
+const JAW: Track = [[-99, 0], [-5.1, 0.12], [-3.7, 0], [POUNCE - 0.2, 0.3]];
+const BLINKS = [-4.9, -2.1] as const;
 
 const blinkAt = (since: number): number => smooth(0, 0.08, since) * smooth(0.27, 0.11, since);
 /** An ear twitches: a fly, or a sound. */

@@ -272,14 +272,19 @@ fn ripple(at: vec2f, along: vec2f, long: f32, speed: f32) -> vec2f {
     let far = length(place);
     let at = vec2f(place.x + view.eye.x, place.z + view.eye.z);
     let bend = ripple(at, vec2f(0.8, 0.6), 1.28, 1.9) + ripple(at, vec2f(-0.6, 0.8), 0.64, 2.7) * 0.6 + ripple(at, vec2f(0.28, -0.96), 0.32, 3.9) * 0.35;
-    let normal = normalize(vec3f(bend.x, 0.0, bend.y) * 0.016 * exp(-far / 30.0) + vec3f(0.0, 1.0, 0.0));
-    let along = reflect(place / far, normal);
-    let seen = mirrored(place, vec3f(along.x, abs(along.y), along.z), grainAt(in.position.xy));
+    let gust = gustAt(at);
+    let wide = ripple(at, vec2f(0.6, -0.8), 5.12, 1.1) + ripple(at, vec2f(0.28, 0.96), 2.56, 1.6) * 0.7;
+    let normal = normalize(vec3f(bend.x, 0.0, bend.y) * 0.016 * exp(-far / 30.0) + vec3f(wide.x, 0.0, wide.y) * 0.016 * gust * exp(-far / 90.0) + vec3f(0.0, 1.0, 0.0));
+    // Each point meets another small wave: over some pictures that draws the mirror out into long soft shapes.
+    let grain = grainAt(in.position.xy);
+    var along = reflect(place / far, normal);
+    along.y = abs(along.y) + WAVES_LIFT * gust * grain * grain;
+    let seen = mirrored(place, normalize(along), grain);
     // The water mirrors the sky already: what stands in front of the sky takes its place.
-    let shine = 0.03 + 0.97 * pow(1.0 - saturate(dot(-place / far, normal)), 5.0);
+    let shine = waterShine(dot(-place / far, normal), gust);
     let sky = airAt(normalize(vec3f(along.x, abs(along.y) + 0.02, along.z)));
     // Dark water shows a little more than a clean mirror would.
-    let share = min(shine * 1.6 + 0.06, 1.0) * covered * seen.a * clearTo(place);
+    let share = min(shine * 1.4 + 0.04, 1.0) * covered * seen.a * clearTo(place);
     light = max(light + (seen.rgb - sky * 0.8) * share, light * 0.25);
   }
   light = max(light + shades.rgb, light * 0.7);

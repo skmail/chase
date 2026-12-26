@@ -83,8 +83,8 @@ const BEAT = { gain: 0.3, second: 0.24, hush: 0.35 };
 
 /** The voices of the entrance, in seconds of the chase. */
 const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; gain: number }[] = [
-  { at: START + 1.6, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.2, take: 'breath', who: 'lion', gain: 0.3 }, { at: START + 7, take: 'breath', who: 'lion', gain: 0.3 },
-  { at: TWIG, take: 'twigs', who: 'lion', gain: 0.42 }, { at: -1.7, take: 'snort', who: 'gazelle', gain: 0.4 }, { at: 2.35, take: 'breath', who: 'lion', gain: 0.22 },
+  { at: START + 1.2, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.6, take: 'breath', who: 'lion', gain: 0.3 },
+  { at: TWIG, take: 'twigs', who: 'lion', gain: 0.42 }, { at: TWIG + 0.6, take: 'snort', who: 'gazelle', gain: 0.4 }, { at: POUNCE - 0.65, take: 'breath', who: 'lion', gain: 0.22 },
   { at: POUNCE, take: 'breath', who: 'lion', gain: 0.5 }, { at: POUNCE + 0.5, take: 'wings', who: 'gazelle', gain: 0.6 },
   { at: POUNCE + 1, take: 'landing', who: 'lion', gain: 0.35 }, { at: POUNCE + 1.75, take: 'breath', who: 'lion', gain: 0.3 }, { at: CHARGE - 0.55, take: 'snort', who: 'gazelle', gain: 0.5 },
 ];
@@ -94,8 +94,11 @@ const THUNDER = { animals: 9, gain: 0.13 };
 /** When the hooves come down in one stride of a gallop: three close together, one more, and then the flight without a sound. An even beat would be a train. */
 const GALLOP = [0, 0.12, 0.2, 0.36] as const;
 
+/** Metres from the camera at which a step of the chase is as loud as its recording: a little nearer than the camera mostly is. */
+const STEP = 4.5;
+
 interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; foot: 'paw' | 'hoof'; gain: number; mouth: SoundPlace; /** Up to this second its steps are planned. */ planned: number }
-interface Tone { gain: number; near?: number; echo?: number; rate?: number; after?: number }
+interface Tone { gain: number; near?: number; /** A step: see `Shot`. */ isClose?: boolean; echo?: number; rate?: number; after?: number }
 
 /** The sound of the chase. Each sound has a cause: a foot that lands, a breath of a stride, a bird in a tree. */
 export class ChaseSound {
@@ -223,14 +226,14 @@ export class ChaseSound {
     mouth.s = runner.s + runner.build.nose;
   }
 
-  private play(take: TakeName, place: SoundPlace, { gain, near = 4, echo = 0.25, rate = 1, after = 0 }: Tone): void {
+  private play(take: TakeName, place: SoundPlace, { gain, near = 4, isClose = false, echo = 0.25, rate = 1, after = 0 }: Tone): void {
     const { count, seconds } = TAKES[take];
     this.turn++;
     // It goes through all recordings, and a small change of the tone hides that they come again.
     const alike = ALIKE[take];
     const from = (alike ? alike[this.turn % alike.length] : this.turn % count) * seconds;
     const tone = 0.95 + 0.1 * hash(this.turn, 3, 17);
-    this.out.play({ buffer: this.files[take], from, seconds, gain: gain * (0.8 + 0.4 * hash(this.turn, 5, 17)), rate: rate * tone, echo, near, after }, place);
+    this.out.play({ buffer: this.files[take], from, seconds, gain: gain * (0.8 + 0.4 * hash(this.turn, 5, 17)), rate: rate * tone, echo, near, isClose, after }, place);
   }
 
   private planSteps(tread: Tread, until: number): void {
@@ -286,9 +289,9 @@ export class ChaseSound {
     const place: SoundPlace = { x: runner.wayAt(s), y: 0, s };
     place.y = height(place.x, s);
     // First the pad finds the ground, then the weight presses the leaves down, and they give way.
-    this.play('paw-earth', place, { gain: 0.17, near: 4, echo: 0.25, rate: 0.72, after: this.wait(at) });
-    this.play('paw-sand', place, { gain: 0.075, near: 4, echo: 0.2, rate: 0.5, after: this.wait(at) + 0.05 });
-    if (hash(this.turn, 21, 17) < 0.3) this.play('twigs', place, { gain: 0.05, near: 4, echo: 0.3, rate: 0.8, after: this.wait(at) + 0.12 });
+    this.play('paw-earth', place, { gain: 0.17, near: 3, isClose: true, echo: 0.25, rate: 0.72, after: this.wait(at) });
+    this.play('paw-sand', place, { gain: 0.075, near: 3, isClose: true, echo: 0.2, rate: 0.5, after: this.wait(at) + 0.05 });
+    if (hash(this.turn, 21, 17) < 0.3) this.play('twigs', place, { gain: 0.05, near: 3, isClose: true, echo: 0.3, rate: 0.8, after: this.wait(at) + 0.12 });
   }
 
   /** The hooves of one animal of a herd between two moments. Each has its own stride, and no two strides are the same. */
@@ -360,11 +363,11 @@ export class ChaseSound {
     const after = this.wait(at);
     const water = waterAt(place.x, place.s);
     const isWet = place.y < water;
-    if (isWet) this.play('splash', place, { gain: gain * 2.4, after, rate: foot === 'paw' ? 0.85 : 1.1 });
-    else this.play(`${foot}-${this.groundAt(water - place.y)}`, place, { gain: gain * (leg.endsWith('Front') ? 1 : 0.7), after });
-    if (!isWet && hash(this.turn, 9, 17) < this.level(TWIGS)) this.play('twigs', place, { gain: gain * 0.45, after });
+    if (isWet) this.play('splash', place, { gain: gain * 2.4, near: STEP, isClose: true, after, rate: foot === 'paw' ? 0.85 : 1.1 });
+    else this.play(`${foot}-${this.groundAt(water - place.y)}`, place, { gain: gain * (leg.endsWith('Front') ? 1 : 0.7), near: STEP, isClose: true, after });
+    if (!isWet && hash(this.turn, 9, 17) < this.level(TWIGS)) this.play('twigs', place, { gain: gain * 0.45, near: STEP, isClose: true, after });
     // The first foot after a high leap takes the whole weight.
-    if (leapt > 0) this.play(isWet ? 'plunge' : 'landing', place, { gain: gain * 2.6, after });
+    if (leapt > 0) this.play(isWet ? 'plunge' : 'landing', place, { gain: gain * 2.6, near: STEP, isClose: true, after });
     // A runner breathes out with each stride, when the front feet take its weight.
     if (foot === 'paw' && leg === 'leftFront') this.play('breath', mouth, { gain: 0.07 + 0.22 * this.weary, near: 3, echo: 0.1, rate: 1.45, after });
     // Deep water flies up in front of the chest.

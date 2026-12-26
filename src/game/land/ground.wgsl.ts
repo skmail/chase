@@ -84,7 +84,9 @@ fn moonPath(place: vec3f, mirrored: vec3f, far: f32) -> vec3f {
   let at = vec2f(in.place.x + view.eye.x, in.place.z + view.eye.z);
   let calm = exp(-far / 30.0);
   let bend = wave(at, vec2f(0.8, 0.6), 1.28, 1.9) + wave(at, vec2f(-0.6, 0.8), 0.64, 2.7) * 0.6 + wave(at, vec2f(0.28, -0.96), 0.32, 3.9) * 0.35;
-  var tilt = bend * 0.022 * calm;
+  let gust = gustAt(at) * (1.0 - runs);
+  let wide = wave(at, vec2f(0.6, -0.8), 5.12, 1.1) + wave(at, vec2f(0.28, 0.96), 2.56, 1.6) * 0.7;
+  var tilt = bend * 0.022 * calm + wide * 0.016 * gust * exp(-far / 90.0);
   var broken = 0.0;
   if (runs > 0.0) {
     let large = drawn(in.place.xz, spot.flow, 1.5);
@@ -101,8 +103,8 @@ fn moonPath(place: vec3f, mirrored: vec3f, far: f32) -> vec3f {
   let normal = normalize(vec3f(tilt.x, 1.0, tilt.y));
   let ray = in.place / far;
   let mirrored = reflect(ray, normal);
-  let sky = airAt(normalize(vec3f(mirrored.x, abs(mirrored.y) + 0.02, mirrored.z)));
-  let shine = 0.03 + 0.97 * pow(1.0 - saturate(dot(-ray, normal)), 5.0);
+  let sky = airAt(normalize(vec3f(mirrored.x, abs(mirrored.y) + 0.02 + WAVES_LIFT * gust, mirrored.z)));
+  let shine = waterShine(dot(-ray, normal), gust);
   let open = openAt(in.place, spot.beside, vec3f(0.0, 1.0, 0.0));
   let lit = look.sunLight * sunAt(in.place, normal);
   let around = skylight(vec3f(0.0, 1.0, 0.0), open);

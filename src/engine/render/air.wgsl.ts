@@ -110,6 +110,18 @@ fn daylightBy(normal: vec3f, place: vec3f, open: f32, looks: Looks) -> vec3f {
   return sun * look.sunLight + skylight(normal, open);
 }
 
+/** Wind on still water comes in wide patches that wander: 0.25 where it lies calm, 1 where it is rough. */
+fn gustAt(at: vec2f) -> f32 {
+  let drift = view.eye.w * 0.35;
+  return mix(0.25, 1.0, smoothstep(0.36, 0.62, lump(vec3f((at.x + drift) * 0.022, (at.y - drift * 0.6) * 0.055, view.eye.w * 0.02))));
+}
+/**
+ * How much rough water mirrors, for the cosine of the look at its plane. From a flat angle only the sides of the waves that face us are seen, so it never
+ * becomes a clean mirror. Those sides also throw the look higher up: see WAVES_LIFT.
+ */
+fn waterShine(facing: f32, gust: f32) -> f32 { return 0.03 + 0.97 * pow(1.0 - saturate(facing + 0.11 * gust), 5.0); }
+const WAVES_LIFT = 0.16;
+
 /** The sun in a surface: a small bright spot on a smooth one, a wide faint one on a rough one. */
 fn highlight(normal: vec3f, eye: vec3f, rough: f32, sun: f32) -> vec3f {
   let facing = dot(normal, look.sunDirection);

@@ -14,6 +14,8 @@ export interface Shot {
   echo: number;
   /** Metres in which it stays as loud as the recording. */
   near: number;
+  /** For a small sound at the ground: much louder and clearer when the camera comes close than from some metres away. `near` is then where it is as loud as the recording. */
+  isClose: boolean;
   /** Seconds until it must be heard. */
   after: number;
 }
@@ -23,7 +25,12 @@ const VOICES = 32;
 /** Seconds in which a moving sound glides to its new place: about two frames. */
 const GLIDE = 0.03;
 
-interface Voice { panner: PannerNode; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number }
+/** How a small sound falls off: the metres below which it gets no louder, and how steeply. */
+const CLOSE = { from: 1.5, steep: 1.6 };
+/** Air and grass take the bright part of a sound: the highest tone in Hz beside the ear, and the metres in which half of it is lost. */
+const CLEAR = { most: 18000, half: 5, least: 1500 };
+
+interface Voice { panner: PannerNode; dull: BiquadFilterNode; isClose: boolean; gain: GainNode; echo: GainNode; source: AudioBufferSourceNode | null; place: SoundPlace; until: number }
 
 /** `start`: from this second of the piece on. A second below 0 is so far in the future. */
 export interface Music { readonly level: AudioParam; readonly start: (from: number) => void }
@@ -53,9 +60,10 @@ export class AudioOut {
     const panner = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 4, rolloffFactor: 1 });
     const gain = new GainNode(context);
     const echo = new GainNode(context);
-    gain.connect(panner).connect(this.master);
+    const dull = new BiquadFilterNode(context, { type: 'lowpass', frequency: CLEAR.most, Q: 0.5 });
+    gain.connect(dull).connect(panner).connect(this.master);
     gain.connect(echo).connect(this.sent);
-    return { panner, gain, echo, source: null, place: { x: 0, y: 0, s: 0 }, until: 0 };
+    return { panner, dull, isClose: false, gain, echo, source: null, place: { x: 0, y: 0, s: 0 }, until: 0 };
   }
 
   /** A place that gives sound back. The answer sets how much of it is heard. */
@@ -130,10 +138,14 @@ export class AudioOut {
     voice.source = source;
     voice.place = place;
     voice.until = start + shot.seconds / shot.rate;
-    voice.gain.gain.value = shot.gain;
+    voice.isClose = shot.isClose;
+    voice.gain.gain.value = shot.gain * (shot.isClose ? (shot.near / CLOSE.from) ** CLOSE.steep : 1);
     voice.echo.gain.value = shot.echo;
-    voice.panner.refDistance = shot.near;
+    voice.panner.distanceModel = shot.isClose ? 'exponential' : 'inverse';
+    voice.panner.refDistance = shot.isClose ? CLOSE.from : shot.near;
+    voice.panner.rolloffFactor = shot.isClose ? CLOSE.steep : 1;
     this.put(voice, 0);
+    this.clear(voice, 0);
     source.start(start, shot.from, shot.seconds);
   }
 
@@ -145,8 +157,21 @@ export class AudioOut {
     listener.forwardX.setTargetAtTime(-Math.sin(yaw) * flat, now, GLIDE);
     listener.forwardY.setTargetAtTime(Math.sin(pitch), now, GLIDE);
     listener.forwardZ.setTargetAtTime(-Math.cos(yaw) * flat, now, GLIDE);
-    for (const voice of this.voices) if (voice.until > now) this.put(voice, GLIDE);
+    for (const voice of this.voices) {
+      if (voice.until <= now) continue;
+      this.put(voice, GLIDE);
+      this.clear(voice, GLIDE);
+    }
     for (const source of this.sources) this.put(source, GLIDE);
+  }
+
+  /** A step beside the camera is bright, and one far ahead is only a dull thud. */
+  private clear({ dull, isClose, place }: Voice, glide: number): void {
+    const { context: { currentTime: now }, ears: [x, y, z] } = this;
+    const far = isClose ? Math.hypot(place.x - x, place.y - y, -place.s - z) : 0;
+    const tone = Math.max(CLEAR.most * 0.5 ** (far / CLEAR.half), CLEAR.least);
+    if (glide > 0) dull.frequency.setTargetAtTime(tone, now, glide);
+    else dull.frequency.cancelScheduledValues(now).setValueAtTime(tone, now);
   }
 
   /** Relative to the camera, so an endless world stays exact. */

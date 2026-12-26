@@ -9,8 +9,6 @@ import { relayView } from './relay.ts';
 const ALONG = 0.92;
 /** Metres that it stays farther back in the open grass: the hunter and the herds need room there. */
 const ROOM = 1.5;
-/** From the side the camera must see both animals: for each metre of gap it goes back so far, and comes near again when the lion does. */
-const WIDE = { from: 0.9, share: 0.85 };
 /** Metres that it is higher where the plants are high, so that it always looks over them and never goes through them. */
 const OVER = { grassland: 0.95, marsh: 0.6 };
 /** There it also looks higher, over them to the hills: the grass must not fill the whole picture. */
@@ -38,9 +36,6 @@ const LED = 0.3;
 /** Metres that it goes back then, so that the paws stay in the picture. */
 const LED_FAR = 1.1;
 
-/** 0 below 0 and even above it, without a corner. */
-const softly = (x: number): number => (x + Math.sqrt(x * x + 0.5)) / 2;
-
 /** The mean of a line around a place, with the most weight in its middle, so that nothing sharp is left. */
 function calm(line: (s: number) => number, s: number, reach: number): number {
   let sum = 0;
@@ -51,6 +46,18 @@ function calm(line: (s: number) => number, s: number, reach: number): number {
     all += weight;
   }
   return sum / all;
+}
+
+/** Metres from the middle of the lion back to its hind paws, the part of half the picture in which they stay, and how softly the picture gives way, in radians. */
+const PAWS = 1.6;
+const FRAME = 0.84;
+const GIVES = 0.04;
+/** The whole lion stays in the picture, down to its paws: the camera looks down more when they come near the lower edge. */
+function keepIn(camera: Camera, ground: number, s: number): void {
+  const [, y, z] = camera.position;
+  const highest = Math.atan(Math.tan(camera.fov / 2) * FRAME) - Math.atan2(y - ground, s + z);
+  const over = camera.pitch - highest;
+  camera.pitch -= (over + Math.sqrt(over * over + GIVES * GIVES)) / 2;
 }
 
 /** Metres between two points of the ground that the car knows. */
@@ -85,7 +92,7 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   const climbed = calm((at) => lion.raised(at), lead, CLIMB.calm);
   const relay = relayView(lead);
   const wide = Math.abs(relay);
-  const far = glide(seconds, 'far') + chase.hand.leads * LED_FAR + wide * RELAY.far + golden * ROOM + softly(chase.gap - WIDE.from) * WIDE.share * Math.sin(angle) ** 2 + climbed * CLIMB.far;
+  const far = glide(seconds, 'far') + chase.hand.leads * LED_FAR + wide * RELAY.far + golden * ROOM + climbed * CLIMB.far;
   const middle = s + (lead + (gazelle.s - lead) * about - s) * ALONG;
   const own = middle - Math.cos(angle) * far;
   const ofLion = (at: number) => lion.lineAt(at) + chase.hand.beside(at) * HANDS;
@@ -100,6 +107,8 @@ export function chaseCar(camera: Camera, chase: Chase): void {
   target[1] = calmGround(chase, seen, 0) + glide(seconds, 'lookHigh') + golden * AHEAD_UP + night * MOON_UP + climbed * CLIMB.look;
   target[2] = -seen;
   camera.lookAt(target);
+  camera.fov = glide(seconds, 'fov');
+  keepIn(camera, calmGround(chase, lead, 0), lead - PAWS);
   // The car leans a little into a bend of the way.
   camera.roll = calm(between, own + 6, CALM.drive) * 0.002 + calm(between, own - 6, CALM.drive) * 0.002 - calm(between, own, CALM.drive) * 0.004;
 }

@@ -1,11 +1,9 @@
-import { mix } from '../world/noise.ts';
+import { hash, mix } from '../world/noise.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { SPEED } from './story.ts';
 
-/** A place of the car behind the chase. `angle` in turns: 0 is right behind the lion, 0.25 would be level with it on the right, and below 0 is the left side. */
-interface Station {
-  /** Seconds in the round of the drive. */
-  at: number;
+/** A view from behind the chase. `angle` in turns: 0 is right behind the lion. It is never more than about 16 degrees: from the side there is only a flank and empty ground. */
+interface Shot {
   angle: number;
   /** Metres to the animal that it is about, and over the ground: always over the tops of the grass. */
   far: number;
@@ -14,43 +12,70 @@ interface Station {
   about: number;
   look: number;
   lookHigh: number;
+  /** The angle of the lens from the lower to the upper edge, in radians. */
+  fov: number;
 }
 
-/** One round of the drive, like somebody who hunts them with a car: it always stays behind, hangs on to the lion, pulls out to one side, draws almost level, and falls back. */
-const ROUND = 66;
-const STATIONS: readonly Station[] = [
-  { at: 0, angle: 0.03, far: 5.2, high: 2.35, about: 0, look: 0.55, lookHigh: 0.8 },
-  { at: 7, angle: 0.085, far: 4.3, high: 2.0, about: 0, look: 0.45, lookHigh: 0.8 },
-  { at: 15, angle: 0.16, far: 4.7, high: 1.9, about: 0.25, look: 0.5, lookHigh: 0.72 },
-  { at: 23, angle: 0.08, far: 6.6, high: 2.9, about: 0, look: 0.5, lookHigh: 0.75 },
-  { at: 30, angle: -0.03, far: 4.2, high: 2.1, about: 0, look: 0.5, lookHigh: 0.85 },
-  { at: 38, angle: -0.15, far: 4.6, high: 1.9, about: 0.3, look: 0.5, lookHigh: 0.75 },
-  { at: 46, angle: -0.11, far: 7.6, high: 3.6, about: 0.1, look: 0.5, lookHigh: 0.6 },
-  { at: 54, angle: -0.05, far: 4.4, high: 2.0, about: 0, look: 0.55, lookHigh: 0.85 },
-  { at: 60, angle: 0.01, far: 4.8, high: 2.2, about: 0, look: 0.55, lookHigh: 0.8 },
+/** What the views show: they differ in height, in distance and in what lies ahead, and not in the side. */
+const SHOTS: readonly Shot[] = [
+  // Over the shoulder of the lion.
+  { angle: 0.034, far: 4.6, high: 2, about: 0, look: 0.5, lookHigh: 0.85, fov: 0.72 },
+  // High up: the way of the gazelle through the land.
+  { angle: 0.014, far: 8.6, high: 5, about: 0.1, look: 0.7, lookHigh: 0.5, fov: 0.7 },
+  // Close above the mane through a wide lens: the ground flies past, and the gazelle is right in front.
+  { angle: 0.02, far: 3.9, high: 2.2, about: 0, look: 0.8, lookHigh: 0.8, fov: 0.9 },
+  // Far back through a long lens: the hills come near and stand large over the two.
+  { angle: 0.02, far: 12, high: 2.9, about: 0, look: 0.6, lookHigh: 1.1, fov: 0.4 },
+  // A little to one side, so that the gap between the two is seen.
+  { angle: 0.044, far: 6, high: 2.2, about: 0.2, look: 0.5, lookHigh: 0.8, fov: 0.62 },
+  // The follow of a car.
+  { angle: 0.022, far: 6, high: 2.9, about: 0, look: 0.55, lookHigh: 0.7, fov: 0.68 },
 ];
-/** The numbers of a station that change on the way to the next one. */
-type Number = Exclude<keyof Station, 'at'>;
 
-function valueAt(index: number, key: Number): number {
-  return STATIONS[index - Math.floor(index / STATIONS.length) * STATIONS.length][key];
+/** Seconds of a view with the move into the next one, as a mean, and how much earlier or later a move begins. */
+const LASTS = 8;
+const UNEVEN = 2.4;
+const timeAt = (index: number): number => index * LASTS + (hash(index, 1, 71) - 0.5) * UNEVEN;
+
+/** The views of a round in an order of its own: all of them come once before one comes again. */
+const orders = new Map<number, number[]>();
+function orderOf(round: number): number[] {
+  const known = orders.get(round);
+  if (known) return known;
+  const order = SHOTS.map((_, k) => k);
+  for (let k = order.length - 1; k > 0; k--) {
+    const other = Math.floor(hash(round, k, 73) * (k + 1));
+    [order[k], order[other]] = [order[other], order[k]];
+  }
+  orders.set(round, order);
+  return order;
 }
-function timeAt(index: number): number {
-  const round = Math.floor(index / STATIONS.length);
-  return STATIONS[index - round * STATIONS.length].at + round * ROUND;
+function shotAt(index: number): Shot {
+  const count = SHOTS.length;
+  const round = Math.floor(index / count);
+  const order = orderOf(round);
+  const k = index - round * count;
+  // Never the same view twice in a row, where one round goes over into the next.
+  const again = k < 2 && order[0] === orderOf(round - 1)[count - 1];
+  return SHOTS[order[again ? 1 - k : k]];
 }
 
-/** The part of the time that the car holds a place before it goes to the next one. */
+/** The value of a view, a little different each time. */
+function valueAt(index: number, key: keyof Shot): number {
+  const value = shotAt(index)[key];
+  if (key === 'angle') return value * (hash(index, 4, 71) < 0.5 ? -1 : 1) * mix(0.7, 1, hash(index, 5, 71));
+  return key === 'far' ? value * mix(0.94, 1.1, hash(index, 6, 71)) : value;
+}
+
+/** The part of the time that the car holds a view before it goes to the next one. */
 const HOLD = 0.28;
 
-/** The value at a moment. Each move eases out of one place and into the next: speed and push both begin and end at nothing. */
-export function glide(seconds: number, key: Number): number {
-  const time = seconds - Math.floor(seconds / ROUND) * ROUND;
-  let i = 0;
-  while (timeAt(i + 1) <= time) i++;
-  const t = Math.max(((time - timeAt(i)) / (timeAt(i + 1) - timeAt(i)) - HOLD) / (1 - HOLD), 0);
-  const eased = t * t * t * (t * (t * 6 - 15) + 10);
-  return valueAt(i, key) + (valueAt(i + 1, key) - valueAt(i, key)) * eased;
+/** The value at a moment. Each move eases out of one view and into the next: speed and push both begin and end at nothing. */
+export function glide(seconds: number, key: keyof Shot): number {
+  let i = Math.floor(seconds / LASTS) - 1;
+  while (timeAt(i + 1) <= seconds) i++;
+  const t = Math.max(((seconds - timeAt(i)) / (timeAt(i + 1) - timeAt(i)) - HOLD) / (1 - HOLD), 0);
+  return mix(valueAt(i, key), valueAt(i + 1, key), t * t * t * (t * (t * 6 - 15) + 10));
 }
 
 /** In the high golden grass it stays close behind them: from the side the stalks cover the legs. This is the share of each angle that is left. */
