@@ -14,6 +14,8 @@ const BEFORE = 30.6;
 export const SIDE = 2.5;
 export const PERCH_OUT = 1.85;
 const IDS: readonly ObjectId[] = ['perch-moss', 'perch-gold', 'perch-red', 'perch-moss', 'perch-moss'];
+/** The rock of a world, by its place in WORLDS. */
+export const perchIn = (world: number): ObjectId => IDS[world];
 export const PERCH_KINDS = [...new Set(IDS)];
 
 /** The top of the rock as it is measured by scratch/rock/top.ts: it rises along the way. Metres over the ground at its middle. */

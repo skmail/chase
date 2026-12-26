@@ -18,7 +18,7 @@ const pointsOf = (id: string): number[][] => {
 // The line of the middle of its body, each 10 cm.
 const line = Array.from({ length: 480 }, (_, k) => 51 + k * 0.1).map((s) => [wayX(s) + besideAt('lion', s), s]);
 for (const number of [1, 2]) {
-  const { things } = makeChunk({ chunk: number });
+  const { things } = makeChunk({ chunk: number, stays: [0, 0, 0, 0] });
   for (let i = 0; i < things.length; i += THING_FLOATS) {
     const [px, py, pz, size, turn] = things.subarray(i, i + 5);
     const { id } = CATALOGUE[Math.floor(things[i + 7])];

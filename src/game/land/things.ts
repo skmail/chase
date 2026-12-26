@@ -76,44 +76,59 @@ export class Things implements Drawing {
   private readonly pipelines: ThingPipelines;
   private readonly land: LandView;
   private readonly frame: GPUBindGroup;
+  private readonly device: GPUDevice;
   private readonly ordered: Ordered[] = [];
+  /** Four numbers for each part, in the order in which they came. */
+  private readonly parts: number[] = [];
+  private readonly kindBuffer: GPUBuffer;
   private readonly counts: GPUBuffer;
-  private readonly orders: GPUBuffer;
-  private readonly chooseGroup: GPUBindGroup;
+  private readonly starts: GPUBuffer;
+  private readonly lists: GPUBuffer;
   private readonly listGroup: GPUBindGroup;
+  /** These grow with the parts, so new things bring new ones. */
+  private grown: { parts: GPUBuffer; orders: GPUBuffer; group: GPUBindGroup } | undefined;
 
   constructor(device: GPUDevice, pipelines: ThingPipelines, options: { land: LandView; frame: GPUBindGroup; loaded: readonly LoadedThing[] }) {
     const { land, frame, loaded } = options;
+    this.device = device;
     this.pipelines = pipelines;
     this.land = land;
     this.frame = frame;
-    const kinds = new Float32Array(CATALOGUE.length * 8);
-    const parts: number[] = [];
+    const { STORAGE, COPY_DST } = GPUBufferUsage;
+    const buckets = CATALOGUE.length * LEVELS * COUNTED;
+    this.kindBuffer = this.make('kinds of things', CATALOGUE.length * 32, STORAGE | COPY_DST);
+    this.counts = this.make('counts of things', buckets * 4, STORAGE | COPY_DST);
+    this.starts = this.make('starts of lists', buckets * 4, STORAGE);
+    this.lists = this.make('lists of things', LISTED * VIEWS * 4, STORAGE);
+    this.listGroup = this.group('thing lists', pipelines.lists, [this.kindBuffer, land.things, this.lists]);
+    this.add(loaded);
+  }
+
+  /** New kinds of things, also during play: the land does not have them yet. */
+  add(loaded: readonly LoadedThing[]): void {
     for (const { object: { head }, levels } of loaded) {
       const kind = CATALOGUE.findIndex(({ id }) => id === head.id);
       const { radius, high, near, next, far } = reachOf(head.id as ObjectId, head.min, head.max);
-      kinds.set([radius, high, far, flexOf(head.id as ObjectId, high), near, next, levels.length, GLOWS.has(head.id) ? 1 : 0], kind * 8);
+      this.device.queue.writeBuffer(this.kindBuffer, kind * 32, new Float32Array([radius, high, far, flexOf(head.id as ObjectId, high), near, next, levels.length, GLOWS.has(head.id) ? 1 : 0]));
       for (const [level, list] of levels.entries()) for (const part of list) {
         this.ordered.push({ part, style: part.hair ? (level === 0 ? 'leaf' : 'far leaf') : part.patterned ? 'patterned' : 'solid', level, number: this.ordered.length });
-        parts.push(part.count, kind * LEVELS + level, part.indices ? 1 : 0, 0);
+        this.parts.push(part.count, kind * LEVELS + level, part.indices ? 1 : 0, 0);
       }
     }
     // Parts with one pipeline come one after the other, and the fine near ones first: they hide the far ones before those are painted.
     this.ordered.sort((a, b) => STYLES.indexOf(a.style) - STYLES.indexOf(b.style) || a.level - b.level);
     const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage;
-    const make = (label: string, size: number, usage: number) => device.createBuffer({ label, size, usage });
-    const buckets = CATALOGUE.length * LEVELS * COUNTED;
-    const kindBuffer = make('kinds of things', kinds.byteLength, STORAGE | COPY_DST);
-    const partBuffer = make('parts of things', parts.length * 4, STORAGE | COPY_DST);
-    device.queue.writeBuffer(kindBuffer, 0, kinds);
-    device.queue.writeBuffer(partBuffer, 0, new Uint32Array(parts));
-    this.counts = make('counts of things', buckets * 4, STORAGE | COPY_DST);
-    const starts = make('starts of lists', buckets * 4, STORAGE);
-    const lists = make('lists of things', LISTED * VIEWS * 4, STORAGE);
-    this.orders = make('orders of things', this.ordered.length * VIEWS * 20, STORAGE | INDIRECT);
-    const group = (label: string, layout: GPUBindGroupLayout, buffers: GPUBuffer[]) => device.createBindGroup({ label, layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-    this.chooseGroup = group('choose things', pipelines.choose.group, [kindBuffer, land.things, partBuffer, this.counts, starts, lists, this.orders]);
-    this.listGroup = group('thing lists', pipelines.lists, [kindBuffer, land.things, lists]);
+    this.grown?.parts.destroy();
+    this.grown?.orders.destroy();
+    const parts = this.make('parts of things', this.parts.length * 4, STORAGE | COPY_DST);
+    const orders = this.make('orders of things', this.ordered.length * VIEWS * 20, STORAGE | INDIRECT);
+    this.device.queue.writeBuffer(parts, 0, new Uint32Array(this.parts));
+    this.grown = { parts, orders, group: this.group('choose things', this.pipelines.choose.group, [this.kindBuffer, this.land.things, parts, this.counts, this.starts, this.lists, orders]) };
+  }
+
+  private make(label: string, size: number, usage: number): GPUBuffer { return this.device.createBuffer({ label, size, usage }); }
+  private group(label: string, layout: GPUBindGroupLayout, buffers: GPUBuffer[]): GPUBindGroup {
+    return this.device.createBindGroup({ label, layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
   }
 
   prepare(encoder: GPUCommandEncoder): void {
@@ -122,7 +137,7 @@ export class Things implements Drawing {
     const pass = encoder.beginComputePass({ label: 'choose things' });
     pass.setBindGroup(0, this.frame);
     pass.setBindGroup(1, this.land.group);
-    pass.setBindGroup(2, this.chooseGroup);
+    pass.setBindGroup(2, this.grown!.group);
     const most = Math.ceil(MOST_THINGS / 64);
     pass.setPipeline(count);
     pass.dispatchWorkgroups(most, SLOTS, VIEWS);
@@ -142,6 +157,7 @@ export class Things implements Drawing {
   private show(pass: GPURenderPassEncoder, pipelines: Partial<Record<Style, GPURenderPipeline>>, view: number): void {
     pass.setBindGroup(2, this.listGroup);
     pass.setBindGroup(3, this.land.group);
+    const { orders } = this.grown!;
     let last: Style | null = null;
     for (const { part, style, number } of this.ordered) {
       const pipeline = pipelines[style];
@@ -150,9 +166,9 @@ export class Things implements Drawing {
       last = style;
       pass.setBindGroup(1, part.group);
       const order = (view * this.ordered.length + number) * 20;
-      if (!part.indices) { pass.drawIndirect(this.orders, order); continue; }
+      if (!part.indices) { pass.drawIndirect(orders, order); continue; }
       pass.setIndexBuffer(part.indices.buffer, part.indices.format);
-      pass.drawIndexedIndirect(this.orders, order);
+      pass.drawIndexedIndirect(orders, order);
     }
   }
 }

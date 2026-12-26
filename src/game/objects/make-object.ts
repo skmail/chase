@@ -42,6 +42,17 @@ export async function makeObject({ id, pictures }: { id: ObjectId; pictures: Pic
   return made;
 }
 
+/** Those of these objects that this device does not have yet. */
+export async function notKept({ ids, pictures }: { ids: readonly ObjectId[]; pictures: Pictures }): Promise<ObjectId[]> {
+  const kept = await openKept();
+  const isKept = await Promise.all(ids.map(async (id) => {
+    const name = await fileNameOf(CATALOGUE.find((one) => one.id === id)!);
+    if (import.meta.env.DEV && (await fetch(`/baked/${name}`, { method: 'HEAD' })).headers.get('content-type') === 'application/octet-stream') return true;
+    return (await kept?.match(addressOf(name, pictures))) !== undefined;
+  }));
+  return ids.filter((_, k) => !isKept[k]);
+}
+
 /** Forgets the objects of older versions of the game. */
 export async function forgetOld(pictures: Pictures): Promise<void> {
   const kept = await openKept();

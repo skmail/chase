@@ -4,7 +4,7 @@ import { fleeSpeedOf, groupOf, GROUP_STEP, isClear, membersOf, skyGroupOf, State
 import { Roster } from '../src/game/life/roster.ts';
 import { makeChunk } from '../src/game/world/chunk-job.ts';
 import { heightAt, waterAt, wayX } from '../src/game/world/land.ts';
-import { ROUND_LENGTH, WORLDS } from '../src/game/world/worlds.ts';
+import { ROUND_LENGTH, WORLDS, staysNow } from '../src/game/world/worlds.ts';
 
 const move = (seconds: number, speed: number) => ({ seconds, speed, frames: 24, first: 0 });
 const MOVES: Moves = Object.fromEntries(Object.entries({
@@ -17,7 +17,7 @@ function membersOfRound(): { members: Member[]; roster: Roster } {
   const roster = new Roster();
   const members: Member[] = [];
   for (let chunk = -1; chunk <= 20; chunk++) {
-    roster.learn(makeChunk({ chunk }));
+    roster.learn(makeChunk({ chunk, stays: staysNow() }));
     if (chunk > 0) members.push(...roster.of(chunk - 1)!);
   }
   return { members, roster };

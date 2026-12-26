@@ -4,7 +4,7 @@ import { isInWall } from '../world/canyon.ts';
 import { isFirm } from '../world/forms.ts';
 import { heightAt, heightBeside, wayX } from '../world/land.ts';
 import { Dice, smooth } from '../world/noise.ts';
-import { sharesAt, WORLD_LENGTH, WORLDS, type WorldName } from '../world/worlds.ts';
+import { plainPlace, realPlace, remembered, sharesAt, WORLD_LENGTH, WORLDS, type WorldName } from '../world/worlds.ts';
 import type { Member } from './herds.ts';
 import { SPECIES, type SpeciesId } from './kinds.ts';
 
@@ -18,7 +18,7 @@ export interface Stampede {
 }
 interface Plan { world: WorldName; /** Metres in the world. */ from: number; to: number; who: readonly (readonly [SpeciesId, number])[] }
 
-const PLANS: readonly Plan[] = [
+export const PLANS: readonly Plan[] = [
   { world: 'grassland', from: 10, to: 230, who: [['zebra', 13], ['zebra-foal', 3]] },
   { world: 'canyon', from: 5, to: 260, who: [['zebra', 8], ['zebra-foal', 2]] },
   { world: 'twilight', from: 50, to: 400, who: [['stag', 2], ['hind', 7], ['fallow', 3], ['fawn', 2]] },
@@ -46,13 +46,13 @@ function isFree(s: number, side: number): boolean {
   return true;
 }
 
-const found = new Map<number, Stampede | null>();
+const found = remembered<Stampede | null>();
 /** The stampede with a number, or null where the land has no free lane. */
 export function stampedeOf(number: number): Stampede | null {
   const known = found.get(number);
   if (known !== undefined) return known;
   const { world, from, to } = PLANS[number % PLANS.length];
-  const start = (Math.floor(number / PLANS.length) * WORLDS.length + WORLDS.indexOf(world)) * WORLD_LENGTH;
+  const start = realPlace((Math.floor(number / PLANS.length) * WORLDS.length + WORLDS.indexOf(world)) * WORLD_LENGTH);
   let stampede: Stampede | null = null;
   for (let s = start + from; s + FREE <= start + to + LANE.long && !stampede; s += STEP) {
     // First the side that the camera sees better.
@@ -67,8 +67,8 @@ export function stampedeOf(number: number): Stampede | null {
 /** All stampedes that touch a part of the way. */
 export function* stampedesIn(from: number, to: number): Generator<Stampede> {
   const round = WORLD_LENGTH * WORLDS.length;
-  const first = Math.max(Math.floor((from - FREE) / round), 0) * PLANS.length;
-  for (let number = first; number < (Math.floor(to / round) + 1) * PLANS.length; number++) {
+  const first = Math.max(Math.floor(plainPlace(from - FREE) / round), 0) * PLANS.length;
+  for (let number = first; number < (Math.floor(plainPlace(to) / round) + 1) * PLANS.length; number++) {
     const one = stampedeOf(number);
     if (one && one.s < to && one.s + FREE > from) yield one;
   }

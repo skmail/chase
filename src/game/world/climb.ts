@@ -1,7 +1,7 @@
 import { clamp, mix } from './noise.ts';
 import { obstacleOf, OBSTACLE_STEP } from './obstacles.ts';
 import { hasPerch, perchOf } from './perches.ts';
-import { ROUND_LENGTH } from './worlds.ts';
+import { plainPlace, remembered, ROUND_LENGTH } from './worlds.ts';
 
 /** The large rise and fall of the way in one round of the worlds: metres of the way, and height. The marsh and the opening lie at 0. */
 const HEIGHTS: readonly (readonly [number, number])[] = [
@@ -12,7 +12,8 @@ const LEVEL = 10;
 const EASE = 0.3;
 
 function wishAt(s: number): number {
-  const into = s - Math.floor(s / ROUND_LENGTH) * ROUND_LENGTH;
+  const plain = plainPlace(s);
+  const into = plain - Math.floor(plain / ROUND_LENGTH) * ROUND_LENGTH;
   let k = 1;
   while (HEIGHTS[k][0] < into) k++;
   const [[from, low], [to, high]] = [HEIGHTS[k - 1], HEIGHTS[k]];
@@ -32,7 +33,7 @@ function ramp(t: number): number {
 
 /** The part of the way after an obstacle on which nothing needs level ground: it may climb there. */
 export interface Gap { from: number; to: number }
-const gaps = new Map<number, Gap>();
+const gaps = remembered<Gap>();
 export function gapAfter(index: number): Gap {
   let gap = gaps.get(index);
   if (!gap) {

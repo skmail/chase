@@ -1,6 +1,6 @@
 import type { JobRegistry } from '../engine/jobs/job-types.ts';
 import { makeEcho } from '../engine/audio/echo.ts';
-import { forgetOld, makeObject } from '../game/objects/make-object.ts';
+import { forgetOld, makeObject, notKept } from '../game/objects/make-object.ts';
 import { makeChunk } from '../game/world/chunk-job.ts';
 
 /**
@@ -9,6 +9,7 @@ import { makeChunk } from '../game/world/chunk-job.ts';
  */
 export const jobs = {
   'make object': makeObject,
+  'find missing objects': notKept,
   'forget old objects': forgetOld,
   'make land': makeChunk,
   'make echo': makeEcho,

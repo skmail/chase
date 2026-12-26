@@ -9,7 +9,7 @@ console.log(await page.evaluate(async () => {
   const { Roster } = await import('/src/game/life/roster.ts');
   const { wayX } = await import('/src/game/world/land.ts');
   const roster = new Roster();
-  for (const chunk of [0, 1, 2, 3]) roster.learn(makeChunk({ chunk }));
+  for (const chunk of [0, 1, 2, 3]) roster.learn(makeChunk({ chunk, stays: [0, 0, 0, 0] }));
   return [1, 2].flatMap((c) => roster.of(c).map(({ kind, x, s, fleesAt, flight, far }) => `${kind.id} s ${s.toFixed(1)} d ${(x - wayX(s)).toFixed(1)} flees ${fleesAt.toFixed(2)} to ${flight.toFixed(2)} for ${far}`)).join('\n');
 }));
 await browser.close();

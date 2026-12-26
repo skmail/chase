@@ -2,7 +2,7 @@ import type { Camera } from '../../engine/camera/camera.ts';
 import { VIEW_FLOATS } from '../../engine/camera/camera.ts';
 import { SCENE_FORMAT } from '../../engine/gpu/open-gpu.ts';
 import { COVERED, CASTER, SCENE_SAMPLES, SOLID, type Drawing } from '../../engine/render/drawing.ts';
-import type { BakedObject } from '../objects/baked-file.ts';
+import type { LoadedThing } from '../land/things.ts';
 import type { ObjectId } from '../objects/catalogue.ts';
 import type { PackedPart } from '../render/packed-object.ts';
 import type { Chunk } from '../world/chunk-job.ts';
@@ -69,7 +69,8 @@ export class Life implements Drawing {
   private readonly device: GPUDevice;
   private readonly pipelines: LifePipelines;
   private readonly world: GPUBindGroup;
-  private readonly kinds: Loaded[];
+  /** By the number of the species. A species that is not here yet has no place. */
+  private readonly kinds: Loaded[] = [];
   private readonly buffer: GPUBuffer;
   private readonly state = new State();
   /** Of the animal that is written now: its place relative to the camera, and its size. */
@@ -84,13 +85,20 @@ export class Life implements Drawing {
   private readonly filled = new Uint32Array(LISTS * 2);
   private count = 0;
 
-  constructor(device: GPUDevice, pipelines: LifePipelines, options: { world: GPUBindGroup; loaded: readonly { object: BakedObject; levels: PackedPart[][] }[] }) {
+  constructor(device: GPUDevice, pipelines: LifePipelines, options: { world: GPUBindGroup; loaded: readonly LoadedThing[] }) {
     this.device = device;
     this.pipelines = pipelines;
     this.world = options.world;
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     this.buffer = device.createBuffer({ label: 'life', size: this.sorted.byteLength, usage });
-    this.kinds = options.loaded.map(({ object: { head, bytes }, levels }) => {
+    this.add(options.loaded);
+  }
+
+  /** New species, also during play: none of them is in the land yet. */
+  add(loaded: readonly LoadedThing[]): void {
+    const { device, pipelines } = this;
+    const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
+    for (const { object: { head, bytes }, levels } of loaded) {
       const { rig } = head;
       if (!rig) throw new Error(`${head.id} has no bones.`);
       const [start, length] = rig.matrices;
@@ -98,8 +106,8 @@ export class Life implements Drawing {
       device.queue.writeBuffer(matrices, 0, HEAD);
       device.queue.writeBuffer(matrices, HEAD.byteLength, bytes.subarray(start, start + length));
       const group = device.createBindGroup({ label: `life ${head.id}`, layout: pipelines.bones, entries: [matrices, this.buffer].map((buffer, binding) => ({ binding, resource: { buffer } })) });
-      return { parts: levels, group, moves: rig.moves, bones: rig.boneCount, high: Math.max(head.max[1], 0.55) };
-    });
+      this.kinds[LIFE_OBJECTS.indexOf(head.id as ObjectId)] = { parts: levels, group, moves: rig.moves, bones: rig.boneCount, high: Math.max(head.max[1], 0.55) };
+    }
   }
 
   learn(chunk: Chunk): void { this.roster.learn(chunk); }

@@ -10,6 +10,7 @@ import { BEGIN } from '../src/game/chase/entrance-times.ts';
 import type { BakedHead } from '../src/game/objects/baked-file.ts';
 import { CATALOGUE } from '../src/game/objects/catalogue.ts';
 import { makeChunk, THING_FLOATS } from '../src/game/world/chunk-job.ts';
+import { staysNow } from '../src/game/world/worlds.ts';
 import { CHUNK, heightAt, wayX } from '../src/game/world/land.ts';
 
 const manifest = JSON.parse(readFileSync('.baked/manifest.json', 'utf8')) as Record<string, string>;
@@ -54,7 +55,7 @@ test('the camera of the chase never goes through a plant or a stone, in two roun
     entranceCamera(camera, chase);
     const [x, y, z] = camera.position;
     for (const number of [-1, 0, 1].map((k) => Math.floor(-z / CHUNK) + k)) {
-      if (!chunks.has(number)) chunks.set(number, makeChunk({ chunk: number }).things);
+      if (!chunks.has(number)) chunks.set(number, makeChunk({ chunk: number, stays: staysNow() }).things);
       const things = chunks.get(number)!;
       for (let i = 0; i < things.length; i += THING_FLOATS) {
         const [px, py, pz, size, turn] = things.subarray(i, i + 5);

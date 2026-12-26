@@ -2,9 +2,10 @@
 import { groupOf, membersOf, skyGroupOf } from '../src/game/life/herds.ts';
 import { Roster } from '../src/game/life/roster.ts';
 import { makeChunk } from '../src/game/world/chunk-job.ts';
+import { staysNow } from '../src/game/world/worlds.ts';
 import { wayX } from '../src/game/world/land.ts';
 const roster = new Roster();
-for (let c = -1; c <= 45; c++) roster.learn(makeChunk({ chunk: c }));
+for (let c = -1; c <= 45; c++) roster.learn(makeChunk({ chunk: c, stays: staysNow() }));
 for (const [name, of, step] of [['ground', groupOf, 32], ['sky', skyGroupOf, 70]]) for (let k = 0; k * step < 2100; k++) {
   const g = of(k);
   if (!g) continue;

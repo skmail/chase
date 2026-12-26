@@ -1,5 +1,5 @@
 import { hash } from './noise.ts';
-import { sharesAt } from './worlds.ts';
+import { remembered, sharesAt } from './worlds.ts';
 import type { ObjectId } from '../objects/catalogue.ts';
 
 /** Something that lies across the way. The gazelle leaps over it, and the lion bounds after it. */
@@ -18,11 +18,13 @@ const KINDS = [
 
 /** Each object that can lie across the way, once. */
 export const OBSTACLE_KINDS = [...new Set(KINDS.map(({ id }) => id))];
+/** The one of a world, by its place in WORLDS. */
+export const obstacleIn = (world: number): ObjectId => KINDS[world].id;
 
 /** The side to which the gazelle cuts before an obstacle: 1 is to the right. */
 export const sideOf = (index: number): 1 | -1 => (hash(index, 4, 5) > 0.5 ? 1 : -1);
 
-const found = new Map<number, Obstacle>();
+const found = remembered<Obstacle>();
 /** The story, the land and the sound ask for it many times in each picture. */
 export function obstacleOf(index: number): Obstacle {
   const known = found.get(index);

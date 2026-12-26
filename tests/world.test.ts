@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { makeChunk, MOST_THINGS, THING_FLOATS } from '../src/game/world/chunk-job.ts';
 import { COLUMNS, distanceOf, heightBeside } from '../src/game/world/land.ts';
 import { nextObstacle, obstacleOf } from '../src/game/world/obstacles.ts';
-import { ROUND_LENGTH, sharesAt, WORLD_LENGTH } from '../src/game/world/worlds.ts';
+import { ROUND_LENGTH, sharesAt, WORLD_LENGTH, staysNow } from '../src/game/world/worlds.ts';
 
 test('the shares of the worlds always add up to 1, also far away', () => {
   for (const from of [0, 1e7]) for (let s = from; s < from + ROUND_LENGTH; s += 7) {
@@ -21,7 +21,7 @@ test('a chunk is the same each time, joins its neighbour, and has room for all i
   const wide = COLUMNS + 1;
   for (let world = 0; world < 5; world++) {
     const number = Math.floor(((world + 0.5) * WORLD_LENGTH) / 48);
-    const [a, again, b] = [makeChunk({ chunk: number }), makeChunk({ chunk: number }), makeChunk({ chunk: number + 1 })];
+    const [a, again, b] = [makeChunk({ chunk: number, stays: staysNow() }), makeChunk({ chunk: number, stays: staysNow() }), makeChunk({ chunk: number + 1, stays: staysNow() })];
     assert.deepEqual(a, again);
     for (let u = 0; u < wide; u++) assert.equal(a.land[(48 * wide + u) * 4], b.land[u * 4]);
     assert.ok(a.count > 20 && a.count < MOST_THINGS, `${a.count} things in world ${world}`);

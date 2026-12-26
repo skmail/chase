@@ -11,13 +11,14 @@ import { runLoad, type LoadStage } from './engine/load/run-load.ts';
 import { FrameLoop } from './engine/loop/frame-loop.ts';
 import { FrameProfiler } from './engine/perf/frame-profiler.ts';
 import { Renderer } from './engine/render/renderer.ts';
-import { ChaseScene, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
+import { ChaseScene, FIRST_OBJECTS, makeScenePipelines, SCENE_OBJECTS, type SceneFiles, type ScenePipelines } from './game/chase-scene.ts';
 import { START } from './game/chase/entrance-times.ts';
-import type { BakedObject } from './game/objects/baked-file.ts';
 import type { ObjectId } from './game/objects/catalogue.ts';
 import { NAMES } from './game/objects/names.ts';
 import { listenToKeys } from './game/keys.ts';
 import { ChaseSound, ECHOES, readSounds, type SoundFiles } from './game/sound/chase-sound.ts';
+import { needsOf } from './game/world/needs.ts';
+import { ROUND, staysNow } from './game/world/worlds.ts';
 import type { Jobs } from './jobs/registry.ts';
 
 /** The refresh of a 60 Hz screen: the profiler calls a frame slow against it. */
@@ -59,22 +60,36 @@ const loop = new FrameLoop((seconds) => {
   if (speakers.state === 'running') sound.at(seconds, scene.chase, camera);
 }, profiler, START);
 
-/** The first visit builds every object here, which takes minutes. The next ones find them on the device. */
-async function makeObjects(report: (part: number, text: string) => void): Promise<void> {
-  // Each object that is built has five workers of its own and needs much memory, and a phone closes a page that takes too much.
-  const builders = pictures === 'phone' ? 1 : Math.min(Math.max(Math.floor((navigator.hardwareConcurrency || 2) / 3), 1), 4);
-  const made: [ObjectId, BakedObject][] = [];
-  const ids = [...new Set(SCENE_OBJECTS)];
-  const count = ids.length;
-  const build = async (): Promise<void> => {
+/** Each object that is built has five workers of its own and needs much memory, and a phone closes a page that takes too much. */
+const mostBuilders = (): number => (pictures === 'phone' ? 1 : Math.min(Math.max(Math.floor((navigator.hardwareConcurrency || 2) / 3), 1), 4));
+
+async function build(wanted: readonly ObjectId[], builders: number, report?: (part: number, text: string) => void): Promise<SceneFiles> {
+  const made: SceneFiles = new Map();
+  const ids = [...wanted];
+  const next = async (): Promise<void> => {
     for (let id = ids.shift(); id; id = ids.shift()) {
-      report(made.length / count, `Making ${NAMES[id]} · ${made.length + 1} of ${count}`);
-      made.push([id, await pool.run('make object', { id, pictures })]);
+      report?.(made.size / wanted.length, `Making ${NAMES[id]} · ${made.size + 1} of ${wanted.length}`);
+      made.set(id, await pool.run('make object', { id, pictures }));
     }
   };
-  await Promise.all(Array.from({ length: builders }, build));
-  files = new Map(made);
-  void pool.run('forget old objects', pictures);
+  await Promise.all(Array.from({ length: builders }, next));
+  return made;
+}
+
+/** The first visit builds the first world here, which takes a while, and the others during the chase. The next visits find all of them on the device. */
+async function makeObjects(report: (part: number, text: string) => void): Promise<void> {
+  const all = [...new Set(SCENE_OBJECTS)];
+  const missing = await pool.run('find missing objects', { ids: all, pictures });
+  files = await build(missing.length > 0 ? FIRST_OBJECTS : all, mostBuilders(), report);
+}
+
+/** During the chase, with half of the builders: the pictures go first. A world that cannot be built never opens, and the chase stays in the one before it. */
+async function makeOtherWorlds(): Promise<void> {
+  for (const [number, world] of ROUND.entries()) {
+    const ids = needsOf(world).filter((id) => !files.has(id));
+    if (ids.length > 0) scene.open(number, await build(ids, Math.max(Math.floor(mostBuilders() / 2), 1)));
+  }
+  await pool.run('forget old objects', pictures);
 }
 
 /** The page stands still while the browser opens the sound device, so this comes first: the workers and the card load at the same time. */
@@ -103,7 +118,7 @@ async function startRenderer(): Promise<void> {
 }
 
 function* buildScene(): Generator<void, void> {
-  scene = new ChaseScene({ device, renderer, files, pipelines, makeLand: (chunk) => pool.run('make land', { chunk }) });
+  scene = new ChaseScene({ device, renderer, files, pipelines, makeLand: (chunk) => pool.run('make land', { chunk, stays: staysNow() }) });
   yield* scene.load();
   listenToKeys(scene.chase.hand.wish);
 }
@@ -131,7 +146,7 @@ function startDevTools(watch: GpuWatch): void {
   }, { openKey: 'Enter' }));
 }
 
-/** Everything that the game loads is a stage here. Nothing heavy runs outside this list, and nothing heavy runs after it. */
+/** Everything that the game loads is a stage here. Nothing heavy runs outside this list. After it only the other worlds of a first visit are built, in workers. */
 const stages: LoadStage[] = [
   { name: 'workers', text: 'Waking up the workshop', weight: 1, run: () => pool.ready },
   // First the card: a device that cannot show the game says so before it builds for minutes.
@@ -150,6 +165,7 @@ try {
   screen.hide();
   profiler.reset();
   loop.start();
+  makeOtherWorlds().catch((error: unknown) => { console.error('[objects] the next world cannot be built, so the chase stays where it is.', error); });
 } catch (error) {
   console.error(error);
   screen.fail(`The game could not load. ${error instanceof Error ? error.message : String(error)}`);

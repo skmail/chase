@@ -1,6 +1,6 @@
 import type { ObjectId } from '../objects/catalogue.ts';
 import { Dice, noise, smooth } from './noise.ts';
-import { ROUND, ROUND_LENGTH, WORLD_LENGTH } from './worlds.ts';
+import { plainPlace, realPlace, ROUND, ROUND_LENGTH, WORLD_LENGTH } from './worlds.ts';
 
 const SEED = 71;
 /** Metres that each of the two walls rises, and how much larger than its form a piece of a wall is. */
@@ -57,7 +57,7 @@ export function wallsBetween(from: number, to: number, share: (s: number) => num
   }
   // One bridge of rock crosses the way in the middle of each canyon.
   const middle = (ROUND.indexOf('canyon') + 0.5) * WORLD_LENGTH;
-  const bridge = middle + Math.ceil((from - middle) / ROUND_LENGTH) * ROUND_LENGTH;
-  if (bridge < to) pieces.push({ id: 'red-bridge', s: bridge, d: 0, size: 1.75, turn: -Math.atan(slope(bridge)), sink: 0.8 });
+  const bridge = realPlace(middle + Math.ceil((plainPlace(from) - middle) / ROUND_LENGTH) * ROUND_LENGTH);
+  if (bridge >= from && bridge < to) pieces.push({ id: 'red-bridge', s: bridge, d: 0, size: 1.75, turn: -Math.atan(slope(bridge)), sink: 0.8 });
   return pieces;
 }

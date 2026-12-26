@@ -12,7 +12,7 @@ import { LANE, RUN, stampedesIn } from '../life/stampede.ts';
 import { besideAt, COVER } from '../chase/story.ts';
 import { hasPerch, perchOf, PERCH_SINK } from './perches.ts';
 import { PLANTINGS, type Planting } from './planting.ts';
-import { sharesAt, WORLDS } from './worlds.ts';
+import { setStays, sharesAt, WORLDS } from './worlds.ts';
 
 export const ROWS = CHUNK + 1;
 /** The shade on the ground under plants and stones: a point for each half metre, 32 m to both sides. */
@@ -22,7 +22,7 @@ export const SHADE_ROWS = CHUNK * 2;
 export const THING_FLOATS = 8;
 export const MOST_THINGS = 8000;
 
-export interface ChunkInput { chunk: number }
+export interface ChunkInput { chunk: number; /** See `setStays`. */ stays: readonly number[] }
 export interface Chunk {
   chunk: number;
   /** For each corner: height, slope along x and along z, and the height of the water, which is under the ground where there is none. */
@@ -247,8 +247,9 @@ function plantWalls(planter: Planter, chunk: number): void {
   }
 }
 
-/** One piece of the world. A pure function of its number. */
-export function makeChunk({ chunk }: ChunkInput): Chunk {
+/** One piece of the world. A pure function of its number and of how long the first worlds last. */
+export function makeChunk({ chunk, stays }: ChunkInput): Chunk {
+  setStays(stays);
   const planter = new Planter(chunk);
   plantObstacles(planter, chunk);
   plantWalls(planter, chunk);

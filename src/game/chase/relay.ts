@@ -2,6 +2,7 @@ import { isFirm } from '../world/forms.ts';
 import { heightBeside } from '../world/land.ts';
 import { smooth } from '../world/noise.ts';
 import { obstacleOf } from '../world/obstacles.ts';
+import { remembered } from '../world/worlds.ts';
 import { carAside } from './drive.ts';
 
 /**
@@ -42,7 +43,7 @@ function isOpen(s: number, d: number): boolean {
   return true;
 }
 
-const found = new Map<number, Relay>();
+const found = remembered<Relay>();
 /** The relay with a number, from 0 on. */
 export function relayOf(number: number): Relay {
   const known = found.get(number);

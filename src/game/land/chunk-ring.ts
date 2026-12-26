@@ -19,6 +19,9 @@ export class ChunkRing {
 
   static slotOf(chunk: number): number { return ((chunk % SLOTS) + SLOTS) % SLOTS; }
 
+  /** The place on the way up to which the land is asked for: nothing before it may change any more. */
+  get end(): number { return (this.first + SLOTS) * CHUNK; }
+
   /** Asks for all land around a place that is not there. */
   follow(s: number): void {
     const first = Math.floor(s / CHUNK) - BEHIND;

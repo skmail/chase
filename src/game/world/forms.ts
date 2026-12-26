@@ -3,7 +3,7 @@ import { climbAt, freeNear } from './climb.ts';
 import { clamp, layers, mix, noise, smooth } from './noise.ts';
 import { MARSH_WATER, openLand } from './open-land.ts';
 import { openSide } from './way.ts';
-import { ROUND_LENGTH, sharesAt, type Shares } from './worlds.ts';
+import { plainPlace, realPlace, remembered, ROUND_LENGTH, sharesAt, type Shares } from './worlds.ts';
 
 /**
  * The large forms of the land: rivers with fords, lakes, a rock wall with a waterfall, and an edge with a valley below it.
@@ -35,22 +35,22 @@ function lakeAt(s: number, side: 1 | -1, size: Pick<Lake, 'u' | 'long' | 'wide' 
   return { s, side, ...size, level: low - 1 };
 }
 
-const known = new Map<number, Forms>();
+const known = remembered<Forms>();
 function formsOf(s: number): Forms {
-  const round = Math.floor(s / ROUND_LENGTH);
+  const round = Math.floor(plainPlace(s) / ROUND_LENGTH);
   let forms = known.get(round);
   if (!forms) {
-    const start = round * ROUND_LENGTH;
-    const side = openSide(start + 545, 60);
+    const at = (into: number): number => realPlace(round * ROUND_LENGTH + into);
+    const side = openSide(at(545), 60);
     const other = side === 1 ? -1 : 1;
     forms = {
-      rivers: [riverAt(start + 270, openSide(start + 290, 24), 'across'), riverAt(start + 1090, other, 'along')],
+      rivers: [riverAt(at(270), openSide(at(290), 24), 'across'), riverAt(at(1090), other, 'along')],
       lakes: [
-        lakeAt(start + 545, side, { u: 74, long: 88, wide: 63, deep: 2.4 }),
-        lakeAt(start + 1908, openSide(start + 1908, 45), { u: 60, long: 76, wide: 51, deep: 2 }),
+        lakeAt(at(545), side, { u: 74, long: 88, wide: 63, deep: 2.4 }),
+        lakeAt(at(1908), openSide(at(1908), 45), { u: 60, long: 76, wide: 51, deep: 2 }),
       ],
-      scarp: { s: start + 722, side: other, top: wayHeight(start + 722) },
-      lagoon: start + 1470,
+      scarp: { s: at(722), side: other, top: wayHeight(at(722)) },
+      lagoon: at(1470),
     };
     known.set(round, forms);
   }
@@ -351,7 +351,7 @@ function edgeFaces(from: number, to: number): FacePiece[] {
 /** The falling water of the round: the middle of its foot, its two heights, and which way it looks. */
 export interface Fall { s: number; d: number; foot: number; top: number; ahead: number; side: number }
 const FALL_TURN = 0.62;
-const falls = new Map<number, Fall>();
+const falls = remembered<Fall>();
 export function fallOf(s: number): Fall {
   const [river] = formsOf(s).rivers;
   let fall = falls.get(river.s);

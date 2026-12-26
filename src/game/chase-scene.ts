@@ -31,13 +31,20 @@ import { mirrorAt } from './world/forms.ts';
 import { PERCH_KINDS } from './world/perches.ts';
 import { OBSTACLE_KINDS } from './world/obstacles.ts';
 import { PLANTINGS } from './world/planting.ts';
-import { ROUND, sharesAt } from './world/worlds.ts';
+import { needsOf } from './world/needs.ts';
+import { openDoor, ROUND, setStays, sharesAt, WAITS } from './world/worlds.ts';
 
 /** What stands in the worlds of the chase. */
 const STANDING: readonly ObjectId[] = [...new Set([...OBSTACLE_KINDS, ...PERCH_KINDS, ...WALL_KINDS, ...PLANTINGS.filter(({ world }) => ROUND.includes(world)).map(({ id }) => id)])];
 export const SCENE_OBJECTS: readonly ObjectId[] = ['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...STANDING, ...LIFE_OBJECTS];
+/** What the chase cannot begin without: the first world is always there. */
+export const FIRST_OBJECTS: readonly ObjectId[] = [...new Set<ObjectId>(['lion', 'lioness', 'gazelle', 'cub', ...GROUND_KINDS, ...needsOf(ROUND[0])])];
+/** Metres after the land that is there already at which a new world may begin: rivers, herds and slopes look so far ahead. */
+const LOOKS_AHEAD = 260;
+/** Milliseconds of a picture that the objects of a new world may take on their way to the card. */
+const BRINGS = 2;
 
-export type SceneFiles = ReadonlyMap<ObjectId, BakedObject>;
+export type SceneFiles = Map<ObjectId, BakedObject>;
 export interface ScenePipelines { packed: GPUBindGroupLayout; world: GPUBindGroupLayout; animals: AnimalPipelines; flat: GPURenderPipeline; ground: GroundPipelines; things: ThingPipelines; flecks: FleckPipelines; falls: FallPipelines; life: LifePipelines }
 export interface SceneParts { device: GPUDevice; renderer: Renderer; files: SceneFiles; pipelines: ScenePipelines; makeLand: (chunk: number) => Promise<Chunk> }
 
@@ -77,12 +84,19 @@ export class ChaseScene {
   private life: Life | undefined;
   private flecks: Flecks | undefined;
   private falls: Falls | undefined;
+  private things: Things | undefined;
+  private readonly loader: PackedLoader;
+  /** The worlds that are finished, on their way to the card. */
+  private readonly coming: Generator<void, void>[] = [];
   /** Pieces of land that came before the life was loaded. */
   private readonly early: Chunk[] = [];
 
   constructor(given: SceneParts) {
     const { device, pipelines, makeLand } = given;
     this.given = given;
+    this.loader = new PackedLoader(device, pipelines.packed);
+    // A world that is not built yet lets the one before it last.
+    setStays(ROUND.slice(1).map((world) => (needsOf(world).every((id) => given.files.has(id)) ? 0 : WAITS)));
     this.chase = new Chase({ lion: bonesOf(this.file('lion')), lioness: bonesOf(this.file('lioness')), gazelle: bonesOf(this.file('gazelle')), cub: bonesOf(this.file('cub')) }, { wayX, height: heightAt });
     this.lion = new Actor(this.chase.lion.pose, true);
     this.gazelle = new Actor(this.chase.gazelle.pose, false);
@@ -107,8 +121,7 @@ export class ChaseScene {
 
   /** Load work on the main thread, in small steps. */
   *load(): Generator<void, void> {
-    const { device, renderer, pipelines } = this.given;
-    const loader = new PackedLoader(device, pipelines.packed);
+    const { loader, given: { device, renderer, pipelines, files } } = this;
     [this.lion.parts] = yield* loader.load(this.file('lion'), 1);
     [this.lioness.parts] = yield* loader.load(this.file('lioness'), 1);
     [this.cub.parts] = yield* loader.load(this.file('cub'), 1);
@@ -117,23 +130,44 @@ export class ChaseScene {
     for (const id of GROUND_KINDS) kinds.push((yield* loader.load(this.file(id), 1))[0][0]);
     const pictures = drawGroundPictures(device, pipelines.flat, renderer.frameGroup, kinds);
     yield;
-    const loaded: LoadedThing[] = [];
-    for (const id of STANDING) {
-      const levels = yield* loader.load(this.file(id), LEVELS);
-      // The litter comes on a plate of ground with stones. Only its leaves lie on our land.
-      loaded.push({ object: this.file(id), levels: id === 'litter' ? levels.map((parts) => parts.filter(({ name }) => !name.startsWith('ground'))) : levels });
-    }
+    const loaded = yield* this.bring(STANDING.filter((id) => files.has(id)), LEVELS);
     this.land = new LandView(device, pipelines.world, { ring: this.ring, pictures, mostThings: MOST_THINGS });
     this.animals.world = this.land.group;
     this.animals.dress();
-    const things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
-    const beasts: LoadedThing[] = [];
-    for (const id of LIFE_OBJECTS) beasts.push({ object: this.file(id), levels: yield* loader.load(this.file(id), LIFE_LEVELS) });
+    this.things = new Things(device, pipelines.things, { land: this.land, frame: renderer.frameGroup, loaded });
+    const beasts = yield* this.bring(LIFE_OBJECTS.filter((id) => files.has(id)), LIFE_LEVELS);
     this.life = new Life(device, pipelines.life, { world: this.land.group, loaded: beasts });
     for (const chunk of this.early.splice(0)) this.life.learn(chunk);
     this.flecks = new Flecks(device, pipelines.flecks, this.land.group);
     this.falls = new Falls(device, pipelines.falls, this.land.group);
-    renderer.add(this.animals, things, new Ground(device, pipelines.ground, this.land), this.life, this.falls, this.flecks);
+    renderer.add(this.animals, this.things, new Ground(device, pipelines.ground, this.land), this.life, this.falls, this.flecks);
+  }
+
+  private *bring(ids: readonly ObjectId[], most: number): Generator<void, LoadedThing[]> {
+    const loaded: LoadedThing[] = [];
+    for (const id of ids) {
+      const levels = yield* this.loader.load(this.file(id), most);
+      // The litter comes on a plate of ground with stones. Only its leaves lie on our land.
+      loaded.push({ object: this.file(id), levels: id === 'litter' ? levels.map((parts) => parts.filter(({ name }) => !name.startsWith('ground'))) : levels });
+    }
+    return loaded;
+  }
+
+  /** During play: the objects of a world are finished. It comes in the order of the round. */
+  open(world: number, made: ReadonlyMap<ObjectId, BakedObject>): void {
+    for (const [id, object] of made) this.given.files.set(id, object);
+    this.coming.push(this.opening(world, [...made.keys()]));
+  }
+  private *opening(world: number, ids: readonly ObjectId[]): Generator<void, void> {
+    const things = yield* this.bring(ids.filter((id) => STANDING.includes(id)), LEVELS);
+    const beasts = yield* this.bring(ids.filter((id) => LIFE_OBJECTS.includes(id)), LIFE_LEVELS);
+    this.things!.add(things);
+    this.life!.add(beasts);
+    openDoor(world - 1, this.ring.end + LOOKS_AHEAD);
+  }
+  private bringWorlds(): void {
+    const until = performance.now() + BRINGS;
+    while (this.coming.length > 0 && performance.now() < until) if (this.coming[0].next().done) this.coming.shift();
   }
 
   /** Load work, and for a jump in time: all land that is seen at this moment. */
@@ -146,6 +180,7 @@ export class ChaseScene {
   /** Puts everything where it is at this moment. */
   at(seconds: number, camera: Camera, look: Float32Array): void {
     const { chase, ring, land } = this;
+    if (this.coming.length > 0) this.bringWorlds();
     chase.at(seconds);
     ring.follow(chase.s);
     land!.bring();
