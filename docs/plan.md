@@ -72,9 +72,18 @@ One line for each system, in its final form. **Build a system only when its box 
     - New: both animals are solved from fixed steps on the ground, and each round tells one story: near, glance, lunge, cut, leap, away.
     - Weak: no breath, no blink and no ripple of single muscles: the library has no bones for them. The hind feet of the lion pass a log closely.
     - Cost: 0.03 ms of script in the middle frame (measured in Node, `scratch/gait/time.ts`), nothing on the graphics card.
-  - [ ] 3. One world complete around them: ground, shadows, trees, grass.
-  - [ ] 4. Plants and water react to the animals. Light beams, dust, lens.
-  - [ ] 5. The other four worlds, one at a time, with the blend between them.
+  - [x] 3. One world complete around them: ground, shadows, trees, grass.
+    - New: an endless wood from workers, with soils that mix by height, moss, ferns, trunks, stones, a river with a ford and a waterfall, and three shadow pictures.
+    - Weak: the rock behind the waterfall is flat in the mist. The locks on the crown of the mane are blocky.
+    - Cost: 42 to 56 ms a frame at 2560 x 1440 (`scratch/cost.mjs`, headless, while other programs used the machine). Not yet at 30 fps.
+  - [x] 4. Plants and water react to the animals. Light beams, dust, lens.
+    - New: plants open and swing back, water rings, crowns of drops and spray, dust and clods from each step, beams in the mist, depth of field, blur of motion, halo, mirror of water.
+    - Weak: the mirror in the twilight lake is faint. Spray right behind the lens can cover a leg for a moment.
+    - Cost: water 1 to 4 ms. The dust of steps and herds is inside the noise of the measurement.
+  - [x] 5. The other four worlds, one at a time, with the blend between them.
+    - New: grassland with herds and a lake, canyon with a river, marsh with lagoons, twilight wood with glowing plants and deer. Light, soil, plants, animals and sound blend together.
+    - Weak: the marsh waits for its large birds (`heron`, requested from the library on 2026-12-26). The valley below the cliff edge is hazy.
+    - Cost: grassland 75 ms, canyon 31 ms, marsh 42 ms, twilight 36 ms, measured as in box 3. The grassland is far below 30 fps: layers of grass cards one behind the other.
   - The measure for each box: a high quality film with the best techniques of computer graphics. A real lens (depth of
     field, motion blur, soft halo), light beams in the mist, reflections in water, contact shadows, light through leaves, hair and ears, a film grade.
   - [x] 5g. A face that lives: eyes that jump and hold, a head that follows, lids, ears, brow, nose, open mouth, short fur into the mane. It lies in our shaders until the library lion has its own jaw and face bones (feedback `lion-5b446ff3`): then theirs takes its place.
@@ -82,10 +91,10 @@ One line for each system, in its final form. **Build a system only when its box 
     Decision: `src/game/chase/relay.ts`, a pure function of the place of the hunter. Every third obstacle the male and a lioness change. The tired one pants with an
     open mouth, goes aside and falls back past the lens; the fresh one lies beside the way, roars and breaks out. The camera follows the line of the hunt, not a body.
   - [x] 5f. Land forms: rivers with fords, lakes, hills and valleys, a cliff edge, a waterfall.
-  - [ ] 5a. More than a path. No bare lane in each world: they run through grass and
+  - [x] 5a. More than a path. No bare lane in each world: they run through grass and
     between trunks, through water, up a bank and down, around rocks. More kinds of moves than lunge, cut and leap. First of them:
     from time to time the lion jumps onto a rock, pushes off from it and dives at the gazelle as an attack. Each round is made new by the generator.
-  - [ ] 5b. Life in each world: groups of animals that live there and react to the chase. The library has deer, hare, fox, crow, eagle,
+  - [x] 5b. Life in each world: groups of animals that live there and react to the chase. The library has deer, hare, fox, crow, eagle,
     zebra, horse, duck, frog and snake. What fits no world is requested from the library, never modelled here.
     Done 2026-12-26: `src/game/life/stampede.ts`, herds that break out ahead of the chase and run beside it for 12 s (zebras in the grass and the canyon, deer in the
     twilight). Each round of the worlds finds its own free lane, and nothing large is planted in it.
@@ -109,7 +118,20 @@ Rules: final code quality, but only what the current box needs. Do not import or
 
 - Box 2: the story hangs on the obstacles, one about each 138 m (11 s). The lion strikes 27 m before each one, and the gazelle cuts and leaps over it.
 - Box 2: the camera went around the chase. It stays only behind, like somebody who hunts them with a car, smooth and with easing: see `chase-car.ts`.
+- Box 3: the light that straw and red rock throw back is strong (`bounce` in `look.ts`): shade is warm and shows its forms, and no clump is a dark dot.
+- Box 4: alpha 1 in the scene picture means land or sky, and less means water. Hair and leaves use `COVERED`, which never writes it. Else the lens mirrors in them.
+- Box 5: herds run beside the chase and are not only scared away. The camera sees them for about 12 s.
+- Box 5: the library lion has no jaw and no face bones yet. When it has them, they replace `face.wgsl.ts` and `mouth.wgsl.ts`.
 - Box 2: the movements of the library have no caller any more. The skeleton of the library stays.
+
+## Handoff after box 5
+
+- Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.
+- Story: `relay.ts` (hunters in turns), `story.ts`, `drive.ts` and `chase-car.ts` (camera), `entrance.ts`. Life: `herds.ts`, `kinds.ts`, `stampede.ts`.
+- When `heron` is in the library: `get_object`, an entry in `catalogue.ts`, a species in `kinds.ts`, and flocks of 20 to 40 in `BANDS.marsh`.
+- Speed: what costs time in the grass is the number of card layers, not their light (5 ms) and not their corners. Measured on 2026-12-26 with parts of the shader taken out.
+- `scratch/errors.mjs` shows two rounds of the worlds and prints each error. `scratch/film.mjs` makes a film with sound.
+- `scratch/gait/slides.ts` and `ends.ts` use an old form of `Chase` and do not run.
 
 ## Handoff for box 3
 

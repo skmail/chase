@@ -115,8 +115,10 @@ export class Flecks implements Drawing {
   draw(pass: GPURenderPassEncoder): void {
     pass.setBindGroup(1, this.world);
     pass.setBindGroup(2, this.group);
-    pass.setPipeline(this.pipelines.thrown);
-    pass.draw(6, this.count * PIECES);
+    if (this.count > 0) {
+      pass.setPipeline(this.pipelines.thrown);
+      pass.draw(6, this.count * PIECES);
+    }
     pass.setPipeline(this.pipelines.drifting);
     pass.draw(6, MOTES);
   }
