@@ -15,7 +15,7 @@ page.on('pageerror', (error) => console.error(error.message));
 // Somebody can save a file while the film is made: the page must not load again.
 await page.routeWebSocket(/.*/, () => {});
 await page.goto('http://localhost:5181/');
-await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 60_000 });
+await page.waitForFunction(() => !document.querySelector('#loading') || document.querySelector('#loading').dataset.failed, null, { timeout: 600_000 });
 await page.evaluate(async (list) => { chase.loop.stop(); window.play = (await import('/scratch/player.js')).player(list); }, process.env.PLAY ?? '');
 const made = [];
 for (const [k, piece] of pieces.entries()) {

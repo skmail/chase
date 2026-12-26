@@ -109,7 +109,10 @@ export class Chase {
   get hunter(): HuntingLion { return Math.abs(this.lead - this.lioness.s) < Math.abs(this.lead - this.lion.s) ? this.female : this.male; }
 
   /** Where an animal will be at a second that comes soon, when the player goes on in the same way. */
-  placeSoon(name: AnimalName, seconds: number): number { return placeOf(name, seconds, this.hand.aheadAt(seconds)); }
+  placeSoon(name: AnimalName | 'cub', seconds: number): number {
+    const ahead = this.hand.aheadAt(seconds);
+    return name === 'cub' ? placeOf('lioness', seconds, ahead) - cubAt(storyOf('lion', seconds) + ahead).behind : placeOf(name, seconds, ahead);
+  }
 
   /** `seconds` of the watcher. */
   at(seconds: number): void {
