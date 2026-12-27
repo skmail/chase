@@ -4,8 +4,8 @@ A lion chases a gazelle through five worlds, in your browser, without a cut. It 
 
 ![The lion, the lioness and her cub follow the gazelle along a river in a red canyon](docs/images/canyon.jpg)
 
-There are no model files and no game engine. Every animal, tree, stone and blade of grass is made by code, on your machine, when you open the page. The
-picture comes from a WebGPU renderer written for this project.
+There are no model files and no game engine. Every animal, tree, stone and blade of grass is made by code, on your machine, when you open the page, and
+drawn with WebGPU.
 
 | | |
 |---|---|
