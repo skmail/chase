@@ -30,6 +30,7 @@ export class Coat {
   private readonly pipelines: CoatPipelines;
   private readonly group: GPUBindGroup;
   private readonly rootGroup: GPUBindGroup;
+  private readonly owned: readonly GPUBuffer[];
 
   constructor(device: GPUDevice, pipelines: CoatPipelines, { number, part, bones }: { number: number; part: PackedPart; bones: GPUBuffer }) {
     this.number = number;
@@ -37,11 +38,14 @@ export class Coat {
     this.pipelines = pipelines;
     const roots = device.createBuffer({ label: 'roots of a coat', size: part.corners * ROOT_BYTES, usage: GPUBufferUsage.STORAGE });
     const who = device.createBuffer({ label: 'owner of a coat', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.owned = [roots, who];
     device.queue.writeBuffer(who, 0, new Uint32Array([number]));
     const bind = (label: string, layout: GPUBindGroupLayout, buffers: GPUBuffer[]) => device.createBindGroup({ label, layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
     this.group = bind('coat', pipelines.group, [bones, roots]);
     this.rootGroup = bind('roots of a coat', pipelines.rootGroup, [bones, roots, who]);
   }
+
+  destroy(): void { for (const one of this.owned) one.destroy(); }
 
   /** Into a pass with the frame in group 0 and the land in group 3. */
   grow(pass: GPUComputePassEncoder): void {

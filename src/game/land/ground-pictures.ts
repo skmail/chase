@@ -34,10 +34,10 @@ export function makeFlatPipeline(device: GPUDevice, frame: GPUBindGroupLayout, p
   });
 }
 
-/** All kinds of ground as layers of two pictures, so that one shader can mix them. */
-export function makeGroundPictures(device: GPUDevice): GroundPictures {
+/** All kinds of ground as layers of two pictures, so that one shader can mix them. `size`: points of a side, 1 where nobody sees the ground. */
+export function makeGroundPictures(device: GPUDevice, size = SIZE): GroundPictures {
   const make = (label: string, format: GPUTextureFormat) => device.createTexture({
-    label, format, size: [SIZE, SIZE, GROUND_KINDS.length], mipLevelCount: LEVELS, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    label, format, size: [size, size, GROUND_KINDS.length], mipLevelCount: Math.log2(size) + 1, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
   });
   return { colors: make('ground colours', COLORS), slopes: make('ground slopes', SLOPES) };
 }

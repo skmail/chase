@@ -259,7 +259,7 @@ export class ChaseScene {
     this.flecks!.at(chase, camera, this.life!.roster);
     this.falls!.at(camera);
     this.focus(camera, isOverture);
-    land!.see(camera, chase, chase.seconds, this.life!.roster);
+    land!.see(camera, chase.seconds, { chase, herds: this.life!.roster });
     writeLook(look, LOOKS, lightAt(chase.s), { sun: sunAt(chase.s), floor: heightAt(wayX(chase.s), chase.s) - camera.position[1] });
     const light = isOverture ? LIGHT_OF : chase.seconds;
     look[EXPOSURE] *= irisAt(light);

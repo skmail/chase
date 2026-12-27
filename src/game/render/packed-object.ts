@@ -97,6 +97,15 @@ export class PackedLoader {
     void this.device.queue.onSubmittedWorkDone().then(() => { for (const one of owned) one.destroy(); });
   }
 
+  /** Nobody draws this object any more. Its name is free for another one at once. */
+  release(id: string): void {
+    const { levels, owned } = this.here.get(id)!;
+    this.here.delete(id);
+    const parts = new Set(levels.flat());
+    for (let k = this.fading.length - 1; k >= 0; k--) if (this.fading[k].parts.some((part) => parts.has(part))) this.fading.splice(k, 1);
+    void this.device.queue.onSubmittedWorkDone().then(() => { for (const one of owned) one.destroy(); });
+  }
+
   /** In each picture: the next step of the objects that become sharp now. */
   sharpen(): void {
     for (let k = this.fading.length - 1; k >= 0; k--) {

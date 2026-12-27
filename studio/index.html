@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23596a7c'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%23f4dcb8'/%3E%3C/svg%3E" />
+    <title>chase studio</title>
+    <style>
+      /* The colours are those of the loading screen of the game: dark wood, warm paper, and the gold of the lion. */
+      :root { --back: #10150f; --line: #2c352b; --text: #e9dfc8; --quiet: #a9a48f; --gold: #e0a24e; color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: var(--back); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+      body { display: grid; grid-template: minmax(0, 1fr) / 208px minmax(0, 1fr) 288px; }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+      nav, aside { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 16px 0 24px; }
+      header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 16px 8px; }
+      h1 { margin: 0; font-size: 16px; font-weight: 600; }
+      a { color: var(--gold); text-decoration: none; }
+      nav h2 { margin: 16px 16px 4px; font-size: 12px; font-weight: 500; color: var(--quiet); }
+      nav button { display: block; width: 100%; padding: 5px 16px; border: 0; background: none; text-align: left; }
+      nav button:hover { background: #1a2119; }
+      nav button[aria-current] { background: var(--line); color: #fff6e0; box-shadow: inset 3px 0 var(--gold); }
+      main { position: relative; min-width: 0; }
+      canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; transition: opacity 180ms ease-out; }
+      canvas:active { cursor: grabbing; }
+      canvas[data-away] { opacity: 0; }
+      #about { position: absolute; inset: auto 0 0; padding: 48px 24px 20px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; pointer-events: none; background: linear-gradient(transparent, #0a0e0ab0); }
+      #about h2 { margin: 0; font-size: 26px; font-weight: 600; line-height: 1.2; }
+      #about p { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+      #moves { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
+      #moves button, aside .row button { padding: 6px 12px; border: 1px solid #e9dfc84d; border-radius: 999px; background: #131a14b3; }
+      #moves button:hover, aside .row button:hover { border-color: var(--gold); }
+      #moves button[aria-pressed="true"] { background: var(--text); color: var(--back); border-color: var(--text); }
+      #busy { position: absolute; top: 16px; left: 50%; translate: -50%; padding: 6px 14px; border-radius: 999px; background: #10150fd9; opacity: 0; transition: opacity 200ms; pointer-events: none; }
+      #busy[data-on] { opacity: 1; transition-delay: 250ms; }
+      aside .row { display: flex; gap: 8px; padding: 4px 16px 12px; }
+      aside .row button { flex: 1; white-space: nowrap; }
+      aside button:disabled { opacity: 0.4; cursor: default; }
+      details { border-top: 1px solid var(--line); }
+      summary { padding: 9px 16px; cursor: pointer; font-weight: 500; }
+      summary:hover { background: #1a2119; }
+      details[open] { padding-bottom: 10px; }
+      label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 5px 16px; }
+      label output { color: var(--quiet); font-variant-numeric: tabular-nums; }
+      label input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--gold); }
+      label input[type="checkbox"] { accent-color: var(--gold); width: 18px; height: 18px; }
+      label input[type="color"] { width: 40px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
+      select { max-width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #1a2119; }
+      label.wide select { grid-column: 1 / -1; width: 100%; }
+      #loading { position: absolute; inset: 0; display: grid; place-content: center; grid-template-columns: min(320px, 70%); gap: 10px; background: var(--back); }
+      #loading p { margin: 0; }
+      #loading .row { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+      #loading[data-failed] #percent { display: none; }
+      #loading [role="progressbar"] { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+      #loading [role="progressbar"]::before { content: ''; display: block; height: 100%; background: var(--gold); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform 200ms ease-out; }
+      /* On a phone the object is above, and the two lists share the room below it. */
+      @media (max-width: 820px) {
+        body { grid-template: minmax(0, 56fr) minmax(0, 44fr) / minmax(0, 2fr) minmax(0, 3fr); }
+        main { grid-area: 1 / 1 / 2 / 3; }
+        nav { border-right: 1px solid var(--line); }
+        nav, aside { padding-top: 10px; }
+        nav button { padding-block: 9px; }
+        #about { padding: 36px 12px 10px; }
+        #about h2 { font-size: 20px; }
+        #moves { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+        #moves button { flex: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { canvas, #busy { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Objects">
+      <header><h1>Studio</h1><a href="../">Play chase</a></header>
+    </nav>
+    <main>
+      <canvas id="studio" aria-label="The object. Drag to turn it, scroll to come near."></canvas>
+      <p id="busy" role="status"></p>
+      <div id="about"><div><h2></h2><p></p></div><div id="moves" role="group" aria-label="Moves"></div></div>
+      <div id="loading">
+        <div class="row"><p>Loading</p><span id="percent">0 %</span></div>
+        <div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      </div>
+    </main>
+    <aside aria-label="Settings"></aside>
+    <script type="module" src="/src/studio/studio.ts"></script>
+  </body>
+</html>

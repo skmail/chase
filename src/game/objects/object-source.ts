@@ -3,7 +3,7 @@ import type { JobPool } from '../../engine/jobs/job-pool.ts';
 import type { Jobs } from '../../jobs/registry.ts';
 import type { BakedObject } from './baked-file.ts';
 import { Workshop, type Crew, type Haste, type Making } from './build/workshop.ts';
-import { CATALOGUE, type ObjectId } from './catalogue.ts';
+import { CATALOGUE, type ObjectId, type ObjectOrder } from './catalogue.ts';
 
 export type Objects = Map<ObjectId, BakedObject>;
 /** Objects with small pictures, and the promise of each one with sharp ones. */
@@ -19,12 +19,12 @@ const crewFor = (pictures: Pictures): Crew => {
 export class ObjectSource {
   private readonly pool: JobPool<Jobs>;
   private readonly pictures: Pictures;
-  private readonly missing: ReadonlySet<ObjectId>;
+  private readonly missing: Set<ObjectId>;
   private workshop: Workshop | undefined;
   /** One for each object that may be put together at the same time: all at once would fill the memory of a phone, and take the processor from the chase. */
   private readonly lanes: Promise<unknown>[];
   private lane = 0;
-  private constructor(pool: JobPool<Jobs>, pictures: Pictures, missing: ReadonlySet<ObjectId>) {
+  private constructor(pool: JobPool<Jobs>, pictures: Pictures, missing: Set<ObjectId>) {
     this.pool = pool;
     this.pictures = pictures;
     this.missing = missing;
@@ -39,15 +39,17 @@ export class ObjectSource {
   lacks(ids: readonly ObjectId[]): boolean { return ids.some((id) => this.missing.has(id)); }
 
   private build(id: ObjectId, haste: Haste): Making {
-    this.workshop ??= new Workshop(crewFor(this.pictures));
-    return this.workshop.make(CATALOGUE.find((one) => one.id === id)!, haste);
+    return this.shop().make(CATALOGUE.find((one) => one.id === id)!, haste);
   }
-  private async finish(making: Making['first']): Promise<BakedObject> {
+  private shop(): Workshop { return this.workshop ??= new Workshop(crewFor(this.pictures)); }
+  private async finish(making: Making['first'], isKept = true): Promise<BakedObject> {
     const pieces = await making;
     const lane = this.lane++ % this.lanes.length;
-    const made = this.lanes[lane].then(() => this.pool.run('finish object', { pieces, pictures: this.pictures }));
+    const made = this.lanes[lane].then(() => this.pool.run('finish object', { pieces, pictures: this.pictures, isKept }));
     this.lanes[lane] = made.catch(() => undefined);
-    return made;
+    const object = await made;
+    if (isKept && pieces.isFinal) this.missing.delete(object.head.id as ObjectId);
+    return object;
   }
   private async read(id: ObjectId): Promise<BakedObject> {
     const found = await this.pool.run('read object', { id, pictures: this.pictures });
@@ -83,6 +85,12 @@ export class ObjectSource {
     }));
     for (const [id, object] of await first) objects.set(id, object);
     return { objects, later };
+  }
+
+  /** An object that is not in the catalogue: somebody plays with its settings. It is never kept on the device. */
+  attempt(order: ObjectOrder): { first: Promise<BakedObject>; sharp: Promise<BakedObject> } {
+    const { first, sharp } = this.shop().make(order, 'urgent');
+    return { first: this.finish(first), sharp: this.finish(sharp, false) };
   }
 
   /** Nothing more is built. */

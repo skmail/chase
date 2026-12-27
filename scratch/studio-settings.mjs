@@ -1,0 +1,41 @@
+// Changes objects in the studio as a visitor does, and measures the time to the new form and to its sharp pictures: node scratch/studio-settings.mjs <folder> [port]
+import { chromium } from 'playwright-core';
+const [folder, port = '5181'] = process.argv.slice(2);
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=metal'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const found = new Set();
+page.on('pageerror', (error) => found.add(error.message));
+page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) found.add(message.text()); });
+const busy = (text) => page.waitForFunction((wanted) => { const one = document.querySelector('#busy'); return wanted === null ? !one.hasAttribute('data-on') : one.hasAttribute('data-on') && one.textContent === wanted; }, text, { timeout: 200_000, polling: 20 });
+const after = async (name, act) => {
+  const from = Date.now();
+  await act();
+  await busy('Making your version').catch(() => undefined);
+  await page.waitForFunction(() => document.querySelector('#busy').textContent !== 'Making your version', null, { timeout: 200_000, polling: 20 });
+  const form = Date.now() - from;
+  await busy(null);
+  console.log(name, `form ${form} ms, sharp ${Date.now() - from} ms`, await page.textContent('#about p'));
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${folder}/${name}.png` });
+};
+const slide = (label, share) => page.evaluate(([name, part]) => {
+  const input = [...document.querySelectorAll('aside label')].find((one) => one.firstChild.textContent === name).querySelector('input');
+  input.value = String(Number(input.min) + (Number(input.max) - Number(input.min)) * part);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}, [label, share]);
+const open = async (id) => { await page.evaluate((to) => { location.hash = to; }, id); await page.waitForTimeout(600); await busy(null); };
+await page.goto(`http://localhost:${port}/studio/#lion`);
+await page.waitForFunction(() => !document.querySelector('#loading'), null, { timeout: 400_000 });
+await busy(null);
+await after('lion-mane', () => slide('Mane beside the face', 1));
+await after('lion-another', () => page.click('text=Another one'));
+await page.click('text=Run'); await page.waitForTimeout(2500); await page.screenshot({ path: `${folder}/lion-run.png` });
+await open('elephant'); await after('elephant-asian', () => slide('African to Asian', 1));
+await open('forest-oak'); await after('oak-stems', () => slide('Stems', 1));
+await after('oak-wide', () => slide('Crown width / height', 1));
+await open('glow-blue'); await after('mushroom-kind', () => page.selectOption('aside select', { index: 1 }));
+await open('duck'); await after('duck-drake', () => page.selectOption('aside select', 'drake'));
+await open('moss-rock'); await after('rock-another', () => page.click('text=Another one'));
+await page.click('text=Reset'); await page.waitForTimeout(500); await busy(null);
+await browser.close();
+console.log(`${found.size} errors and warnings`, ...found);

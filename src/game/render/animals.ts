@@ -94,6 +94,12 @@ export class Animals implements Drawing {
     if (coat) this.coats.push(new Coat(this.device, this.pipelines.coat, { number, part: coat, bones: this.buffer }));
   }
 
+  /** After the last picture that shows them. */
+  destroy(): void {
+    this.buffer.destroy();
+    for (const coat of this.coats) coat.destroy();
+  }
+
   light(pass: GPUComputePassEncoder): void {
     pass.setBindGroup(3, this.world!);
     for (const coat of this.coats) if (this.actors[coat.number].layers > 0) coat.grow(pass);

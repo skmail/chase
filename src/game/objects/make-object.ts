@@ -37,10 +37,10 @@ export async function readObject({ id, pictures }: { id: ObjectId; pictures: Pic
 }
 
 /** Puts together what the workshop made. Only an object with its sharp pictures is kept. */
-export async function finishObject({ pieces, pictures }: { pieces: Pieces; pictures: Pictures }): Promise<BakedObject> {
+export async function finishObject({ pieces, pictures, isKept }: { pieces: Pieces; pictures: Pictures; isKept: boolean }): Promise<BakedObject> {
   const whole = putTogether(pieces);
   const made = pictures === 'phone' ? forPhones(whole) : whole;
-  const kept = pieces.isFinal ? await openKept() : null;
+  const kept = pieces.isFinal && isKept ? await openKept() : null;
   if (kept) await keep(kept, addressOf(await fileNameOf(CATALOGUE.find((one) => one.id === pieces.id)!), pictures), made);
   return made;
 }

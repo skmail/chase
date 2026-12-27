@@ -25,6 +25,11 @@ Watch it like a film, or lead the lion yourself. When you let go of the keys, th
 It needs a browser with WebGPU and a good graphics card. The first visit takes a while, because your browser builds the animals and the plants. It keeps
 them, so the next visit starts much faster.
 
+## Studio
+
+The page `/studio/` shows each animal, tree, plant and stone of the game alone: turn it, come near, let it move, and change its settings. Your browser
+builds each change at once. `/studio/#elephant` opens one object.
+
 ## Run it
 
 You need [Bun](https://bun.sh) and Node 24.
@@ -36,7 +41,7 @@ bun install
 bun run dev
 ```
 
-Then open <http://localhost:5180>. `bun run build` writes the finished page to `dist`. Any static web server can serve it, over HTTPS, because browsers allow
+Then open <http://localhost:5180>, or <http://localhost:5180/studio/>. `bun run build` writes the finished page to `dist`. Any static web server can serve it, over HTTPS, because browsers allow
 WebGPU only there and on `localhost`.
 
 **This copy is silent.** The sounds are made with ElevenLabs, and its terms do not allow them as single files in public. [docs/sounds.md](docs/sounds.md)

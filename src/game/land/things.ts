@@ -120,10 +120,16 @@ export class Things implements Drawing {
     const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage;
     this.grown?.parts.destroy();
     this.grown?.orders.destroy();
-    const parts = this.make('parts of things', this.parts.length * 4, STORAGE | COPY_DST);
-    const orders = this.make('orders of things', this.ordered.length * VIEWS * 20, STORAGE | INDIRECT);
+    const parts = this.make('parts of things', Math.max(this.parts.length, 4) * 4, STORAGE | COPY_DST);
+    const orders = this.make('orders of things', Math.max(this.ordered.length, 1) * VIEWS * 20, STORAGE | INDIRECT);
     this.device.queue.writeBuffer(parts, 0, new Uint32Array(this.parts));
     this.grown = { parts, orders, group: this.group('choose things', this.pipelines.choose.group, [this.kindBuffer, this.land.things, parts, this.counts, this.starts, this.lists, orders]) };
+  }
+
+  /** This one takes the place of all that were there, or nothing does. */
+  only(loaded: LoadedThing | null): void {
+    this.ordered.length = this.parts.length = 0;
+    this.add(loaded ? [loaded] : []);
   }
 
   /** Leaves have other corners when they are cut to their sharp pictures. */

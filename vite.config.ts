@@ -8,6 +8,6 @@ export default defineConfig({
   plugins: [agentBridge(), bakedObjects()],
   // The sounds are a repository of their own. Without them the game is silent, see docs/sounds.md.
   publicDir: 'sounds/public',
-  build: { target: 'es2023' },
+  build: { target: 'es2023', rolldownOptions: { input: ['index.html', 'studio/index.html'] } },
   worker: { format: 'es' },
 });

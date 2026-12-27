@@ -57,6 +57,8 @@ export class LandView {
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
     this.device = device;
     this.ring = ring;
+    // Nobody ran here yet: all tracks are far away.
+    this.numbers.fill(1e4, TRAILS, TREAD);
     this.landMap = device.createTexture({ label: 'land map', size: [WIDE, MAP_ROWS], format: 'rgba32float', usage });
     this.wayMap = device.createTexture({ label: 'way map', size: [2, MAP_ROWS], format: 'rgba32float', usage });
     this.shadeMap = device.createTexture({ label: 'shade map', size: [SHADE_WIDTH, MAP_ROWS * 2], format: 'r8unorm', usage });
@@ -97,8 +99,8 @@ export class LandView {
     queue.writeBuffer(this.things, (slot * this.things.size) / SLOTS, things);
   }
 
-  /** The numbers of this frame. */
-  see({ position: [x, y, z] }: Camera, { lion, lioness, gazelle, cub }: Chase, seconds: number, herds: Roster): void {
+  /** The numbers of this frame. `runs`: who bends the plants and takes light from the ground. */
+  see({ position: [x, y, z] }: Camera, seconds: number, runs?: { chase: Chase; herds: Roster }): void {
     const { numbers, ring } = this;
     // 64-bit numbers: the rest within the maps is exact, however long the chase runs.
     const s = -z;
@@ -115,6 +117,12 @@ export class LandView {
       numbers[o + 2] = ring.counts[slot];
       numbers[o + 3] = isThere ? 1 : 0;
     }
+    if (runs) this.putRunners(runs.chase, z);
+    if (runs) this.putHerds(s, seconds, runs.herds);
+    this.device.queue.writeBuffer(this.buffer, 0, numbers);
+  }
+
+  private putRunners({ lion, lioness, gazelle, cub }: Chase, z: number): void {
     this.putBodies(0, 'lion', lion, z);
     this.putBodies(BODY, 'gazelle', gazelle, z);
     this.putBodies(BODY * 2, 'lioness', lioness, z);
@@ -123,8 +131,6 @@ export class LandView {
     this.putTrail(1, gazelle);
     this.putTrail(2, lioness);
     this.putTrail(3, cub);
-    this.putHerds(s, seconds, herds);
-    this.device.queue.writeBuffer(this.buffer, 0, numbers);
   }
 
   /** Metres along the way from the camera to the nearest end of a piece of land. */

@@ -62,6 +62,9 @@ export const TUNNEL = 33;
 export const RUSH = 34;
 /** How fast the camera goes, 0 to 1: what flies by needs less detail. */
 export const HASTE = 35;
+/** The colours of the haze: away from the sun and around it. */
+export const HORIZON = 8;
+export const SUN_HAZE = 12;
 /** Metres of clear air, and the mist at the ground. */
 export const HAZE = 7;
 export const MIST = 11;
