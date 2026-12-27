@@ -6,6 +6,8 @@ export default defineConfig({
   // A fixed port of its own: the tools and the bridge find the game there.
   server: { port: 5180, strictPort: true },
   plugins: [agentBridge(), bakedObjects()],
+  // The sounds are a repository of their own. Without them the game is silent, see docs/sounds.md.
+  publicDir: 'sounds/public',
   build: { target: 'es2023' },
   worker: { format: 'es' },
 });

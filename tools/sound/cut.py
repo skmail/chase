@@ -1,4 +1,4 @@
-# Cuts the takes of scratch/sound/takes into the files of the game: python3 tools/sound/cut.py
+# Cuts the takes of sounds/takes into the files of the game: python3 tools/sound/cut.py
 # A file of single sounds has one slot of equal length for each of them. A bed is a loop without a seam. It fails when a sound breaks a rule.
 import json, subprocess, sys
 from pathlib import Path
@@ -101,7 +101,7 @@ BEATS = 156
 
 quoted = lambda name: f"'{name}'" if '-' in name else name
 def read(name, sides=1):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ROOT / f'scratch/sound/takes/{name}.mp3', '-ac', str(sides), '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ROOT / f'sounds/takes/{name}.mp3', '-ac', str(sides), '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.float32).astype(np.float64)
     return x if sides == 1 else x.reshape(-1, sides)
 def tone(x, points):
@@ -116,7 +116,7 @@ peak = lambda x: 20 * np.log10(np.abs(x).max())
 def band(x, low, high): return sosfiltfilt(butter(3, [low, high], 'bandpass', fs=RATE, output='sos'), x, axis=0)
 db = lambda x: 20 * np.log10(max(np.sqrt(np.mean(x ** 2)), 1e-9))
 def write(name, x):
-    file = ROOT / f'public/sound/{name}.ogg'
+    file = ROOT / f'sounds/public/sound/{name}.ogg'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', str(x.ndim), '-i', '-', '-c:a', 'libopus', '-b:a', '96k' if name.startswith('music') else '80k', file], input=x.astype(np.float32).tobytes(), check=True)
 
 def fall(cut):
@@ -261,7 +261,7 @@ for name, (bpm, first) in PIECES.items():
     rule(peak(x) <= -1, f'{name} clips')
     write(name, x)
 lines = '\n'.join(f"  {quoted(name)}: {{ count: {s['count']}, seconds: {s['seconds']} }}," for name, s in sounds.items())
-(ROOT / 'src/game/sound/takes.ts').write_text(f"""/** Made by tools/sound/cut.py: how many sounds each file of public/sound holds, and the seconds of each one. */
+(ROOT / 'src/game/sound/takes.ts').write_text(f"""/** Made by tools/sound/cut.py: how many sounds each file of sounds/public/sound holds, and the seconds of each one. */
 export const TAKES = {{
 {lines}
 }} as const;

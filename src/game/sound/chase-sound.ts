@@ -28,10 +28,18 @@ type Name = TakeName | BedName | WaterName | MusicName;
 export type SoundFiles = Record<Name, AudioBuffer>;
 const NAMES: readonly Name[] = [...(Object.keys(TAKES) as TakeName[]), ...BEDS, ...WATERS, ...MUSIC];
 
+/** A server can answer with a page in place of a file that is not there. */
+const isThere = (file: Response): boolean => file.ok && !file.headers.get('content-type')?.includes('text/html');
+
+/** The public code comes without the sounds, see docs/sounds.md: then the game is silent. A single missing sound is a mistake. */
 export async function readSounds(context: BaseAudioContext): Promise<SoundFiles> {
+  if (!isThere(await fetch(`/sound/${NAMES[0]}.ogg`))) {
+    const silence = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
+    return Object.fromEntries(NAMES.map((name) => [name, silence])) as SoundFiles;
+  }
   const read = await Promise.all(NAMES.map(async (name) => {
     const file = await fetch(`/sound/${name}.ogg`);
-    if (!file.ok) throw new Error(`The sound ${name} is missing.`);
+    if (!isThere(file)) throw new Error(`The sound ${name} is missing.`);
     return [name, await context.decodeAudioData(await file.arrayBuffer())] as const;
   }));
   return Object.fromEntries(read) as SoundFiles;

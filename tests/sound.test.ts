@@ -14,8 +14,10 @@ import { BEDS, TAKES, type TakeName } from '../src/game/sound/takes.ts';
 import { callsBetween } from '../src/game/sound/voices.ts';
 import { ROUND_LENGTH } from '../src/game/world/worlds.ts';
 
-test('each sound of the game has its file', () => {
-  for (const name of [...Object.keys(TAKES), ...BEDS]) assert.ok(existsSync(`public/sound/${name}.ogg`), name);
+// The public code has no sounds, see docs/sounds.md.
+const withSounds = existsSync('sounds/public/sound') ? test : test.skip;
+withSounds('each sound of the game has its file', () => {
+  for (const name of [...Object.keys(TAKES), ...BEDS]) assert.ok(existsSync(`sounds/public/sound/${name}.ogg`), name);
 });
 
 test('each world has its callers, the same ones each time, and they are sparse', () => {

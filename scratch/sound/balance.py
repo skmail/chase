@@ -17,7 +17,7 @@ def swell(x):
     return np.percentile(levels, 95) - np.percentile(levels, 5) if levels else 0
 
 takes = dict((name.strip("'"), (int(count), float(seconds))) for name, count, seconds in re.findall(r"^  ('?[\w-]+'?): \{ count: (\d+), seconds: ([\d.]+)", open('src/game/sound/takes.ts').read(), re.M))
-files = sys.argv[1:] or sorted(glob.glob('public/sound/*.ogg'))
+files = sys.argv[1:] or sorted(glob.glob('sounds/public/sound/*.ogg'))
 print(f"{'':14}{'s':>6}{'rms':>7}{'peak':>7} | {'<200':>6}{'-1k':>6}{'-3k':>6}{'-6k':>6}{'>6k':>6} | swell, or decay of each take")
 for path in files:
     x = read(path); name = path.split('/')[-1].rsplit('.', 1)[0]

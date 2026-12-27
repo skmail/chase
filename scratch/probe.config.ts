@@ -2,4 +2,4 @@
 import { defineConfig } from 'vite';
 import { bakedObjects } from '../tools/objects/baked-plugin.mjs';
 
-export default defineConfig({ cacheDir: 'node_modules/.vite-probe', server: { port: 5181, strictPort: true, hmr: false }, plugins: [bakedObjects()], worker: { format: 'es' } });
+export default defineConfig({ publicDir: 'sounds/public', cacheDir: 'node_modules/.vite-probe', server: { port: 5181, strictPort: true, hmr: false }, plugins: [bakedObjects()], worker: { format: 'es' } });

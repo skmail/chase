@@ -1,4 +1,4 @@
-/** Made by tools/sound/cut.py: how many sounds each file of public/sound holds, and the seconds of each one. */
+/** Made by tools/sound/cut.py: how many sounds each file of sounds/public/sound holds, and the seconds of each one. */
 export const TAKES = {
   splash: { count: 6, seconds: 0.21 },
   landing: { count: 1, seconds: 0.55 },
