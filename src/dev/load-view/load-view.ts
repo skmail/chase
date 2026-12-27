@@ -42,7 +42,7 @@ function rowOf({ name, open, done, painting }: WatchedWorker): HTMLElement {
 
 /**
  * The loading screen for a developer: what each worker does now, and the stages. It covers the screen of the player, goes with it, and
- * gives way when the load fails. `?loading=player` shows the screen of the player. Call it before the first worker starts.
+ * gives way when the load fails and to the button of the start. `?loading=player` shows the screen of the player. Call it before the first worker starts.
  */
 export function showLoadView(): void {
   const query = new URLSearchParams(location.search);
@@ -65,8 +65,8 @@ export function showLoadView(): void {
   screen.append(host);
 
   const draw = (): void => {
-    // The screen went, or it now tells of a failure.
-    if (!host.isConnected || screen.dataset.failed) {
+    // The screen went, it now tells of a failure, or the player must press its button.
+    if (!host.isConnected || screen.dataset.failed || screen.dataset.ready) {
       clearInterval(timer);
       stopWatch();
       host.remove();
