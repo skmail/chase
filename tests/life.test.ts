@@ -1,5 +1,6 @@
 import { BEGIN } from '../src/game/chase/entrance-times.ts';
-import { expect, test } from 'bun:test';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { fleeSpeedOf, groupOf, GROUP_STEP, isClear, membersOf, skyGroupOf, State, stateOf, type Member, type Moves } from '../src/game/life/herds.ts';
 import { Roster } from '../src/game/life/roster.ts';
 import { makeChunk } from '../src/game/world/chunk-job.ts';
@@ -27,19 +28,19 @@ const { members } = membersOfRound();
 
 test('each world has groups close enough to each other that one is nearly always in view', () => {
   const groups = cells.map(groupOf).filter((group) => group !== null);
-  for (const world of WORLDS) expect(groups.filter((group) => group.world === world).length).toBeGreaterThan(5);
+  for (const world of WORLDS) assert.ok(groups.filter((group) => group.world === world).length > 5);
   for (const { s, fleeS, alertS, d } of groups) {
-    expect(alertS).toBeLessThan(fleeS);
-    expect(fleeS).toBeLessThan(s);
-    expect(Math.abs(d)).toBeLessThan(45);
+    assert.ok(alertS < fleeS);
+    assert.ok(fleeS < s);
+    assert.ok(Math.abs(d) < 45);
   }
-  expect(skyGroupOf(0)).toBeNull();
-  expect(members.length).toBeGreaterThan(120);
+  assert.equal(skyGroupOf(0), null);
+  assert.ok(members.length > 120);
 });
 
 test('the same group is the same each time', () => {
   const group = cells.map(groupOf).find((one) => one !== null)!;
-  expect(membersOf(group, [])).toEqual(membersOf(group, []));
+  assert.deepEqual(membersOf(group, []), membersOf(group, []));
 });
 
 test('nobody crosses the way or stands in rock, and ducks float', () => {
@@ -47,12 +48,12 @@ test('nobody crosses the way or stands in rock, and ducks float', () => {
   for (const member of members) {
     // The flock of the entrance bursts up on all sides, also over the way: the story does not run yet.
     if (member.on === 'air' || (member.kind.climb > 0 && member.fleesAt < BEGIN)) continue;
-    if (!member.lane) expect(isClear(member, member.flight, { long: 20, body: 0, blocks: [] })).toBe(true);
-    if (member.on === 'water') expect(heightAt(member.x, member.s)).toBeLessThan(waterAt(member.x, member.s));
+    if (!member.lane) assert.equal(isClear(member, member.flight, { long: 20, body: 0, blocks: [] }), true);
+    if (member.on === 'water') assert.ok(heightAt(member.x, member.s) < waterAt(member.x, member.s));
     const side = Math.sign(member.x - wayX(member.s));
     for (let t = -12; t < 12; t += 0.25) {
       stateOf(member, MOVES, member.fleesAt + t, state);
-      expect((state.x - wayX(state.s)) * side).toBeGreaterThan(3);
+      assert.ok((state.x - wayX(state.s)) * side > 3);
     }
   }
 });
@@ -67,9 +68,9 @@ test('no jump at any moment, and the feet go with the ground', () => {
     stateOf(member, MOVES, member.fleesAt + t, a);
     stateOf(member, MOVES, member.fleesAt + t + step, b);
     const gone = Math.hypot(b.x - a.x, b.s - a.s);
-    expect(gone).toBeLessThan((member.lane ? alongAt(a.s, member.lane.speed) : member.on === 'air' ? 20 : fleeSpeedOf(member, MOVES) * 1.05 + 1) * step);
+    assert.ok(gone < (member.lane ? alongAt(a.s, member.lane.speed) : member.on === 'air' ? 20 : fleeSpeedOf(member, MOVES) * 1.05 + 1) * step);
     if (a.now !== b.now || member.kind.climb > 0 || member.on === 'air' || t < 0) continue;
     const { speed, seconds } = MOVES[a.now];
-    expect(Math.abs((b.nowTurns - a.nowTurns) * speed * seconds * member.size - gone)).toBeLessThan(member.lane ? gone * 0.01 + 1e-6 : 1e-6);
+    assert.ok(Math.abs((b.nowTurns - a.nowTurns) * speed * seconds * member.size - gone) < (member.lane ? gone * 0.01 + 1e-6 : 1e-6));
   }
 });
