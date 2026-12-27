@@ -34,6 +34,12 @@ CUTS = {
     'boulder': ('boulder-2', [0.725, 1.195, 1.765, ('boulder-1', 1.065), ('boulder-1', 1.575)], 0.42, 45, 7000),
     'stones': ('stones', [0.58], 1.6, 150, 6500),
     'blackbird': ('blackbird', [0.72, 11.78], 1.95, 1000, 5000),
+    'robin': ('robin', [1.72, 10.58], 1.75, 1500, 8500),
+    'woodpecker': ('woodpecker', [0.58, 11.40], 1.3, 250, 6000),
+    'graze': ('graze', [3.27, 3.70, 4.28, 5.18, 5.93, 9.76], 0.3, 250, 6500),
+    # Elephants: only the rumbles that have no clear tone, or they would sound like a horn.
+    'rumble': ('rumble-1', [5.62, 14.05, ('rumble-2', 1.12)], 1.9, 35, 4000),
+    'trunk': ('trunk', [1.45, 9.95], 2.1, 120, 5000),
     'pigeon': ('pigeon', [0.76, 2.25], 2.05, 120, 2500),
     'eagle': ('eagle', [2.68], 1.0, 300, 6000),
     'owl': ('owl', [2.44], 1.35, 250, 2500),
@@ -42,7 +48,9 @@ CUTS = {
 }
 # A roar has its power below 300 Hz, where small loudspeakers give nothing back: its rasp comes forward. And how long such a voice needs to come in.
 RASP = [(60, -10), (150, -4), (350, 3), (900, 8), (2500, 7), (6000, -8)]
+# And calls that swell slowly, with their tone.
 VOICED = {'roar': 0.07, 'growl': 0.05}
+SOFT = {'rumble': [(40, 0), (90, 5), (300, 2), (600, -5), (1500, -18), (4000, -40)], 'trunk': [(120, 0), (900, 0), (2500, -6), (5000, -24)]}
 # The steps of one walk on each ground: where each one begins, seconds of a slot, and the tone as points of Hz and dB. A paw is round and dark, a hoof is short.
 STEPS = {
     'paw-earth': ([0.240, 0.935, 1.780, 2.525, 3.270, 4.105, 4.940, 7.110, 8.575, 9.220], 0.24, [(45, 0), (400, 0), (1500, -4), (3500, -10), (6000, -26)]),
@@ -74,6 +82,8 @@ SWISHES = ([1.60, 2.15, 2.70, 3.15, 5.90, 7.00], 0.62, [(500, -44), (950, 0), (1
 # A bed is around the listener: its take, the part of a steady noise in dB that is taken away between the voices, the dB of its slow tide, and its tone.
 BEDS = {
     'forest': ('far-forest', 14, 0, [(60, -24), (150, -8), (400, 0), (1500, -4), (4500, -11), (8000, -34)]),
+    # The wood before anything happens: many small birds far away, and hardly any air.
+    'morning': ('morning-2', 16, 0, [(60, -26), (150, -9), (400, 0), (1500, -1), (3000, -9), (5000, -15), (8000, -36)]),
     'grassland': ('far-grassland', 12, 0, [(60, -24), (150, -8), (400, 0), (1500, -7), (5000, -15), (8000, -36)]),
     'canyon': ('far-canyon', 0, 3, [(50, -12), (120, 0), (600, 0), (1500, -8), (4000, -24)]),
     'marsh': ('far-marsh', 12, 0, [(60, -24), (150, -3), (900, 0), (2000, -10), (5000, -22), (8000, -40)]),
@@ -171,7 +181,8 @@ for name, (take, starts, seconds, low, high) in CUTS.items():
     places = [start if isinstance(start, tuple) else (take, start) for start in starts]
     whole = {one: band(read(one), low, high) for one, _ in places}
     if name in VOICED: whole = {one: tone(x, RASP) for one, x in whole.items()}
-    slots = [slot(whole[one], start, seconds, VOICED.get(name, 0.004)) for one, start in places]
+    if name in SOFT: whole = {one: tone(x, SOFT[name]) for one, x in whole.items()}
+    slots = [slot(whole[one], start, seconds, 0.2 if name in SOFT else VOICED.get(name, 0.004)) for one, start in places]
     keep(name, [cut * 0.5 / np.abs(cut).max() for cut in slots], seconds)
 for name, (starts, seconds, points) in STEPS.items():
     x = tone(read(WALKS.get(name, name)), points)

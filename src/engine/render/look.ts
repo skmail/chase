@@ -44,8 +44,8 @@ export interface Look {
   richness: number;
 }
 
-/** Floats of the `Look` struct in WGSL: twelve vec4. */
-export const LOOK_FLOATS = 48;
+/** Floats of the `Look` struct in WGSL: thirteen vec4. */
+export const LOOK_FLOATS = 52;
 const THIRDS = ['zenith', 'horizon', 'sunHaze', 'sun', 'depth', 'sunLight', 'bounce'] as const;
 const LASTS = ['haze', 'mist', 'mistHigh', null, 'roof', 'leafLight', 'wind'] as const;
 
@@ -55,7 +55,9 @@ const NIGHT = 32;
 const SHADE = 36;
 const SHINE = 40;
 const DUST = 44;
-/** How much the edge of the picture closes around its middle, and how much it flies past, 0 to 1. */
+/** Metres from the camera to what the hunter looks at. */
+export const PREY = 48;
+/** How much the lens holds only that place, and how much the edge of the picture flies past, 0 to 1. */
 export const TUNNEL = 33;
 export const RUSH = 34;
 /** How fast the camera goes, 0 to 1: what flies by needs less detail. */

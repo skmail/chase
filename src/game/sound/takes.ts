@@ -23,6 +23,11 @@ export const TAKES = {
   boulder: { count: 5, seconds: 0.42 },
   stones: { count: 1, seconds: 1.6 },
   blackbird: { count: 2, seconds: 1.95 },
+  robin: { count: 2, seconds: 1.75 },
+  woodpecker: { count: 2, seconds: 1.3 },
+  graze: { count: 6, seconds: 0.3 },
+  rumble: { count: 3, seconds: 1.9 },
+  trunk: { count: 2, seconds: 2.1 },
   pigeon: { count: 2, seconds: 2.05 },
   eagle: { count: 1, seconds: 1.0 },
   owl: { count: 1, seconds: 1.35 },
@@ -43,7 +48,7 @@ export const TAKES = {
 } as const;
 export type TakeName = keyof typeof TAKES;
 
-export const BEDS = ['forest', 'grassland', 'canyon', 'marsh', 'twilight', 'trees', 'air'] as const;
+export const BEDS = ['forest', 'morning', 'grassland', 'canyon', 'marsh', 'twilight', 'trees', 'air'] as const;
 export type BedName = (typeof BEDS)[number];
 /** Loops with a place in the world. */
 export const WATERS = ['waterfall', 'river'] as const;

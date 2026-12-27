@@ -274,7 +274,8 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   if (bare > 0.0) {
     let ledge = patches(vec2f(in.place.x * 0.05 + in.place.z * 0.03, in.place.y + view.eye.y), 1.5) * 0.6 + layer * 0.4;
     let split = (0.35 + 0.9 * soilAt(4, wall, wide).high) * (0.7 + 0.5 * broad);
-    let pale = mix(vec3f(0.34, 0.2, 0.11), vec3f(0.74, 0.52, 0.31), smoothstep(0.25, 0.7, ledge)) * split;
+    // Between the stones of the edge one looks at it from far away: it has their brown and lies in their shade, or it shines like torn paper.
+    let pale = mix(vec3f(0.15, 0.075, 0.04), vec3f(0.31, 0.17, 0.095), smoothstep(0.25, 0.7, ledge)) * split;
     let grey = mix(vec3f(0.05, 0.053, 0.044), vec3f(0.125, 0.128, 0.112), ledge) * split;
     soil.color = mix(soil.color, mix(grey, pale, spot.shares.y), bare);
   }

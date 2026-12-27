@@ -103,7 +103,15 @@ async function sharpen(id: string, whole: Promise<BakedObject>): Promise<void> {
   try { scene.sharpen(await whole); } catch (error) { console.error(`[objects] ${id} stays without its sharp pictures.`, error); }
 }
 
-/** A first visit shows the glade where the film will begin until the lion is painted. The next visits begin with the film. */
+/** The tools of the development drive the game without a player. */
+const isDriven = import.meta.env.DEV && navigator.webdriver;
+/** The glade lives behind the button. The touch lets the page sound, so the film begins with its first bird. */
+async function waitForPlayer(): Promise<void> {
+  if (!isDriven) await screen.start();
+  await screen.close();
+}
+
+/** Every visit begins in the glade where the film will begin. A first visit stays there until the lion is painted. */
 const filmWaits = (): boolean => FILM_NEEDS.some((id) => later.has(id));
 async function playOverture(): Promise<void> {
   screen.open();
@@ -115,12 +123,18 @@ async function playOverture(): Promise<void> {
     await sharpening.get(id);
     heard(id);
   })]);
-  await screen.close();
+  await waitForPlayer();
   scene.complete(more.objects);
   sound.meet(scene.chase);
   for (const [id, whole] of more.later) sharpening.set(id, sharpen(id, whole));
   scene.finishSharpening();
   loop.show(START);
+}
+
+/** The keys come not earlier: the space bar presses the button too. */
+function begin(): void {
+  listenToKeys(scene.chase.hand.wish);
+  screen.hide();
 }
 
 /** A world that cannot be built never opens, and the chase stays in the one before it. */
@@ -161,7 +175,6 @@ async function startRenderer(): Promise<void> {
 function* buildScene(): Generator<void, void> {
   scene = new ChaseScene({ device, renderer, files, pipelines, makeLand: (chunk) => pool.run('make land', { chunk, stays: staysNow() }) });
   yield* scene.load();
-  listenToKeys(scene.chase.hand.wish);
 }
 
 /** Development only: a production build drops this function and the bridge with it. The load does not wait for it. */
@@ -198,14 +211,20 @@ const stages: LoadStage[] = [
   { name: 'sound', text: 'The birds', weight: 1, after: ['scene', 'sound files'], run: buildSound },
   // The loading screen goes only after the GPU finished a real frame.
   { name: 'land', text: 'The land', weight: 3, after: ['scene'], run: () => scene.landAt(START) },
-  { name: 'first frame', text: 'The lion', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(filmWaits() ? OVERTURE : START); await device.queue.onSubmittedWorkDone(); } },
+  { name: 'first frame', text: 'The lion', weight: 1, after: ['land', 'sound'], run: async () => { loop.show(filmWaits() || !isDriven ? OVERTURE : START); await device.queue.onSubmittedWorkDone(); } },
 ];
 
 try {
   await runLoad(stages, { progress: (fraction, text) => screen.progress(objects?.lacks(FILM_NEEDS) ? fraction * SHAPES : fraction, text), begin: (name) => timeline.begin(name), record: timeline.recorder('stage') });
   sharpening = new Map([...later].map(([id, whole]) => [id, sharpen(id, whole)]));
   if (filmWaits()) await playOverture();
-  screen.hide();
+  else if (!isDriven) {
+    screen.open();
+    loop.start();
+    await waitForPlayer();
+    loop.show(START);
+  }
+  begin();
   profiler.reset();
   loop.start();
   makeOtherWorlds().catch((error: unknown) => { console.error('[objects] the next world cannot be built, so the chase stays where it is.', error); }).finally(() => { objects!.close(); });

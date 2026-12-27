@@ -47,6 +47,11 @@ for (const visit of ['first', 'second']) {
       console.log(`${visit} visit: the forest is seen after ${((performance.now() - start) / 1000).toFixed(1)} s`);
       for (let k = 0; k < 4; k++) { await page.waitForTimeout(2500); await page.screenshot({ timeout: 120000, path: `scratch/shots/overture-${k}.png` }).catch(() => {}); }
     }
+    // The player presses the button as soon as it is there.
+    if (await page.evaluate(() => { const l = document.querySelector('#loading'); return Boolean(l?.dataset.ready) && !l.querySelector('button').disabled; })) {
+      console.log(`${((performance.now() - start) / 1000).toFixed(1)} s: the button is there`);
+      await page.click('#loading button');
+    }
     if (state.text !== last) { last = state.text; console.log(`${((performance.now() - start) / 1000).toFixed(1)} s: ${state.part} % ${state.text}`); }
     await page.waitForTimeout(100);
   }

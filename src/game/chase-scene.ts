@@ -1,7 +1,7 @@
 import { JOINT } from '../engine/animation/skeleton.ts';
 import type { Camera } from '../engine/camera/camera.ts';
 import type { Renderer } from '../engine/render/renderer.ts';
-import { EXPOSURE, writeLook, HAZE, MIST, HASTE, RUSH, TUNNEL } from '../engine/render/look.ts';
+import { EXPOSURE, writeLook, HAZE, MIST, HASTE, PREY, RUSH, TUNNEL } from '../engine/render/look.ts';
 import { Chase, type HuntingLion } from './chase/chase.ts';
 import { chaseCar } from './chase/chase-car.ts';
 import { START } from './chase/entrance-times.ts';
@@ -78,7 +78,7 @@ export class ChaseScene {
   /** The runners of the chase, by their number. */
   private readonly actors: Actor[];
   private readonly mood = calmMood();
-  private readonly late = { aside: 0, up: 0 };
+  private readonly late = { aside: 0, up: 0, phase: 0, runs: 0, fallen: 0 };
   /** The gazelle while it grazes. */
   private readonly grazing: Standing;
   private readonly ring: ChunkRing;
@@ -266,6 +266,10 @@ export class ChaseScene {
     look[MIST] *= mistAt(light);
     look[HAZE] *= clearAt(light);
     look[TUNNEL] = tunnelAt(chase.seconds);
+    const { gazelle: { x, y, s } } = chase;
+    look[PREY] = x - camera.position[0];
+    look[PREY + 1] = y + 0.75 - camera.position[1];
+    look[PREY + 2] = -s - camera.position[2];
     look[RUSH] = rushAt(chase.seconds);
     look[HASTE] = hasteAt(chase.seconds);
   }
@@ -298,12 +302,15 @@ export class ChaseScene {
   }
 
   /** The face of one of the lions. */
-  private feel(actor: number, { run, creeps, weary }: HuntingLion, face: Face): void {
+  private feel(actor: number, { run, creeps, weary, pace }: HuntingLion, face: Face): void {
     const { seconds, gap } = this.chase;
     const { mood, late } = this;
     setMood(mood, { seconds, runs: 1 - creeps, phase: run.phase, gap, weary });
     late.aside = lateAside(seconds) * creeps + run.lateAt(run.s) * (1 - creeps) * 0.6;
     late.up = lateUp(seconds) * creeps;
+    late.phase = run.phase;
+    late.runs = pace * (1 - creeps * 0.6);
+    late.fallen = run.fallenAt(run.s);
     poseFace(run.pose, face, mood);
     writeFace(this.animals.bones, actor, { face, mood, late });
   }

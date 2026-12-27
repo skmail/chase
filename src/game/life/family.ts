@@ -50,17 +50,32 @@ function bayOf(lake: { s: number; side: number }): { s: number; shore: number } 
   return null;
 }
 
+/** The place of the family at each lake, or null where it has none: the sound asks for it in every picture. */
+const found = new Map<number, Home | null>();
+export interface Home { s: number; shore: number; side: number }
+/** The places of the families at the lakes around `near`. */
+export function* homesNear(near: number): Generator<Home> {
+  for (const { s, side } of lakesNear(near)) {
+    let home = found.get(s);
+    if (home === undefined) {
+      const bay = sharesAt(s)[1] < 0.7 ? null : bayOf({ s, side });
+      home = bay && { ...bay, side };
+      found.set(s, home);
+    }
+    if (home) yield home;
+  }
+}
+
 /** The family of the piece of land that begins at `from` and is `long` metres long. It stays together, also over the end of a piece. */
 export function familyIn(from: number, long: number, blocks: readonly Block[]): Member[] {
-  for (const lake of lakesNear(from)) {
-    if (sharesAt(lake.s)[1] < 0.7 || Math.abs(from - lake.s) > long * 3) continue;
-    const bay = bayOf(lake);
-    if (bay && bay.s >= from && bay.s < from + long) return FAMILY.map((place) => stand(place, bay, lake.side, blocks)).filter((one) => one !== null);
+  for (const home of homesNear(from)) {
+    if (home.s >= from && home.s < from + long) return FAMILY.map((place) => stand(place, home, blocks)).filter((one) => one !== null);
   }
   return [];
 }
 
-function stand(place: Place, bay: { s: number; shore: number }, side: number, blocks: readonly Block[]): Member | null {
+function stand(place: Place, bay: Home, blocks: readonly Block[]): Member | null {
+  const { side } = bay;
   const species = SPECIES.findIndex(({ id }) => id === place.id);
   const kind: Species = SPECIES[species];
   const [s, d] = [bay.s + place.after, bay.shore - place.dry];

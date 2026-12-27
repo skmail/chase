@@ -17,6 +17,13 @@
       #loading[data-open] { background: none; place-content: end center; padding-bottom: max(28px, 5vh); text-shadow: 0 1px 6px #000a; }
       #loading [role="progressbar"] { height: 4px; border-radius: 2px; background: #2c352b; overflow: hidden; }
       #loading [role="progressbar"]::before { content: ''; display: block; height: 100%; background: #e0a24e; transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform 200ms ease-out; }
+      /* The one button: a browser lets the page sound only after a touch. */
+      #loading button { display: none; justify-self: center; min-width: 168px; padding: 13px 34px; border: 1px solid #e9dfc880; border-radius: 999px; background: #131a14b3; color: #f4ead2; font: 500 17px/1.4 system-ui, sans-serif; cursor: pointer; transition: background 200ms ease-out, border-color 200ms ease-out; }
+      #loading button:hover, #loading button:focus-visible { background: #2c352be6; border-color: #e0a24e; outline: none; }
+      #loading[data-ready] { padding-bottom: max(56px, 13vh); }
+      #loading[data-ready] :is(.row, [role="progressbar"]) { display: none; }
+      #loading[data-ready]:not([data-failed]) button { display: block; }
+      #loading[data-failed] .row { display: flex; }
     </style>
   </head>
   <body>
@@ -24,6 +31,7 @@
     <div id="loading">
       <div class="row"><p>Loading</p><span id="percent">0 %</span></div>
       <div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <button type="button">Start</button>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

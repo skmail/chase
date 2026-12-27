@@ -2,6 +2,7 @@ import type { Camera } from '../../engine/camera/camera.ts';
 import { mix, smooth } from '../world/noise.ts';
 import type { Build } from './build.ts';
 import { BEGIN, CHARGE, POUNCE, START } from './entrance-times.ts';
+import { tunnelAt } from './heart.ts';
 import { apartAt, SPEED, type Who } from './story.ts';
 import type { Runner } from './runner.ts';
 
@@ -125,6 +126,9 @@ const CATCHES = BEGIN + 2.5;
 /** Metres from the lion to the middle of the chase. */
 const BEHIND = 3.44;
 
+/** With each beat of the heart the lens goes in by this part of the picture. */
+const PUSH = 0.075;
+
 const target: [number, number, number] = [0, 0, 0];
 const hang = (from: number, to: number, x: number): number => { const t = Math.min(Math.max((x - from) / (to - from), 0), 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 
@@ -170,6 +174,6 @@ export function entranceCamera(camera: Camera, { s: middle, seconds, lion, gazel
   camera.pitch = mix(camera.pitch, carPitch, car);
   camera.roll *= car;
   // An upright phone sees as much to the sides as a square picture.
-  const fov = 2 * Math.atan(Math.tan(along(seconds, 'fov') / 2) / Math.min(camera.aspect, 1));
+  const fov = 2 * Math.atan((Math.tan(along(seconds, 'fov') / 2) * (1 - PUSH * tunnelAt(seconds))) / Math.min(camera.aspect, 1));
   camera.fov = mix(fov, camera.fov, car);
 }

@@ -16,8 +16,10 @@ const CROW: Kind = { take: 'caw', chance: 0.07, beside: [18, 120], high: [6, 22]
 const LIVES: Record<WorldName, readonly Kind[]> = {
   forest: [
     { take: 'blackbird', chance: 0.14, beside: [9, 60], high: [6, 14], gain: 0.3, near: 9 },
-    { take: 'songbird', chance: 0.24, beside: [7, 45], high: [4, 12], gain: 0.2, near: 8 },
+    { take: 'songbird', chance: 0.16, beside: [7, 45], high: [4, 12], gain: 0.2, near: 8 },
     { take: 'pigeon', chance: 0.12, beside: [14, 70], high: [9, 15], gain: 0.27, near: 11 },
+    { take: 'robin', chance: 0.1, beside: [7, 40], high: [2, 8], gain: 0.24, near: 8 },
+    { take: 'woodpecker', chance: 0.07, beside: [20, 90], high: [7, 14], gain: 0.6, near: 13 },
     CROW, { ...FAR_DEER, chance: 0.1 },
   ],
   grassland: [

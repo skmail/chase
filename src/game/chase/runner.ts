@@ -11,6 +11,8 @@ import { besideAt, glanceAt, SPEED, type Leap, type Who } from './story.ts';
 
 const TURN = Math.PI * 2;
 const GRAVITY = 9.81;
+/** Metres of the way by which long hair is behind the body in a leap. */
+const FLOATS = 1.6;
 /** Metres after which nothing asks for a leap any more. */
 const LONG_AGO = 600;
 
@@ -132,6 +134,12 @@ export class Runner {
   private headingAt(s: number): number { return Math.atan2(1, (this.wayAt(s + 0.35) - this.wayAt(s - 0.35)) / 0.7); }
 
   /** Radians to the right: what a turn at this speed needs. The body is slower than the way, so it takes the mean of some metres. */
+  /** Metres that the body is lower than a moment before: long hair is still up there. Less than 0 while it rises. */
+  fallenAt(s: number): number {
+    const high = (at: number) => this.rhythm.high(at) + this.raised(at);
+    return high(s - FLOATS) - high(s + FLOATS * 0.3);
+  }
+
   private leanAt(s: number): number {
     const reach = 1.7;
     const bend = (this.wayAt(s + reach) - 2 * this.wayAt(s) + this.wayAt(s - reach)) / (reach * reach);

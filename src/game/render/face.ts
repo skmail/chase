@@ -4,7 +4,7 @@ import { actorStart } from './animals.ts';
 import { FACE_BONE } from './hair.wgsl.ts';
 
 /** Radians by which the ends of the mane are behind the head: to the left, and up. */
-export interface Late { aside: number; up: number }
+export interface Late { aside: number; up: number; /** The stride from 0 to 1, how much it runs, and the metres that the body has just fallen. */ phase: number; runs: number; fallen: number }
 type Pair = readonly [right: number, left: number];
 /** The bones of a face, the joint of the head on the object at rest, and the size of the face against that of the lion. */
 export interface Face { jaw: number; tongue: number; ears: Pair; eyes: Pair; lids: Pair; bone: number; joint: Bone['at']; size: number; /** 1 where the fur of the cheeks goes over into a mane. */ mane: number }
@@ -38,7 +38,7 @@ export function writeFace(bones: Float32Array, actor: number, { face, mood, late
   let o = actorStart(actor) + FACE_BONE * 12;
   const add = (a: number, b: number, c: number, d: number): void => { bones[o] = a; bones[o + 1] = b; bones[o + 2] = c; bones[o + 3] = d; o += 4; };
   add(mood.squint, mood.smile, mood.brow, mood.flare);
-  add(1, 0, 0, 0);
+  add(1, late.phase, late.runs, late.fallen);
   add(0, 0, 0, 0);
   add(...face.joint, face.size);
   add(late.aside, late.up, face.bone, face.mane);

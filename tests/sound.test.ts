@@ -74,7 +74,7 @@ test('the animals call when they flee, each call once, and never all at the same
     moments.push(call.at);
     assert.ok(Math.abs(call.place.s - at * SPEED) < 130, `${call.take} is ${call.place.s - at * SPEED} m away`);
   }
-  for (const take of ['bark', 'bleat', 'bray', 'caw', 'nicker'] as const) assert.ok((heard.get(take) ?? 0) >= 1, `no ${take}`);
+  for (const take of ['bark', 'bleat', 'bray', 'caw', 'nicker', 'rumble', 'trunk'] as const) assert.ok((heard.get(take) ?? 0) >= 1, `no ${take}`);
   moments.sort((a, b) => a - b);
   for (let k = 4; k < moments.length; k++) assert.ok(moments[k] - moments[k - 4] > 0.3, `five calls at ${moments[k]}`);
 });

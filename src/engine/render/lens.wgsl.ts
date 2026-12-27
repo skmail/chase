@@ -441,6 +441,9 @@ fn softOf(ahead: f32) -> f32 {
   return before * 0.006 + behind * behind * 0.0021 + look.dust.w * smoothstep(45.0, 210.0, ahead) * 0.0019;
 }
 
+/** How far before or behind the prey something is, as a part of its own distance. */
+fn asideOf(ahead: f32) -> f32 { return abs(1.0 - dot(look.prey.xyz, view.forward.xyz) / max(ahead, 0.1)); }
+
 // Khronos PBR Neutral with an earlier shoulder: bright places keep their colour and come late to white.
 fn neutral(given: vec3f) -> vec3f {
   // A very strong colour can lie below 0 in one part.
@@ -491,11 +494,12 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   // In a rush the edge of the picture flies away from its middle.
   let edge = smoothstep(0.35, 1.3, length(screen));
   let drawn = moveOf(screen, here.a) + screen * vec2f(0.5, -0.5) * edge * look.night.z * 0.11;
-  let soft = softOf(here.a) + edge * look.night.y * 0.006;
+  // The eye of the hunter holds only the prey: what stands before or behind it melts away.
+  let soft = softOf(here.a) + smoothstep(0.12, 0.75, asideOf(here.a)) * look.night.y * 0.0085;
   // Less than a point: nothing to do.
   if (length(drawn * size) < 1.0 && soft * size.y < 0.6) { return crispAt(uv, here.rgb, size); }
   // Each point that the light runs over is looked at once: a short way needs fewer looks than a long one.
-  let taps = clamp(ceil(length(drawn * size) + soft * soft * size.y * size.y * 3.0), 4.0, MOST_TAPS);
+  let taps = clamp(ceil(length(drawn * size) + soft * soft * size.y * size.y * 3.0), 4.0, select(MOST_TAPS, 40.0, look.night.y > 0.0));
   var sum = vec4f(here.rgb, 1.0);
   for (var k = 0.0; k < taps; k += 1.0) {
     let turn = (k + grain) * 2.3999632;
@@ -510,6 +514,9 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
 }
 
 @fragment fn output(in: Cover) -> @location(0) vec4f {
+  let size = vec2f(textureDimensions(aired));
+  let clip = view.projection * vec4f(look.prey.xyz, 1.0);
+  let prey = clip.xy / max(clip.w, 0.1);
   let uv = vec2f(in.screen.x * 0.5 + 0.5, 0.5 - in.screen.y * 0.5);
   let grain = grainAt(in.position.xy);
   // Light that spreads in the glass: a veil, not a glow.
@@ -520,9 +527,14 @@ fn onFilm(uv: vec2f, screen: vec2f, grain: f32) -> vec3f {
   let light = mix(clear * clamp(pow(stands, 0.2), 0.72, 1.18), veil, 0.05) * look.exposure;
   let corner = 1.0 - 0.17 * smoothstep(0.35, 1.45, length(in.screen));
   var film = graded(saturate(neutral(light * corner)));
-  // The eye of a hunter: only the middle stays clear and warm, and the edge gets dark, soft and without colour.
-  let closed = look.night.y * smoothstep(0.3, 1.25, length(in.screen * vec2f(1.0, 1.15)));
-  film = mix(film, vec3f(dot(film, vec3f(0.2126, 0.7152, 0.0722))) * vec3f(0.8, 0.95, 1.12), closed * 0.6) * (1.0 - closed * 0.62);
+  // The eye of a hunter: only the prey is sharp, and it stands in warm light. The rest of the wood steps back and loses a little colour, but it never gets dark.
+  if (look.night.y > 0.0) {
+    let ahead = textureSampleLevel(aired, softly, uv, 0.0).a;
+    let away = length((in.screen - prey) * vec2f(size.x / size.y, 1.0));
+    let held = smoothstep(0.3, 0.1, asideOf(ahead)) * smoothstep(0.75, 0.15, away);
+    let calm = mix(vec3f(dot(film, vec3f(0.2126, 0.7152, 0.0722))), film, 0.8) * vec3f(0.88, 0.92, 0.95);
+    film = mix(film, mix(calm, film * vec3f(1.1, 1.08, 1.02), held), look.night.y);
+  }
   let color = encode(saturate(film));
   // It hides the steps of 8 bits.
   return vec4f(color + (grain - 0.5) / 255.0, 1.0);

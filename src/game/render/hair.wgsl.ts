@@ -6,8 +6,12 @@ export const ACTOR_BONES = 44;
 export const FACE_BONE = 42;
 
 /** Metres that the end of a lock goes: with the wind, and with the step of the animal. */
-const WIND = 0.022;
+const WIND = 0.034;
 const STEP = 0.11;
+/** Metres that the run presses the ends back, that each stride throws them up and to the back, and that they flutter to the side. And how much of a fall they float up. */
+const RUN = { back: 0.2, up: 0.1, throw: 0.09, flutter: 0.035, float: 0.5 };
+/** Radians of a stride by which the end of a lock is behind its root: so a wave goes through it. */
+const WAVE = 1.7;
 /** Metres between the lowest and the highest hair of a card. */
 const DEEP = 0.05;
 
@@ -34,14 +38,26 @@ fn swing(still: Found, actor: u32) -> vec3f {
   let ahead = boneAt(actor * ${ACTOR_BONES}u + (still.hold.x & 255u));
   let phase = dot(still.position, vec3f(5.0, 3.0, 7.0));
   let now = view.eye.w;
-  let gust = 0.6 + 0.4 * sin(now * 1.3 + phase * 0.3);
+  // Gusts go over the mane from its front to its back.
+  let gust = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(now * 1.7 + dot(still.position, vec3f(3.2, 1.1, 1.4))), 2.0);
   let blown = vec3f(sin(now * 5.1 + phase), 0.7 * sin(now * 6.7 + phase * 1.4), 0.5 * sin(now * 4.3 + phase * 0.8)) * gust * ${WIND};
   // The ends stay behind when the head turns, and come after it.
   let late = boneAt(actor * ${ACTOR_BONES}u + ${FACE_BONE + 1}u)[1];
   let arm = still.position - vec3f(0.85, 0.95, 0.0);
   let behind = free * (vec3f(arm.z, 0.0, -arm.x) * late.x + vec3f(-arm.y, arm.x, 0.0) * late.y);
   let way = vec3f(dot(ahead[0].xyz, behind), dot(ahead[1].xyz, behind), dot(ahead[2].xyz, behind));
-  return free * (blown + vec3f(0.0, -ahead[1].x * ${STEP}, 0.0)) + way;
+  // The stride: each lock is a soft rope that hangs at the neck. The neck pulls it along, and its end comes later. No two locks are equally late.
+  let face = boneAt(actor * ${ACTOR_BONES}u + ${FACE_BONE}u);
+  let runs = face[1].z;
+  let own = fract(sin(floor(phase * 1.7) * 12.9898) * 43758.5453);
+  let beat = face[1].y * 6.2831853 - end * ${WAVE} - own * 0.9;
+  let forward = vec3f(ahead[0].x, ahead[1].x, ahead[2].x);
+  let aside = vec3f(ahead[0].z, ahead[1].z, ahead[2].z);
+  let thrown = vec3f(0.0, ${RUN.up} * (sin(beat) + 0.45 * sin(2.0 * beat + 0.8)) * (0.75 + 0.5 * own), 0.0)
+    - forward * (${RUN.back} * runs + ${RUN.throw} * sin(beat + 1.1))
+    + aside * ${RUN.flutter} * sin(now * 13.0 + own * 6.3 - end * 3.0);
+  let floats = vec3f(0.0, face[1].w * ${RUN.float}, 0.0);
+  return free * (thrown * runs + floats + blown + vec3f(0.0, -ahead[1].x * ${STEP}, 0.0)) + way;
 }
 
 /** One of the thin locks into which the hair of a card parts on its way to the end. */

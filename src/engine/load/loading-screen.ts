@@ -7,6 +7,7 @@ export class LoadingScreen {
   private readonly bar = this.root.querySelector<HTMLElement>('[role="progressbar"]')!;
   private readonly label = this.root.querySelector<HTMLElement>('p')!;
   private readonly percent = this.root.querySelector<HTMLElement>('#percent')!;
+  private readonly button = this.root.querySelector<HTMLButtonElement>('button')!;
   private fraction = 0;
 
   progress(fraction: number, current: string): void {
@@ -23,6 +24,16 @@ export class LoadingScreen {
     this.root.dataset.open = 'true';
     this.root.animate({ backgroundColor: [DARK, 'transparent'] }, { duration: 1600, easing: 'ease-in-out', fill: 'forwards' });
   }
+  /** Shows the button in place of the bar, and waits for the player. */
+  async start(): Promise<void> {
+    this.root.dataset.ready = 'true';
+    this.button.animate({ opacity: [0, 1] }, { duration: 500, easing: 'ease-out' });
+    this.button.focus({ preventScroll: true });
+    await new Promise((resolve) => { this.button.addEventListener('click', resolve, { once: true }); });
+    this.button.disabled = true;
+    this.button.animate({ opacity: [1, 0] }, { duration: 300, easing: 'ease-out', fill: 'forwards' });
+  }
+
   /** Goes dark again. After it the game can change its picture, and `hide` shows it. */
   async close(): Promise<void> {
     await this.root.animate({ backgroundColor: ['transparent', DARK] }, { duration: 700, easing: 'ease-in', fill: 'forwards' }).finished;

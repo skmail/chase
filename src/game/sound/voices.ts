@@ -1,5 +1,6 @@
 import type { SoundPlace } from '../../engine/audio/audio-out.ts';
 import { SPEED } from '../chase/story.ts';
+import { homesNear } from '../life/family.ts';
 import { GROUP_STEP, groupOf } from '../life/herds.ts';
 import type { SpeciesId } from '../life/kinds.ts';
 import { breaksOutAt, LANE, PACE, PLANS, RUN, runAfter, stampedesIn } from '../life/stampede.ts';
@@ -71,8 +72,30 @@ function* herds(near: number): Generator<Call> {
   }
 }
 
+/**
+ * The elephants at the lake talk in deep rumbles, and never trumpet. The mother is heard first, still far away. The bull lifts his trunk and greets the
+ * chase, the calf answers with a small voice, and its mother calms it. before: seconds before the chase is beside the bull. dry: metres from the water.
+ */
+const FAMILY: readonly (Voice & { before: number; after: number; dry: number; high: number })[] = [
+  { before: 8.4, take: 'rumble', gain: 1.2, rate: 0.95, after: -2.5, dry: 6, high: 2 },
+  { before: 5.8, take: 'rumble', gain: 1.2, rate: 0.8, after: 0, dry: -0.6, high: 2.4 },
+  { before: 3.7, take: 'trunk', gain: 0.75, rate: 0.85, after: 0, dry: -0.6, high: 3.2 },
+  { before: 2.2, take: 'rumble', gain: 0.55, rate: 1.45, after: -6.5, dry: 1.5, high: 1 },
+  { before: 0.8, take: 'rumble', gain: 0.6, rate: 0.98, after: -4, dry: 3, high: 2 },
+  { before: -0.7, take: 'trunk', gain: 0.4, rate: 1.3, after: -7, dry: 0, high: 0.6 },
+];
+/** Metres up to which so large an animal is loudest. */
+const LARGE = 14;
+
+function* elephants(near: number): Generator<Call> {
+  for (const { s, shore, side } of homesNear(near)) for (const { before, take, gain, rate, after, dry, high } of FAMILY) {
+    yield { take, gain, rate, at: s / SPEED - before, near: LARGE, place: placeAt(s + after, side * (shore - dry), high) };
+  }
+}
+
 /** All calls of the animals beside the way between two seconds of the clock of the chase, which is at `near` metres. */
 export function* callsBetween(near: number, from: number, until: number): Generator<Call> {
   for (const call of alarms(near)) if (call.at > from && call.at <= until) yield call;
   for (const call of herds(near)) if (call.at > from && call.at <= until) yield call;
+  for (const call of elephants(near)) if (call.at > from && call.at <= until) yield call;
 }
