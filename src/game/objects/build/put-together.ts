@@ -11,6 +11,8 @@ import { trimmed, type Cover, type Seen } from './trim.ts';
 type Blocks = PackedMaps['first'];
 /** Points along the side of a pattern. */
 const PATTERN = 512;
+/** Metres. Bushes, reeds and grass are lower. */
+const TREE_HEIGHT = 5;
 
 /** A picture in blocks of 4 by 4 points: 8 bytes each in BC4, and 16 in the others. */
 function textureOf(format: GPUTextureFormat, { size, levels }: Blocks, blobOf: (data: Uint8Array) => readonly [number, number]): BakedTexture {
@@ -74,8 +76,9 @@ export function putTogether({ id, levels: built, surfaces: maps, isFinal }: Piec
   const bones = rig && straighten(rig, aside);
   const { near, next, far } = reachOf(id as ObjectId, [min[0], min[1], min[2]], [max[0], max[1], max[2]]);
   const ends = [near, next, next * 2, far];
+  const isTree = max[1] - min[1] > TREE_HEIGHT;
   const levels = built.map(({ triangles, parts }, level) => {
-    const seen = { near: level === 0 ? 1.5 : ends[level - 1] * 0.88, far: level === built.length - 1 ? far : ends[level] };
+    const seen = { isTree, near: level === 0 ? 1.5 : ends[level - 1] * 0.88, far: level === built.length - 1 ? far : ends[level] };
     return { triangles, parts: parts.filter(({ count }) => count > 0).map((part) => partOf(writer, isFinal ? trim(part, maps[part.surface].cover, seen) : part, { withThin: rig !== null, aside })) };
   });
   return writer.finish({

@@ -10,14 +10,17 @@ interface Corner { uv: Uv; at: Triple; normal: Triple; tint: Triple }
 /** corners: 16 bytes each, see pack/reader.ts. part: the numbers of the struct `Part`. */
 export interface Cards { corners: Uint32Array; tints: Uint32Array; indices: ArrayLike<number>; part: Float32Array }
 export interface Trimmed { corners: Uint32Array; tints: Uint32Array; indices: Uint16Array | Uint32Array }
-/** near, far: the metres between which this level is shown. */
-export interface Seen { near: number; far: number }
+/** near, far: the metres between which this level is shown. isTree: its crown is high over the camera. */
+export interface Seen { near: number; far: number; isTree: boolean }
 export interface Cover { texture: BakedTexture; data: readonly Uint8Array[] }
 
 /** Points of the screen across one metre that is one metre away, on a screen of 1440 lines. */
 const FOCUS = 1970;
-/** One more triangle is worth so many empty points. Measured: from 80 to 400 the picture takes the same time, and with 8 the triangles cost more than the points. */
-const WORTH = 250;
+/**
+ * One more triangle is worth so many empty points. Measured: with 8 the triangles cost more than the points. For the crown of a tree the picture takes the
+ * same time from 80 to 900, so few triangles are right. Grass and ferns fill the picture in many layers, and with 900 their empty points cost time.
+ */
+const WORTH = { tree: 900, plant: 250 };
 /** Cuts that are tried in each direction. */
 const TRIES = 7;
 /** So many of all cuts are worked out in full. */
@@ -421,7 +424,7 @@ function pointsIn(form: readonly Uv[], mask: Mask): Runs {
 }
 
 /** The same cards without most of their empty parts. */
-export function trimmed(cards: Cards, cover: Cover, { near, far: end }: Seen): Trimmed {
+export function trimmed(cards: Cards, cover: Cover, { near, far: end, isTree }: Seen): Trimmed {
   const size = cover.texture.mips[Math.min(1, cover.texture.mips.length - 1)].size[0];
   const packer = new Packer(cards, size);
   const read = (index: number): Corner => packer.read(index);
@@ -440,7 +443,7 @@ export function trimmed(cards: Cards, cover: Cover, { near, far: end }: Seen): T
     if (isTurned) form.reverse();
     if (areaOf(form) < 0.5) { packer.add(corners); continue; }
     // Cards are seen from all sides, so a bit more than half of their size is on the screen.
-    const worth = 1.5 ** Math.round(Math.log((WORTH * (middle / FOCUS) ** 2) / 0.6 / scaleOf(corners)) / Math.log(1.5));
+    const worth = 1.5 ** Math.round(Math.log(((isTree ? WORTH.tree : WORTH.plant) * (middle / FOCUS) ** 2) / 0.6 / scaleOf(corners)) / Math.log(1.5));
     const cutter = new Cutter(form, worth);
     // The same piece can begin at another corner.
     const key = [worth, ...form.map((p) => p.map((value) => Math.round(value * 4)).join()).toSorted()].join(' ');
