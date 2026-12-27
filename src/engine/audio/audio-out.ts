@@ -26,9 +26,9 @@ const VOICES = 32;
 const GLIDE = 0.03;
 
 /** How a small sound falls off: the metres below which it gets no louder, and how steeply. */
-const CLOSE = { from: 1.5, steep: 1.6 };
+const CLOSE = { from: 5, steep: 1 };
 /** Air and grass take the bright part of a sound: the highest tone in Hz beside the ear, and the metres in which half of it is lost. */
-const CLEAR = { most: 18000, half: 5, least: 1500 };
+const CLEAR = { most: 18000, half: 14, least: 1500 };
 /** The same for a voice or a wing: it is heard over the land, and only far away it is dull. */
 const WIDE = { most: 18000, half: 42, least: 1200 };
 

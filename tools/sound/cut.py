@@ -14,7 +14,7 @@ CUTS = {
     'breath': ('breath', [1.38, 1.68, 2.04], 0.28, 80, 5000),
     'twigs': ('twigs', [1.59, 1.97, 2.69, 3.77, 4.00], 0.11, 300, 7000),
     'plunge': ('plunge', [0.33, 1.18], 0.85, 60, 4500),
-    'snort': ('snort', [1.25, 4.38], 0.65, 70, 6500),
+    'snort': ('snort', [1.25, 4.38, ('gazelle-2', 0.84), ('gazelle-2', 2.43), ('gazelle-2', 3.95)], 0.65, 70, 6500),
     'wings': ('wings', [0.87, ('wings-2', 1.50), ('wings-3', 0.72)], 1.3, 120, 6000),
     'bark': ('deer-bark-1', [0.38, 1.83, 3.48, 4.73, 6.93, 8.78, 10.48, *(('deer-bark-2', at) for at in (0.18, 3.03, 4.03, 5.78, 6.48, 8.78))], 0.5, 200, 5000),
     'bleat': ('fawn', [2.12, 3.62, 9.42], 0.7, 400, 5000),
@@ -26,6 +26,12 @@ CUTS = {
     'curlew': ('curlew', [6.87], 1.3, 900, 5500),
     'moorhen': ('moorhen', [7.30, 7.72], 0.8, 700, 4500),
     'nightbird': ('night-1', [9.67], 0.65, 1000, 5000),
+    # The voice of an attack begins in the growl, and its loudest part comes when the lion is in the air.
+    'roar': ('roar-1', [1.28, 5.50, ('roar-2', 1.42), ('roar-2', 5.52), ('roar-2', 10.62)], 1.1, 70, 7000),
+    'growl': ('growl-1', [1.60, 5.90, 11.15, *(('growl-2', at) for at in (0.15, 3.14, 6.46, 9.60))], 1.0, 80, 7000),
+    'cub': ('cub', [0.87, 11.10, 11.66, 12.22], 0.5, 200, 6000),
+    # The whole weight of a lion on bare stone.
+    'boulder': ('boulder-2', [0.725, 1.195, 1.765, ('boulder-1', 1.065), ('boulder-1', 1.575)], 0.42, 45, 7000),
     'stones': ('stones', [0.58], 1.6, 150, 6500),
     'blackbird': ('blackbird', [0.72, 11.78], 1.95, 1000, 5000),
     'pigeon': ('pigeon', [0.76, 2.25], 2.05, 120, 2500),
@@ -34,6 +40,9 @@ CUTS = {
     'frog': ('frogs', [2.50, 3.42], 0.85, 90, 4000),
     'cricket': ('crickets', [0.13, 0.58, 1.01, 1.53, 1.98, 2.46, 2.94, 3.42], 0.3, 2000, 5800),
 }
+# A roar has its power below 300 Hz, where small loudspeakers give nothing back: its rasp comes forward. And how long such a voice needs to come in.
+RASP = [(60, -10), (150, -4), (350, 3), (900, 8), (2500, 7), (6000, -8)]
+VOICED = {'roar': 0.07, 'growl': 0.05}
 # The steps of one walk on each ground: where each one begins, seconds of a slot, and the tone as points of Hz and dB. A paw is round and dark, a hoof is short.
 STEPS = {
     'paw-earth': ([0.240, 0.935, 1.780, 2.525, 3.270, 4.105, 4.940, 7.110, 8.575, 9.220], 0.24, [(45, 0), (400, 0), (1500, -4), (3500, -10), (6000, -26)]),
@@ -43,12 +52,12 @@ STEPS = {
     'hoof-sand': ([0.510, 1.150, 3.205, 3.845, 4.565, 5.280, 6.045, 6.775, 8.120, 8.915], 0.17, [(60, 4), (800, 2), (2000, -4), (4000, -9), (6500, -26)]),
     'paw-rock': ([4.740, 0.000] * 4, 0.24, [(45, -8), (250, -3), (700, 5), (1500, 11), (3500, 7), (7000, -20)]),
     'hoof-rock': ([0.63, 0.94, 1.24, 1.54, 1.86, 4.94, 7.30, 9.42, 11.47], 0.16, [(60, 8), (300, 6), (1000, 2), (2500, -6), (5000, -22)]),
-    'paw-grass': ([1.47, 4.07, 6.34, 7.69, 10.03, 11.12, 12.42, 5.19], 0.24, [(45, -10), (250, -3), (1200, 4), (3000, 0), (6000, -24)]),
-    'hoof-grass': ([1.47, 4.07, 6.34, 7.69, 10.03, 11.12, 12.42, 5.19], 0.18, [(60, -10), (250, -3), (1200, 4), (3000, 0), (6000, -24)]),
+    'paw-grass': ([1.70, 2.07, 2.46, 2.85, 3.99, 4.38, 5.48, 5.85, 6.22, 6.58], 0.3, [(45, -10), (250, -3), (1200, 5), (3000, 2), (6500, -20)]),
+    'hoof-grass': ([1.13, 2.12, 2.46, 2.77, 3.44, 4.08, 4.46, 6.10, 6.79, 7.41], 0.22, [(60, -10), (250, -3), (1200, 5), (3000, 2), (6500, -20)]),
     'hoof-mud': ([1.470, 1.975, 2.535, 3.390, 5.285, 5.880, 6.500, 7.665, 8.795, 9.360], 0.18, [(60, 5), (400, 3), (1000, 0), (2000, -9), (4000, -20), (6500, -40)]),
 }
 # Where the walk of a ground lies, when its file has another name.
-WALKS = {'paw-rock': 'rock-paw', 'hoof-rock': 'rock-hoof', 'paw-grass': 'grass-step', 'hoof-grass': 'grass-step'}
+WALKS = {'paw-rock': 'rock-paw', 'hoof-rock': 'rock-hoof', 'paw-grass': 'grass-run-1', 'hoof-grass': 'grass-run-2'}
 # The body of a step: the weight of a lion on its pads, and the hollow knock of a small hoof. Where each one is loudest, and its tone. The walk above lies over it
 # as the touch of the ground, so many dB softer. A lion has few recordings, so each one also comes a little lower and higher, like another leg.
 LION = [('lion-earth-1', 0.19), ('lion-earth-1', 7.38), ('lion-earth-2', 1.41), ('lion-earth-2', 9.67), ('lion-sand', 4.35), ('lion-sand', 8.19), ('lion-sand', 11.56)]
@@ -57,8 +66,8 @@ DEER = [('deer-earth-2', at) for at in (1.38, 1.88, 2.84, 3.39, 3.89, 5.57, 8.00
 PAW = [(45, -3), (90, 0), (160, 5), (300, 8), (700, 8), (1500, 2), (3000, -14), (6000, -40)]
 HOOF = [(60, -8), (110, -3), (200, 2), (500, 7), (1200, 8), (2200, 2), (4000, -12), (7000, -40)]
 BODIES = {
-    'paw-earth': (LION, PAW, 9, 1), 'paw-sand': (LION, PAW, 6, 0.94), 'paw-mud': (LION, PAW, 3, 0.9), 'paw-grass': (LION, PAW, 1, 0.97), 'paw-rock': (LION, PAW, -6, 1.12),
-    'hoof-earth': (DEER, HOOF, 10, 1), 'hoof-sand': (DEER, HOOF, 6, 0.94), 'hoof-mud': (DEER, HOOF, 3, 0.88), 'hoof-grass': (DEER, HOOF, 1, 0.97), 'hoof-rock': (DEER, HOOF, -3, 1.1),
+    'paw-earth': (LION, PAW, 9, 1), 'paw-sand': (LION, PAW, 6, 0.94), 'paw-mud': (LION, PAW, 3, 0.9), 'paw-grass': (LION, PAW, -3, 0.97), 'paw-rock': (LION, PAW, -6, 1.12),
+    'hoof-earth': (DEER, HOOF, 10, 1), 'hoof-sand': (DEER, HOOF, 6, 0.94), 'hoof-mud': (DEER, HOOF, 3, 0.88), 'hoof-grass': (DEER, HOOF, -3, 0.97), 'hoof-rock': (DEER, HOOF, -3, 1.1),
 }
 # Parts of one long soft brush through grass. A swish swells and goes, and has nothing low in it, or it would sound like a foot.
 SWISHES = ([1.60, 2.15, 2.70, 3.15, 5.90, 7.00], 0.62, [(500, -44), (950, 0), (1500, 0), (2200, -7), (3500, -22), (5500, -45)])
@@ -161,7 +170,8 @@ def keep(name, slots, seconds):
 for name, (take, starts, seconds, low, high) in CUTS.items():
     places = [start if isinstance(start, tuple) else (take, start) for start in starts]
     whole = {one: band(read(one), low, high) for one, _ in places}
-    slots = [slot(whole[one], start, seconds) for one, start in places]
+    if name in VOICED: whole = {one: tone(x, RASP) for one, x in whole.items()}
+    slots = [slot(whole[one], start, seconds, VOICED.get(name, 0.004)) for one, start in places]
     keep(name, [cut * 0.5 / np.abs(cut).max() for cut in slots], seconds)
 for name, (starts, seconds, points) in STEPS.items():
     x = tone(read(WALKS.get(name, name)), points)

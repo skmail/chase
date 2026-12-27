@@ -39,6 +39,9 @@ export function wayAfter(seconds: number): number {
   return s;
 }
 
+/** The second of the watcher at which the chase comes to a place: the other way round. */
+export const watchedAt = (s: number): number => s / SPEED + nearest.done(s).count * LONGER;
+
 /** How the lion stands on the rock: the ground of its feet, and the line on which its body goes up and down again. */
 export class Climb {
   private readonly land: Land;

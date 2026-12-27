@@ -6,6 +6,7 @@ import type { Chase } from '../chase/chase.ts';
 import { CHARGE, POUNCE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
 import { beatAt, beatsAt, HEART, TWIG } from '../chase/heart.ts';
+import { watchedAt, wayAfter } from '../chase/dive.ts';
 import type { Runner } from '../chase/runner.ts';
 import { GROUP_STEP, groupOf } from '../life/herds.ts';
 import { SPECIES } from '../life/kinds.ts';
@@ -14,7 +15,6 @@ import { hash, smooth } from '../world/noise.ts';
 import { fallOf, riverNear } from '../world/forms.ts';
 import { waterAt, wayX } from '../world/land.ts';
 import { SPEED } from '../chase/story.ts';
-import { hasPerch, perchNear, perchOf, topAt } from '../world/perches.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
@@ -43,14 +43,14 @@ export const ECHOES: readonly Omit<EchoInput, 'rate'>[] = [
 
 /** The level of each bed in each world, in the order of WORLDS. The first five are the life of one world each. */
 const BED_LEVELS: Record<BedName, Shares> = {
-  forest: [0.44, 0, 0, 0, 0],
-  grassland: [0, 0.46, 0, 0, 0],
-  canyon: [0, 0, 0.5, 0, 0],
-  marsh: [0, 0, 0, 0.54, 0],
-  twilight: [0, 0, 0, 0, 0.44],
+  forest: [0.27, 0, 0, 0, 0],
+  grassland: [0, 0.29, 0, 0, 0],
+  canyon: [0, 0, 0.31, 0, 0],
+  marsh: [0, 0, 0, 0.34, 0],
+  twilight: [0, 0, 0, 0, 0.27],
   // The crowns of the trees.
-  trees: [0.28, 0.1, 0, 0.1, 0.2],
-  air: [0.16, 0.24, 0.24, 0.18, 0.12],
+  trees: [0.17, 0.06, 0, 0.06, 0.12],
+  air: [0.1, 0.15, 0.15, 0.11, 0.08],
 };
 const ECHO_LEVELS: readonly Shares[] = [[0.34, 0.05, 0.1, 0.16, 0.5], [0, 0, 0.5, 0, 0]];
 /** How often a foot comes down on twigs. */
@@ -68,8 +68,8 @@ const SWISH = { gain: 0.2, apart: 1.7, late: 0.03 };
 /** Running water: its level, the metres up to which it is loudest, and the metres of the way at which it is not heard any more. */
 const WATER = { fall: { gain: 1.5, near: 20, far: 170 }, river: { gain: 1, near: 6, far: 70 } };
 const SLOW = 0.4;
-/** A paw on bare rock is that much louder than on the ground. */
-const ON_ROCK = 1.5;
+/** The long flat rock from which a lion dives: a paw on it is that much louder than on the ground. high: metres from which a foot is on it. */
+const ON_ROCK = { gain: 2.2, high: 0.3 };
 
 /** Seconds that a sound is planned ahead: longer than a slow picture and the way to a wireless loudspeaker. */
 const AHEAD = 0.35;
@@ -86,6 +86,11 @@ const PUFF_AT = 2.6;
 
 /** Recordings of a breath that are air and not a thud. */
 const ALIKE: Partial<Record<TakeName, readonly number[]>> = { breath: [2] };
+/** The voice of an attack: the lion roars and the lioness snarls. A strike that another one follows within `soon` seconds is only the first try, and softer. Then the cub does it like its mother. */
+const ATTACK = { gain: 0.95, near: 7, soon: 3.5, first: 0.45, answer: 0.5, cub: { gain: 0.9, after: 1.05 } };
+/** Seconds before the middle of a leap of the player at which the voice begins, as in a strike of the story. */
+const VOICE_FIRST = 0.2;
+
 /** Wings that are heard of one flock, the seconds between them, and how fast they beat: herons slowly, crows and ducks faster. */
 const FLOCK = { most: 5, apart: 0.13, gain: 0.62, beat: { ground: 0.95, water: 1.1, shallows: 0.68, air: 1 } } as const;
 /** The heart of the lion, the seconds to its second beat, and the part to which the rest of the wood goes down. */
@@ -103,15 +108,15 @@ const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; 
 ];
 const HERD = { animals: 14, strides: 6 };
 /** Animals of a herd that are heard one by one. */
-const THUNDER = { animals: 9, gain: 0.15 };
+const THUNDER = { animals: 9, gain: 0.24 };
 /** The two hooves of a stride that are heard from far, as parts of the stride: close together, and then the flight without a sound. An even beat would be a train. */
 const GALLOP = [0, 0.2] as const;
 
 /** How loud each foot is in a gallop. The foot that leads speaks and the others whisper: so one hears the beat of a gallop, and not a rattle. */
-const SPEAKS: Record<Footfall['leg'], number> = { leftFront: 1, rightFront: 0.5, rightHind: 0.4, leftHind: 0.2 };
+const SPEAKS: Record<Footfall['leg'], number> = { leftFront: 1, rightFront: 0.6, rightHind: 0.5, leftHind: 0.3 };
 
-/** Metres from the camera at which a step of the chase is as loud as its recording: a little nearer than the camera mostly is. */
-const STEP = 4.5;
+/** Metres from the camera at which a step of the chase is as loud as its recording. The camera is mostly 12 to 18 m away, and nearer in a close picture. */
+const STEP = 10;
 
 interface Tread { runner: Runner; height: Chase['land']['height']; falls: Footfalls; foot: 'paw' | 'hoof'; gain: number; /** How much higher its steps and its breath sound: a small animal is quick and light. */ quick?: number; mouth: SoundPlace; /** Up to this second its steps are planned. */ planned: number }
 /** Metres behind the story at which a fresh lion is beside the camera. */
@@ -166,15 +171,15 @@ export class ChaseSound {
     this.fall = out.addSource(files.waterfall, WATER.fall.near);
     this.river = out.addSource(files.river, WATER.river.near);
     this.echoes = echoes.map((samples) => out.addEcho(samples));
-    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, { runsFrom: RUNS_FROM.lion, added: chase.lion.added, place: (at) => chase.placeSoon('lion', at) }), foot: 'paw', gain: 0.36, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
-    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, { runsFrom: RUNS_FROM.gazelle }), foot: 'hoof', gain: 0.8, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
+    this.lion = { runner: chase.lion, height: chase.land.height, falls: new Footfalls('lion', LION, { runsFrom: RUNS_FROM.lion, added: chase.lion.added, place: (at) => chase.placeSoon('lion', at) }), foot: 'paw', gain: 0.32, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
+    this.gazelle = { runner: chase.gazelle, height: chase.land.height, falls: new Footfalls('gazelle', GAZELLE, { runsFrom: RUNS_FROM.gazelle }), foot: 'hoof', gain: 0.55, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
     this.hunter = this.lion;
     this.meet(chase);
   }
 
   /** Call it again when the chase has met its lioness, see `Chase.meet`. */
   meet(chase: Chase): void {
-    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS, { added: chase.lioness.added, place: (at) => chase.placeSoon('lioness', at) }), foot: 'paw', gain: 0.42, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
+    this.lioness = { runner: chase.lioness, height: chase.land.height, falls: new Footfalls('lioness', LIONESS, { added: chase.lioness.added, place: (at) => chase.placeSoon('lioness', at) }), foot: 'paw', gain: 0.35, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
     this.cub = { runner: chase.cub, height: chase.land.height, falls: new Footfalls('lioness', CUB, { place: (at) => chase.placeSoon('cub', at) }), foot: 'paw', gain: 0.1, quick: 1.35, mouth: { x: 0, y: 0, s: 0 }, planned: 0 };
   }
 
@@ -266,14 +271,23 @@ export class ChaseSound {
     tread.planned = until;
   }
 
-  /** The lion takes a breath for a leap of the player, and the gazelle hears it when it is near. */
+  /** The hunter strikes so many seconds from now, and the gazelle answers. */
+  private attack(after: number, isFirst: boolean): void {
+    const { hunter, lioness, cub, gazelle } = this;
+    const { gain, near, first, answer } = ATTACK;
+    this.play(hunter === lioness ? 'growl' : 'roar', hunter.mouth, { gain: gain * (isFirst ? first : 1), near, echo: 0.7, after });
+    this.play('snort', gazelle.mouth, { gain: 1, near: 6, echo: 0.3, after: after + answer });
+    if (hunter === lioness && !isFirst) this.play('cub', cub.mouth, { gain: ATTACK.cub.gain, near: 6, echo: 0.4, after: after + ATTACK.cub.after });
+  }
+
+  /** The lion takes a breath for a leap of the player, and near the gazelle it roars. */
   private hearLeap(): void {
     const { chase, hunter: { runner, mouth } } = this;
     const leap = runner.added.at(-1);
     if (!leap || leap.s === this.leapt) return;
     this.leapt = leap.s;
-    this.play('breath', mouth, { gain: 0.5, near: 5, echo: 0.4 });
-    if (leap.lunge) this.play('snort', this.gazelle.mouth, { gain: 0.4, echo: 0.3, after: Math.max(leap.s - chase.lead, 0) / SPEED });
+    if (leap.lunge) this.attack(Math.max((leap.s - chase.lead) / SPEED - VOICE_FIRST, 0), false);
+    else this.play('breath', mouth, { gain: 1, near: 5, echo: 0.4 });
   }
 
   /** Plans everything until a second that is not seen yet. */
@@ -283,13 +297,14 @@ export class ChaseSound {
     this.planned = until;
     const strike = this.hunter.falls;
     if (from < CHARGE + 4) this.planEntrance(from, until);
-    this.planHerd(from, until);
-    this.planFlocks(from, until);
-    for (const { take, at, place, gain, near, rate } of callsBetween(this.gazelle.runner.s, from, until)) this.play(take, place, { gain, near, rate, echo: 0.6, after: this.wait(at) });
+    // The animals beside the way live by the clock of the chase, which stands nearly still in each dive.
+    const [since, to] = [wayAfter(from) / SPEED, wayAfter(until) / SPEED];
+    this.planHerd(since, to);
+    this.planFlocks(since, to);
+    for (const { take, at, place, gain, near, rate } of callsBetween(this.gazelle.runner.s, since, to)) this.play(take, place, { gain, near, rate, echo: 0.6, after: this.waitForLife(at) });
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
-    this.play('breath', this.hunter.mouth, { gain: 0.6, near: 5, echo: 0.4, after: this.wait(at) });
-    this.play('snort', this.gazelle.mouth, { gain: 0.45, echo: 0.3, after: this.wait(at) + 0.25 });
+    this.attack(this.wait(at), strike.strikeBetween(at + 0.1, at + ATTACK.soon) !== null);
   }
 
   private planEntrance(from: number, until: number): void {
@@ -303,7 +318,7 @@ export class ChaseSound {
         const s = RUNS_FROM.gazelle + 3 + (at - POUNCE) * 8 + hash(one, 1, 23) * 9;
         const x = this.gazelle.runner.wayAt(s) + (hash(one, 2, 23) - 0.5) * 15;
         const fades = 1 - (at - starts) / 3.4;
-        this.play('hoof-earth', { x, y: this.gazelle.height(x, s), s }, { gain: 0.17 * Math.max(fades, 0), near: 9, echo: 0.6, rate: 0.75 + 0.3 * hash(one, 4, 23), after: this.wait(at) });
+        this.play('hoof-earth', { x, y: this.gazelle.height(x, s), s }, { gain: 0.26 * Math.max(fades, 0), near: 9, echo: 0.6, rate: 0.75 + 0.3 * hash(one, 4, 23), after: this.wait(at) });
       });
     }
   }
@@ -353,7 +368,7 @@ export class ChaseSound {
         if (at <= from || at > until) continue;
         const s = group.s + (hash(one, cell, 53) - 0.2) * 9;
         const x = wayX(s) + group.d;
-        this.play('wings', { x, y: height(x, s) + 1.2, s }, { gain: FLOCK.gain, near: 7, echo: 0.5, rate: FLOCK.beat[group.band.on] + 0.12 * hash(one, cell, 59), after: this.wait(at) });
+        this.play('wings', { x, y: height(x, s) + 1.2, s }, { gain: FLOCK.gain, near: 7, echo: 0.5, rate: FLOCK.beat[group.band.on] + 0.12 * hash(one, cell, 59), after: this.waitForLife(at) });
       }
     }
   }
@@ -368,13 +383,16 @@ export class ChaseSound {
         if (way > RUN - 8) return;
         const s = herd.s + way + hash(one, herd.number, 29) * LANE.long;
         const x = wayX(s) + herd.side * (LANE.near + hash(one, herd.number, 31) * (LANE.far - LANE.near));
-        this.play(`hoof-${this.groundAt(s, Infinity)}`, { x, y: height(x, s), s }, { gain: THUNDER.gain, near: 8, echo: 0.4, rate: 0.66 + 0.2 * hash(one, herd.number, 43), after: this.wait(at) });
+        this.play(`hoof-${this.groundAt(s, Infinity)}`, { x, y: height(x, s), s }, { gain: THUNDER.gain, near: 8, echo: 0.4, rate: 0.66 + 0.2 * hash(one, herd.number, 43), after: this.waitForLife(at) });
       });
     }
   }
 
   /** Seconds from now until a moment of the chase is seen on the screen. */
   private wait(at: number): number { return at - this.seconds + this.picture * SEEN_AFTER; }
+
+  /** The same for a moment on the clock of the chase. */
+  private waitForLife(at: number): number { return this.wait(watchedAt(at * SPEED)); }
 
   /** What a foot steps on. `over`: metres of the ground over the water. */
   private groundAt(s: number, over: number): Ground {
@@ -386,26 +404,19 @@ export class ChaseSound {
     return 'earth';
   }
 
-  /** The long flat rock from which the lion dives: its top at this place, or null. */
-  private rockAt(who: Tread, s: number): number | null {
-    if (who !== this.lion) return null;
-    const index = perchNear(s);
-    return hasPerch(index) ? topAt(s - perchOf(index, 1).s) : null;
-  }
-
   private land(who: Tread, { leg, s, at, leapt }: Footfall): void {
     const { runner, height, foot, gain, quick = 1 } = who;
     const place: SoundPlace = { x: runner.wayAt(s), y: 0, s };
     place.y = height(place.x, s);
     const after = this.wait(at);
     const water = waterAt(place.x, place.s);
-    const top = this.rockAt(who, s);
+    const rock = runner.under(s);
     const step = { near: STEP, isClose: true, after };
-    if (top !== null) {
+    if (rock > ON_ROCK.high) {
       // On the rock each paw is clear, also those that whisper on the ground.
-      place.y += top;
-      this.play('paw-rock', place, { ...step, gain: gain * ON_ROCK * Math.max(SPEAKS[leg], 0.6) });
-      if (leapt > 0) this.play('landing', place, { ...step, gain: gain * 0.5, rate: 1.15 });
+      place.y += rock;
+      this.play('paw-rock', place, { ...step, gain: gain * ON_ROCK.gain * Math.max(SPEAKS[leg], 0.6) });
+      if (leapt > 0) this.play('boulder', place, { ...step, gain: gain * 2, echo: 0.6 });
     } else if (place.y < water) this.wade(who, { place, leg, after, deep: water - place.y, leapt });
     else {
       const ground = this.groundAt(s, place.y - water);

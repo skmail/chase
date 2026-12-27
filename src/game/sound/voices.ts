@@ -12,23 +12,23 @@ interface Voice { take: TakeName; gain: number; rate: number }
 /** A call of one animal: its second of the chase, and its place. near: metres up to which it is loudest. */
 export interface Call extends Voice { at: number; place: SoundPlace; near: number }
 
-const DEER: Voice = { take: 'bark', gain: 0.72, rate: 1 };
-const ZEBRA: Voice = { take: 'bray', gain: 0.65, rate: 0.95 };
+const DEER: Voice = { take: 'bark', gain: 1.7, rate: 1 };
+const ZEBRA: Voice = { take: 'bray', gain: 1.6, rate: 0.95 };
 const VOICES: Partial<Record<SpeciesId, Voice>> = {
-  stag: { ...DEER, rate: 0.8 }, hind: DEER, fallow: { ...DEER, rate: 1.12 }, fawn: { take: 'bleat', gain: 0.58, rate: 1 },
-  zebra: ZEBRA, 'zebra-foal': { ...ZEBRA, gain: 0.45, rate: 1.3 },
-  crow: { take: 'caw', gain: 0.4, rate: 0.9 }, duck: { take: 'quack', gain: 0.5, rate: 1 }, heron: { take: 'quack', gain: 0.58, rate: 0.55 },
+  stag: { ...DEER, rate: 0.8 }, hind: DEER, fallow: { ...DEER, rate: 1.12 }, fawn: { take: 'bleat', gain: 1.4, rate: 1 },
+  zebra: ZEBRA, 'zebra-foal': { ...ZEBRA, gain: 1.1, rate: 1.3 },
+  crow: { take: 'caw', gain: 0.8, rate: 0.9 }, duck: { take: 'quack', gain: 1.1, rate: 1 }, heron: { take: 'quack', gain: 1.2, rate: 0.55 },
 };
 /** Horses and deer blow through the nose much more often than they call. */
-const BLOWS: Voice = { take: 'nicker', gain: 0.5, rate: 1 };
+const BLOWS: Voice = { take: 'nicker', gain: 1.3, rate: 1 };
 /** How likely the first animal of a group that warns calls, and a second one that answers it. */
-const ALARM = [{ after: -0.4, chance: 1 }, { after: 1.1, chance: 0.35 }] as const;
+const ALARM = [{ after: -0.4, chance: 1 }, { after: 1.1, chance: 0.5 }] as const;
 /** The voices of a herd that runs beside the chase: how many, the seconds between them, and the part of them that is a real call. */
-const HERD = { voices: 6, apart: 2, varies: 1.6, calls: 0.2 } as const;
+const HERD = { voices: 7, apart: 1.8, varies: 1.6, calls: 0.35 } as const;
 /** Places before and after a group in which no other group warns: most flee without a voice, or the same call comes again and again. */
-const ALONE = 3;
-/** Half of the warnings of a deer are only a snort. */
-const SNORTS = 0.5;
+const ALONE = 2;
+/** The part of the warnings of a deer that are only a snort. */
+const SNORTS = 0.4;
 
 const luckOf = (cell: number): number => hash(cell, 5, 113);
 function warns(cell: number): boolean {
@@ -71,7 +71,7 @@ function* herds(near: number): Generator<Call> {
   }
 }
 
-/** All calls of the animals beside the way between two seconds of the chase, which is at `near` metres. */
+/** All calls of the animals beside the way between two seconds of the clock of the chase, which is at `near` metres. */
 export function* callsBetween(near: number, from: number, until: number): Generator<Call> {
   for (const call of alarms(near)) if (call.at > from && call.at <= until) yield call;
   for (const call of herds(near)) if (call.at > from && call.at <= until) yield call;

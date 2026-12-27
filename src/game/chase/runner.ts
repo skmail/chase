@@ -124,7 +124,7 @@ export class Runner {
   forgetLeaps(): void { this.added.length = 0; }
 
   /** The same for a foot that stands at a place of its way. */
-  private under(way: number): number { return this.climb?.under(this.wayAt(way), way) ?? 0; }
+  under(way: number): number { return this.climb?.under(this.wayAt(way), way) ?? 0; }
 
   /** Radians to the left by which the ends of the mane are behind in a turn. */
   lateAt(s: number): number { return this.headingAt(s - 1.6) - this.headingAt(s + 0.6); }

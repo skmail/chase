@@ -1,3 +1,4 @@
+import { watchedAt, wayAfter } from '../src/game/chase/dive.ts';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
@@ -76,4 +77,8 @@ test('the animals call when they flee, each call once, and never all at the same
   for (const take of ['bark', 'bleat', 'bray', 'caw', 'nicker'] as const) assert.ok((heard.get(take) ?? 0) >= 1, `no ${take}`);
   moments.sort((a, b) => a - b);
   for (let k = 4; k < moments.length; k++) assert.ok(moments[k] - moments[k - 4] > 0.3, `five calls at ${moments[k]}`);
+});
+
+test('a sound of the animals beside the way comes when they are seen, also after many dives', () => {
+  for (const seconds of [10, 50.3, 181, 600]) assert.ok(Math.abs(watchedAt(wayAfter(seconds)) - seconds) < 1e-6);
 });
