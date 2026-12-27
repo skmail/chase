@@ -206,8 +206,8 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
   let worn = smoothstep(3.4, 0.4, abs(spot.beside) + (wide - 0.5) * 4.5) * smoothstep(0.75, 0.35, broad);
   var soil = Soil(vec3f(0.0), 0.0, vec2f(0.0), 0.0);
   let at = Footing(uv, dpdx(uv), dpdy(uv), far < SLOPES_END);
-  // On steep rock the picture stands upright.
-  let steep = vec2f(in.place.x + view.eye.x + in.place.z + view.eye.z, (in.place.y + view.eye.y) * 1.6) / 5.0;
+  // On steep rock the picture stands upright. Its size goes into WRAP a whole number of times.
+  let steep = vec2f(in.place.x + view.eye.x + in.place.z + view.eye.z, (in.place.y + view.eye.y) * 1.6) / 5.12;
   let wall = Footing(steep, dpdx(steep), dpdy(steep), false);
   let dark = Kind(0, wide, vec3f(0.62, 0.55, 0.46));
   let plain = vec3f(1.0);
@@ -241,8 +241,10 @@ fn mixed(sum: Soil, one: Soil, share: f32) -> Soil {
     // The wind draws loose sand over the cracked clay: drifts with small ripples across its way, and coarse dark grains between them.
     let drift = smoothstep(0.34, 0.62, broad * 0.6 + wide * 0.4 + (0.5 - sand.high) * 0.25) * (1.0 - worn * 0.7);
     let on = vec2f(in.place.x + view.eye.x, in.place.z + view.eye.z);
-    let along = normalize(vec2f(0.86, 0.5));
-    let wave = (dot(on, along) + (wide - 0.5) * 1.1 + (small - 0.5) * 0.22) * 6.2831853 / 0.24;
+    // Ripples within WRAP metres along x and z: whole numbers, 0.24 metres from one to the next.
+    let across = vec2f(3689.0, 2145.0) / 1024.0;
+    let along = normalize(across);
+    let wave = (dot(on, across) + ((wide - 0.5) * 1.1 + (small - 0.5) * 0.22) / 0.24) * 6.2831853;
     // A ripple is long on its windward side and short behind it. Far away it is smaller than a point.
     let seen = drift * smoothstep(22.0, 5.0, far);
     sand.slope = mix(sand.slope, along * (cos(wave) * 0.2 + cos(wave * 2.0) * 0.07), seen);

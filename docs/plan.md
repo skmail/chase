@@ -116,6 +116,7 @@ One line for each system, in its final form. **Build a system only when its box 
   - [x] 5q. One sun goes in one slow arc over the round (`sunAt` in `src/game/look.ts`), at most 2 degrees a second, and the light of a world goes over in 220 m. The forest keeps its sun until its end.
   - [x] 5r. Desert, horizon and fog: the fog marches as far as `dust.reach` of its world, wind-blown sand lies in the canyon, and far things are a little soft. The rock walls of the forest have no land in front of them and less gloss.
   - [x] 5s. Sound: nature is the loudest layer and the music is about 8 dB or more below it (three quiet pieces with few instruments). Steps have the weight of a lion and the knock of a hoof, the brush through grass is rare, wings have three recordings, and rock, grass, sand, mud and stones beside water each have their own clean steps. Fleeing groups warn rarely (`src/game/sound/voices.ts`), other animals call from 4 to 160 m away (`src/game/sound/callers.ts`), far ones duller and softer. `scratch/sound/calls.ts` lists all calls of a round. No elephant trumpet: it sounds like a horn.
+  - [x] 5t. No light jumps: patterns in the shaders repeat within `WRAP` (mist banks, gusts, steep rock, sand ripples), a dust cloud takes its light from its whole size, and tall trees never cast the shadow of their coarsest form. `scratch/jumps.mjs <from..to>` lists each picture that jumps.
   - [ ] 5h. Giraffes in the grassland, the elephants are done in 5o. They stay calm and look after the chase. The library builds the giraffe.
   - [ ] 6. Quality pass over all five worlds: each one beside the brief and the quality target, and the weakest picture of each is made better.
 - [ ] Speed, only after the look of M1 is approved: the same look at 60 fps, 2560 x 1440, on the M1 Pro, without a visible change.
@@ -167,7 +168,7 @@ Cost: temporal pass 1.5 to 1.9 ms, gloss of leaves 0.4 ms in the grass (2560 x 1
 - Next is box 6. Begin with `node scratch/look.mjs <name> <seconds>...` in each world, and with the weak points above. Pictures: `scratch/shots/box-3` to `box-5`.
 - Story: `relay.ts` (hunters in turns), `story.ts`, `drive.ts` and `chase-car.ts` (camera), `entrance.ts`. Life: `herds.ts`, `kinds.ts`, `stampede.ts`.
 - Speed: what costs time in the grass is the number of card layers, not their light (5 ms) and not their corners. Measured on 2026-12-26 with parts of the shader taken out.
-- `scratch/errors.mjs` shows two rounds of the worlds and prints each error. `scratch/film.mjs` makes a film with sound.
+- `scratch/errors.mjs` shows two rounds of the worlds and prints each error. `scratch/film.mjs` makes a film with sound in one take (`JOBS=2 SIZE=3840x2160 FPS=120`); `scratch/shorter-lands.patch` in a separate worktree makes all worlds fit into two minutes.
 - `scratch/gait/slides.ts` and `ends.ts` use an old form of `Chase` and do not run.
 
 ## Handoff for box 3

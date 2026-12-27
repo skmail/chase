@@ -63,7 +63,10 @@ fn sheet(place: vec3f, corner: vec2f, size: f32, light: vec4f, form: f32) -> Fle
   let ahead = vec3f(burst.way.x, 0.0, burst.way.y);
   let open = 0.75;
   let sky = skylight(vec3f(0.0, 1.0, 0.0), open);
-  let sun = look.sunLight * sunAt(burst.place.xyz + vec3f(0.0, 0.3, 0.0), vec3f(0.0, 1.0, 0.0));
+  // Looks over the whole size of a cloud: at one point the edge of a shadow would switch all of its light at once.
+  var lit = 0.0;
+  for (var k = 0u; k < 6u; k++) { lit += sunOnLeaf(burst.place.xyz + array(vec3f(0.0, 0.3, 0.0), vec3f(0.9, 0.5, 0.2), vec3f(-0.8, 0.7, 0.5), vec3f(0.3, 0.9, -0.9), vec3f(-0.4, 0.4, -1.3), vec3f(0.1, 1.2, 1.1))[k], vec3f(0.0, 1.0, 0.0)) / 6.0; }
+  let sun = look.sunLight * lit;
 
   if (number < 2.0) {
     if (!isWet || age > 1.4) { return nothing(); }

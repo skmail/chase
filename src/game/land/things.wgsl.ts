@@ -85,7 +85,9 @@ fn levelsOf(view_: u32, kind: Kind, place: vec3f, thing: Thing) -> vec3f {
   if (view_ > 0u) {
     // A shadow shows less than the thing itself: of small plants only their mass, and in the second picture only their coarsest form.
     let coarser = select(select(0.0, 1.0, view_ == 3u), f32(view_), kind.box.y < 1.5);
-    return vec3f(min(round(one) + round(two) + round(three) + coarser, last), 0.0, 0.0);
+    // The coarsest form of a tree lets no light through its crown: beams of a low sun or moon would go out at once when a tree takes it.
+    let most = select(last, max(last - 1.0, 0.0), kind.box.y > 4.0);
+    return vec3f(min(round(one) + round(two) + round(three) + coarser, most), 0.0, 0.0);
   }
   let level = one + two + three;
   let base = min(floor(level), last);

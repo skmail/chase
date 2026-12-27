@@ -110,10 +110,10 @@ fn daylightBy(normal: vec3f, place: vec3f, open: f32, looks: Looks) -> vec3f {
   return sun * look.sunLight + skylight(normal, open);
 }
 
-/** Wind on still water comes in wide patches that wander: 0.25 where it lies calm, 1 where it is rough. */
+/** Wind on still water comes in wide patches that wander: 0.25 where it lies calm, 1 where it is rough. The patches repeat within WRAP metres. */
 fn gustAt(at: vec2f) -> f32 {
   let drift = view.eye.w * 0.35;
-  return mix(0.25, 1.0, smoothstep(0.36, 0.62, lump(vec3f((at.x + drift) * 0.022, (at.y - drift * 0.6) * 0.055, view.eye.w * 0.02))));
+  return mix(0.25, 1.0, smoothstep(0.36, 0.62, lump(vec3f((at.x + drift) / 32.0, (at.y - drift * 0.6) / 16.0, view.eye.w * 0.02))));
 }
 /**
  * How much rough water mirrors, for the cosine of the look at its plane. From a flat angle only the sides of the waves that face us are seen, so it never

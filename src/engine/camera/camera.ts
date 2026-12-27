@@ -5,6 +5,8 @@ export const WRAP = 1024;
 /** Numbers of the uniform `View`: eight vec4, then the matrix of each shadow picture. */
 export const VIEW_FLOATS = 32 + 48;
 
+/** The film begins before second 0: the clock of wind and waves must not start again there. */
+const EARLY = 16;
 const wrapped = (metres: number): number => metres - Math.floor(metres / WRAP) * WRAP;
 
 export type Vec3 = [x: number, y: number, z: number];
@@ -73,6 +75,6 @@ export class Camera {
     out[28] = wrapped(this.position[0]);
     out[29] = this.position[1];
     out[30] = wrapped(this.position[2]);
-    out[31] = wrapped(seconds);
+    out[31] = wrapped(seconds + EARLY);
   }
 }

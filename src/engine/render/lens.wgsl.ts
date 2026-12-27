@@ -53,12 +53,17 @@ fn litAt(place: vec3f) -> f32 {
   return 1.0;
 }
 
-/** Mist lies in banks that drift with the wind: 0 in a gap between two of them, about 1 in the mean. */
+/**
+ * Mist lies in banks that drift with the wind: 0 in a gap between two of them, about 1 in the mean. The place starts again after WRAP metres, so each size of
+ * lump has a whole number of them in there: 1, 3 and 7 parts of 32 for each metre. Small banks are made of the last two, large ones of the first two.
+ */
 fn bankAt(place: vec3f) -> f32 {
-  let at = vec3f(place.x + view.eye.x, (place.y - look.floor) * 1.7, place.z + view.eye.z) - vec3f(view.eye.w * 0.55, 0.0, view.eye.w * 0.3) * look.dust.y;
-  let large = lump(at * 0.075 / look.dust.y);
-  let small = lump(at * 0.23 / look.dust.y + vec3f(0.0, view.eye.w * 0.05, 0.0));
-  return smoothstep(0.3, 0.8, large * 0.68 + small * 0.32) * 2.1;
+  let at = (vec3f(place.x + view.eye.x, (place.y - look.floor) * 1.7, place.z + view.eye.z) - vec3f(view.eye.w * 0.8, 0.0, view.eye.w * 0.45)) / 32.0;
+  let middle = lump(at * 3.0);
+  let wide = lump(at);
+  let fine = lump(at * 7.0 + vec3f(0.0, view.eye.w * 0.05, 0.0));
+  let banks = mix(middle * 0.68 + fine * 0.32, wide * 0.68 + middle * 0.32, saturate((look.dust.y - 1.0) / 1.4));
+  return smoothstep(0.3, 0.8, banks) * 2.1;
 }
 
 const STEPS = 16.0;
