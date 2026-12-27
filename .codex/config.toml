@@ -6,4 +6,4 @@ args = ["tools/agent-bridge/mcp.mjs"]
 
 [mcp_servers.world]
 command = "node"
-args = ["path/to/world/mcp/server.ts"]
+args = ["tools/world-mcp.mjs"]

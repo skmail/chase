@@ -9,7 +9,7 @@
     "world": {
       "command": "node",
       "args": [
-        "path/to/world/mcp/server.ts"
+        "tools/world-mcp.mjs"
       ]
     }
   }

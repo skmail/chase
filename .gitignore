@@ -25,6 +25,7 @@ dist-ssr
 
 # Project
 .env*
+!.env.example
 .harness/
 __pycache__/
 scratch/**/*.jpg
