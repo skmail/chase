@@ -2,7 +2,7 @@ import { SPEED } from '../chase/story.ts';
 import { lakesNear } from '../world/forms.ts';
 import { heightAt, waterAt, wayX } from '../world/land.ts';
 import { smooth } from '../world/noise.ts';
-import { sharesAt } from '../world/worlds.ts';
+import { remembered, sharesAt } from '../world/worlds.ts';
 import { type Block, type Member, type Moves, type State } from './herds.ts';
 import { SPECIES, type Species, type SpeciesId } from './kinds.ts';
 
@@ -51,7 +51,7 @@ function bayOf(lake: { s: number; side: number }): { s: number; shore: number } 
 }
 
 /** The place of the family at each lake, or null where it has none: the sound asks for it in every picture. */
-const found = new Map<number, Home | null>();
+const found = remembered<Home | null>();
 export interface Home { s: number; shore: number; side: number }
 /** The places of the families at the lakes around `near`. */
 export function* homesNear(near: number): Generator<Home> {

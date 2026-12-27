@@ -42,6 +42,9 @@ export function wayAfter(seconds: number): number {
 /** The second of the watcher at which the chase comes to a place: the other way round. */
 export const watchedAt = (s: number): number => s / SPEED + nearest.done(s).count * LONGER;
 
+/** How much the time stretches at a second of the watcher: 1 is in the middle of a dive. */
+export const heldAt = (seconds: number): number => (nearest.done(wayAfter(seconds)).slope * WIDE) / 1.875;
+
 /** How the lion stands on the rock: the ground of its feet, and the line on which its body goes up and down again. */
 export class Climb {
   private readonly land: Land;

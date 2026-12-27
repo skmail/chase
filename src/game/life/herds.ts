@@ -7,6 +7,7 @@ import { heightAt, waterAt, wayX } from '../world/land.ts';
 import { clamp, Dice, mix, smooth } from '../world/noise.ts';
 import { sharesAt, WORLDS, type WorldName } from '../world/worlds.ts';
 import { stay } from './family.ts';
+import { pass, type Flyby } from './flyby.ts';
 import { RUN as RAN, runAfter, stampedesIn, weaveOf } from './stampede.ts';
 import { BANDS, SKY, SPECIES, type Band, type Species, type SpeciesId } from './kinds.ts';
 
@@ -105,9 +106,11 @@ export interface Member {
   looks: number;
   /** A number of its own, so that no two move in step. */
   own: number;
-  /** Only in a stampede: metres to the side of the way that it follows, and metres in a second. */
+  /** Only for a bird that flies over the watcher: its flock, and its number there. */
+  passes?: { flyby: Flyby; bird: number };
   /** Only for one that never flees: the seconds at which it greets the chase, and at which a walker is at its place. */
   stays?: { greets: number; meets: number };
+  /** Only in a stampede: metres to the side of the way that it follows, and metres in a second. */
   lane?: { d: number; speed: number; /** The true length of its path at each metre of the way, with all curves. */ paths: Float32Array };
 }
 
@@ -268,6 +271,7 @@ function stampede({ s, facing, size, own, kind, lane }: Member, moves: Moves, si
 /** Puts an animal where it is at a moment of the chase. A pure function: each moment can be shown again. */
 export function stateOf(member: Member, moves: Moves, seconds: number, out: State): void {
   const { kind, own, size, on } = member;
+  if (member.passes) { pass(member, moves, seconds, out); return; }
   if (on === 'air') { soar(member, moves.Soar, seconds, out); return; }
   if (member.stays) { out.up = out.pitch = out.roll = 0; stay(member, moves, seconds, out); return; }
   const since = seconds - member.fleesAt;

@@ -6,7 +6,7 @@ import type { Chase } from '../chase/chase.ts';
 import { CHARGE, POUNCE, START } from '../chase/entrance-times.ts';
 import { RUNS_FROM, stalkOf } from '../chase/entrance.ts';
 import { beatAt, beatsAt, HEART, SECOND_BEAT, TWIG } from '../chase/heart.ts';
-import { watchedAt, wayAfter } from '../chase/dive.ts';
+import { heldAt, watchedAt, wayAfter } from '../chase/dive.ts';
 import type { Runner } from '../chase/runner.ts';
 import { GROUP_STEP, groupOf } from '../life/herds.ts';
 import { SPECIES } from '../life/kinds.ts';
@@ -17,6 +17,7 @@ import { waterAt, wayX } from '../world/land.ts';
 import { SPEED } from '../chase/story.ts';
 import { sharesAt, type Shares } from '../world/worlds.ts';
 import { CALL_STEP, callerOf } from './callers.ts';
+import { Flights } from './flights.ts';
 import { Footfalls, type Footfall } from './footfalls.ts';
 import { morningBetween } from './morning.ts';
 import { Score } from './score.ts';
@@ -99,6 +100,9 @@ const FLOCK = { most: 5, apart: 0.13, gain: 0.62, beat: { ground: 0.95, water: 1
 /** The heart of the lion, and the part to which the rest of the wood goes down. */
 const BEAT = { gain: 0.3, hush: 0.14 };
 
+/** While the lion hangs in the air over the rock, the world holds its breath: the part of its sound that is left, and how fast it goes and comes back. */
+const HELD = { left: 0.22, fast: 0.05 };
+
 /** The voices of the entrance, in seconds of the chase. */
 const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; gain: number }[] = [
   { at: START + 1.2, take: 'breath', who: 'lion', gain: 0.35 }, { at: START + 4.6, take: 'breath', who: 'lion', gain: 0.3 },
@@ -111,7 +115,7 @@ const ENTRANCE: readonly { at: number; take: TakeName; who: 'lion' | 'gazelle'; 
 ];
 const HERD = { animals: 14, strides: 6 };
 /** Animals of a herd that are heard one by one. */
-const THUNDER = { animals: 9, gain: 0.24 };
+const THUNDER = { animals: 11, gain: 1.05, near: 13 };
 /** The two hooves of a stride that are heard from far, as parts of the stride: close together, and then the flight without a sound. An even beat would be a train. */
 const GALLOP = [0, 0.2] as const;
 
@@ -149,6 +153,7 @@ export class ChaseSound {
   /** The place of the last leap of the player that was heard. */
   private leapt = 0;
   private readonly score: Score;
+  private readonly flights = new Flights();
   private readonly fall: Source;
   private readonly river: Source;
   private readonly bed = { d: 0, s: 0, y: 0 };
@@ -194,6 +199,7 @@ export class ChaseSound {
     if (jumped) this.swished = this.planned = this.lion.planned = this.lioness.planned = this.gazelle.planned = this.cub.planned = seconds;
     else this.picture += (passed - this.picture) * 0.1;
     sharesAt(chase.s, this.shares);
+    this.flights.move(chase.seconds);
     this.out.hear(camera);
     this.score.at(seconds, this.shares);
     this.setBeds();
@@ -228,11 +234,12 @@ export class ChaseSound {
     // Slow gusts in the crowns.
     const gust = 0.75 + 0.25 * Math.sin(this.seconds * 0.37) * Math.sin(this.seconds * 0.23 + 1);
     const hush = 1 - (1 - BEAT.hush) * smooth(TWIG, TWIG + 0.4, this.seconds) * smooth(POUNCE + 0.15, POUNCE - 0.05, this.seconds);
+    const held = heldAt(this.seconds) ** 2;
     const morning = smooth(MORNING.to, MORNING.from, this.seconds);
     for (const [name, level] of this.beds) {
       const loud = name === 'morning' ? MORNING.gain * morning : this.level(BED_LEVELS[name]) * (name === 'trees' ? gust : 1) * mix(1, MORNING.others, morning);
       // The wood falls silent faster than it wakes up.
-      level.setTargetAtTime(loud * hush, now, hush < 1 ? SLOW * 0.3 : SLOW);
+      level.setTargetAtTime(loud * hush * mix(1, HELD.left, held), now, held > 0.02 ? HELD.fast : hush < 1 ? SLOW * 0.3 : SLOW);
     }
     for (const [k, level] of this.echoes.entries()) level.setTargetAtTime(this.level(ECHO_LEVELS[k]), now, SLOW);
   }
@@ -311,6 +318,7 @@ export class ChaseSound {
     this.planHerd(since, to);
     this.planFlocks(since, to);
     for (const { take, at, place, gain, near, rate } of callsBetween(this.gazelle.runner.s, since, to)) this.play(take, place, { gain, near, rate, echo: 0.6, after: this.waitForLife(at) });
+    for (const { take, at, place, gain, near, rate } of this.flights.between(this.gazelle.runner.s, since, to)) this.play(take, place, { gain, near, rate, echo: 0.5, after: this.waitForLife(at) });
     const at = strike.strikeBetween(from, until);
     if (at === null) return;
     this.attack(this.wait(at), strike.strikeBetween(at + 0.1, at + ATTACK.soon) !== null);
@@ -393,7 +401,9 @@ export class ChaseSound {
         if (way > RUN - 8) return;
         const s = herd.s + way + hash(one, herd.number, 29) * LANE.long;
         const x = wayX(s) + herd.side * (LANE.near + hash(one, herd.number, 31) * (LANE.far - LANE.near));
-        this.play(`hoof-${this.groundAt(s, Infinity)}`, { x, y: height(x, s), s }, { gain: THUNDER.gain, near: 8, echo: 0.4, rate: 0.66 + 0.2 * hash(one, herd.number, 43), after: this.waitForLife(at) });
+        // A heavy animal beats through the grass down to the hard earth.
+        const ground = this.groundAt(s, Infinity);
+        this.play(ground === 'grass' ? 'hoof-earth' : `hoof-${ground}`, { x, y: height(x, s), s }, { gain: THUNDER.gain * (0.6 + 0.4 * hash(one, herd.number, 61)) * smooth(RUN - 6, RUN - 48, way), near: THUNDER.near, echo: 0.4, rate: 0.7 + 0.2 * hash(one, herd.number, 43), after: this.waitForLife(at) });
       });
     }
   }
