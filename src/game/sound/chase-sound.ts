@@ -201,7 +201,7 @@ export class ChaseSound {
     sharesAt(chase.s, this.shares);
     this.flights.move(chase.seconds);
     this.out.hear(camera);
-    this.score.at(seconds, this.shares);
+    this.score.at(seconds, this.shares, chase.gap);
     this.setBeds();
     this.setWaters(chase.s);
     this.hunter = chase.hunter.run === chase.lion ? this.lion : this.lioness;
@@ -291,6 +291,7 @@ export class ChaseSound {
   private attack(after: number, isFirst: boolean): void {
     const { hunter, lioness, cub, gazelle } = this;
     const { gain, near, first, answer } = ATTACK;
+    this.score.makeWay(this.seconds + after);
     this.play(hunter === lioness ? 'growl' : 'roar', hunter.mouth, { gain: gain * (isFirst ? first : 1), near, echo: 0.7, after });
     this.play('snort', gazelle.mouth, { gain: 1, near: 6, echo: 0.3, after: after + answer });
     if (hunter === lioness && !isFirst) this.play('cub', cub.mouth, { gain: ATTACK.cub.gain, near: 6, echo: 0.4, after: after + ATTACK.cub.after });

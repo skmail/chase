@@ -226,24 +226,34 @@ for name, (take, less, tide, points) in {**BEDS, **WATERS}.items():
     rule(bright <= -6, f'{name} is brighter than its body')
     if name in WATERS: rule(low >= -12 and body >= -10 and share(x, 2000, RATE) <= -14 and swells >= 6, f'{name} is noise and not water')
     write(name, x)
-# Music: the first piece plays once. The two others are loops of whole bars, on the same beat, so that one can go over into the other one.
+# Music: the first piece plays once. Each world has a loop of twelve whole bars. All are on the same beat and on D, so that one can go over into the other one.
 write('music-stalk', np.clip(read('music-stalk', 2)[:25 * RATE] * 0.8, -1, 1))
-for name, (bpm, first) in {'music-chase': (156.00, 0.332), 'music-night': (156.10, 0.056)}.items():
+LOOP = 96
+# Beats a minute, and the second of the first beat of a bar.
+PIECES = {'music-forest': (156.00, -0.038), 'music-grassland': (155.95, 0.069), 'music-canyon': (156.00, 0.776), 'music-marsh': (156.05, 0.565), 'music-twilight': (156.05, 0.009)}
+for name, (bpm, first) in PIECES.items():
     x = read(name, 2)
     beat = 60 / bpm
-    # From the ninth bar on, when all instruments are there: 48 bars and the time of the seam.
-    start, long, over = first + 32 * beat, 192 * beat, beat
+    # From the fifth bar on, when all instruments are there, and the time of the seam.
+    start, long, over = first + 32 * beat, LOOP * beat, beat
     x = x[int(start * RATE):][:int((long + over) * RATE)].copy()
     n, k = int(long * RATE), int(over * RATE)
+    rule(len(x) >= n + k, f'{name} is too short')
+    # A world begins at any bar of its piece: a slow build-up is made level, and the short swells stay.
+    slow = np.sqrt(gaussian_filter1d((x ** 2).mean(1)[::480], 400, mode='nearest'))
+    ride = (slow.mean() / slow) ** 0.8
+    x *= np.interp(np.arange(len(x)), np.arange(len(ride)) * 480, ride)[:, None]
     t = np.linspace(0, np.pi / 2, k)[:, None]
     end = x[n:n + k]
     x = x[:n]
     # The end goes on over the begin: the seam lies in the sound of the first beat.
-    x[:len(end)] = x[:len(end)] * np.sin(t[:len(end)]) + end * np.cos(t[:len(end)])
-    at = np.linspace(0, n - 1, int(192 * 60 / BEATS * RATE))
+    x[:k] = x[:k] * np.sin(t) + end * np.cos(t)
+    at = np.linspace(0, n - 1, int(LOOP * 60 / BEATS * RATE))
     x = np.stack([np.interp(at, np.arange(n), x[:, side]) for side in (0, 1)], 1)
-    x *= 10 ** (-16 / 20) / np.sqrt(np.mean(x ** 2))
-    print(f'{name}: loop of {len(x) / RATE:.2f} s at {BEATS} beats a minute')
+    x *= 10 ** (-20 / 20) / np.sqrt(np.mean(x ** 2))
+    bars = [db(x[i:i + len(x) // 12]) for i in range(0, len(x) - 11, len(x) // 12)]
+    print(f'{name}: loop of {len(x) / RATE:.2f} s at {BEATS} beats a minute, peak {peak(x):.0f} dBFS, bars {min(bars):.0f} to {max(bars):.0f} dB, above 6 kHz {share(x.mean(1), 6000, RATE):.0f} dB')
+    rule(peak(x) <= -1, f'{name} clips')
     write(name, x)
 lines = '\n'.join(f"  {quoted(name)}: {{ count: {s['count']}, seconds: {s['seconds']} }}," for name, s in sounds.items())
 (ROOT / 'src/game/sound/takes.ts').write_text(f"""/** Made by tools/sound/cut.py: how many sounds each file of public/sound holds, and the seconds of each one. */
@@ -257,7 +267,7 @@ export type BedName = (typeof BEDS)[number];
 /** Loops with a place in the world. */
 export const WATERS = [{', '.join(f"'{name}'" for name in WATERS)}] as const;
 export type WaterName = (typeof WATERS)[number];
-export const MUSIC = ['music-stalk', 'music-chase', 'music-night'] as const;
+export const MUSIC = [{', '.join(f"'{name}'" for name in ['music-stalk', *PIECES])}] as const;
 export type MusicName = (typeof MUSIC)[number];
 """)
 if failed: sys.exit('FAILED: ' + '; '.join(failed))
