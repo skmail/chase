@@ -29,7 +29,7 @@ const FRAME_MS = 1000 / 60;
 /** The whole mix is quiet, with room for the hooves of a herd. */
 const LOUDNESS = 0.62;
 
-// Development only, and before the first worker starts: it shows what each worker does. `?loading=player` shows the player's screen.
+// Development only, and before the first worker starts: `?loading=workers` shows what each worker does.
 if (import.meta.env.DEV) showLoadView();
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;

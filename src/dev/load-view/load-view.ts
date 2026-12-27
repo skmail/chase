@@ -42,11 +42,11 @@ function rowOf({ name, open, done, painting }: WatchedWorker): HTMLElement {
 
 /**
  * The loading screen for a developer: what each worker does now, and the stages. It covers the screen of the player, goes with it, and
- * gives way when the load fails and to the button of the start. `?loading=player` shows the screen of the player. Call it before the first worker starts.
+ * gives way when the load fails and to the button of the start. It comes only with `?loading=workers`. Call it before the first worker starts.
  */
 export function showLoadView(): void {
   const query = new URLSearchParams(location.search);
-  if (query.get('loading') === 'player') return;
+  if (query.get('loading') !== 'workers') return;
   const screen = document.querySelector<HTMLElement>('#loading')!;
   const bar = screen.querySelector<HTMLElement>('[role="progressbar"]')!;
   const workers: WatchedWorker[] = [];
@@ -56,7 +56,7 @@ export function showLoadView(): void {
   const root = host.attachShadow({ mode: 'open' });
   const [style, main, header, track, fill, left, right, clock] = [make('style', '', CSS), make('main'), make('header'), make('div', 'track'), make('div', 'fill'), make('section'), make('section'), make('span')];
   const link = make('a', '', 'show the loading screen of the player') as HTMLAnchorElement;
-  query.set('loading', 'player');
+  query.delete('loading');
   link.href = `?${query}`;
   header.append(clock, link);
   track.append(fill);

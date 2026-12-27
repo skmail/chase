@@ -7,31 +7,31 @@ export class LoadingScreen {
   private readonly bar = this.root.querySelector<HTMLElement>('[role="progressbar"]')!;
   private readonly label = this.root.querySelector<HTMLElement>('p')!;
   private readonly percent = this.root.querySelector<HTMLElement>('#percent')!;
+  private readonly begin = this.root.querySelector<HTMLElement>('.start')!;
   private readonly button = this.root.querySelector<HTMLButtonElement>('button')!;
   private fraction = 0;
 
   progress(fraction: number, current: string): void {
     fraction = this.fraction = Math.max(fraction, this.fraction);
-    this.bar.style.setProperty('--done', String(fraction));
+    this.root.style.setProperty('--done', String(fraction));
     const percent = Math.round(fraction * 100);
     this.bar.setAttribute('aria-valuenow', String(percent));
     this.percent.textContent = `${percent} %`;
     if (current) this.label.textContent = current;
   }
 
-  /** The game shows a picture that lives while the rest is made: the screen opens, and only its lines stay at the bottom. */
+  /** The game shows a picture that lives while the rest is made: what is drawn before it goes away, see index.html. */
   open(): void {
     this.root.dataset.open = 'true';
-    this.root.animate({ backgroundColor: [DARK, 'transparent'] }, { duration: 1600, easing: 'ease-in-out', fill: 'forwards' });
   }
-  /** Shows the button in place of the bar, and waits for the player. */
+  /** Shows the button and the links in place of the bar, and waits for the player. */
   async start(): Promise<void> {
     this.root.dataset.ready = 'true';
-    this.button.animate({ opacity: [0, 1] }, { duration: 500, easing: 'ease-out' });
+    this.begin.animate({ opacity: [0, 1] }, { duration: 700, easing: 'ease-out' });
     this.button.focus({ preventScroll: true });
     await new Promise((resolve) => { this.button.addEventListener('click', resolve, { once: true }); });
     this.button.disabled = true;
-    this.button.animate({ opacity: [1, 0] }, { duration: 300, easing: 'ease-out', fill: 'forwards' });
+    this.begin.animate({ opacity: [1, 0] }, { duration: 300, easing: 'ease-out', fill: 'forwards' });
   }
 
   /** Goes dark again. After it the game can change its picture, and `hide` shows it. */

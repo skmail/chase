@@ -146,8 +146,8 @@ try {
   await runLoad(stages, { progress: (fraction, text) => { screen.progress(fraction, text); } });
   screen.hide();
   loop.start();
-  // For scratch/studio-film.mjs.
-  if (import.meta.env.DEV) Object.assign(globalThis, { film: { loop, orbit } });
+  // For scratch/studio-film.mjs and scratch/silhouettes.mjs.
+  if (import.meta.env.DEV) Object.assign(globalThis, { film: { loop, orbit, scene: scene!, renderer: renderer! } });
 } catch (error) {
   console.error(error);
   screen.fail(`The studio could not load. ${error instanceof Error ? error.message : String(error)}`);
