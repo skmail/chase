@@ -227,7 +227,12 @@ for name, (take, less, tide, points) in {**BEDS, **WATERS}.items():
     if name in WATERS: rule(low >= -12 and body >= -10 and share(x, 2000, RATE) <= -14 and swells >= 6, f'{name} is noise and not water')
     write(name, x)
 # Music: the first piece plays once. Each world has a loop of twelve whole bars. All are on the same beat and on D, so that one can go over into the other one.
-write('music-stalk', np.clip(read('music-stalk', 2)[:25 * RATE] * 0.8, -1, 1))
+stalk = read('music-stalk', 2) * 0.8
+# The creeping has the phrase that grows, and the heartbeat has it once more. They meet where a note fades out, in the moment of the twig.
+end, on, last, k = int(19.7 * RATE), int(13.8 * RATE), int(22 * RATE), int(0.3 * RATE)
+t = np.linspace(0, np.pi / 2, k)[:, None]
+stalk = np.concatenate([stalk[12 * RATE:end - k], stalk[end - k:end] * np.cos(t) + stalk[on:on + k] * np.sin(t), stalk[on + k:last]])
+write('music-stalk', np.clip(stalk, -1, 1))
 LOOP = 96
 # Beats a minute, and the second of the first beat of a bar.
 PIECES = {'music-forest': (156.00, -0.038), 'music-grassland': (155.95, 0.069), 'music-canyon': (156.00, 0.776), 'music-marsh': (156.05, 0.565), 'music-twilight': (156.05, 0.009)}
