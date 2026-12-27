@@ -66,6 +66,14 @@ fn lit(in: Point, coat: vec3f, slope: vec3f) -> vec3f {
   return hazed(graded(coat, part.surface) * coatLight(in.world, normal, EXACT), in.world);
 }
 fn facing_(normal: vec3f) -> f32 { return dot(normal, look.sunDirection); }
+/**
+ * At night a cool edge of moonlight draws the back and the shoulders, so that an animal stands out from the dark ground, also where a crown hides the moon.
+ * The points of the hairs throw it back before it takes the colour of the coat: that is why it has so much blue.
+ */
+fn moonEdge(world_: vec3f, normal: vec3f) -> vec3f {
+  let flat = 1.0 - saturate(dot(normal, -normalize(world_)));
+  return vec3f(0.75, 1.9, 5.6) * look.night.x * pow(flat, 4.5) * smoothstep(-0.35, 0.5, normal.y + 0.45 * facing_(normal)) * 1.6;
+}
 /** All light on a coat. Short fur: the points of the hairs catch the light of the sky at the rim of the body. */
 fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   let rim = pow(1.0 - saturate(dot(normal, -normalize(world_))), 3.0) * 0.35;
@@ -81,7 +89,7 @@ fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   // The sunny ground throws its light at the side that is turned away from the sun, and fur scatters it softly over the edge: the back of an animal is never black.
   let away = smoothstep(0.55, -0.45, facing_(normal)) * (1.0 - 0.8 * look.night.x);
   let thrown = (look.bounce * 1.75 + look.sunLight * 0.04) * away * mix(1.0, 0.75, saturate(normal.y));
-  return thrown + sun * facing * look.sunLight + skylight(normal, openOf(normal)) + sheen + sun * thin * 2.4 * look.sunLight + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
+  return thrown + moonEdge(world_, normal) + sun * facing * look.sunLight + skylight(normal, openOf(normal)) + sheen + sun * thin * 2.4 * look.sunLight + skylight(normal, 1.0) * rim + glowAt(world_, besideWay(world_), normal, world_.y - look.floor);
 }
 
 @fragment fn skin(in: Corner) -> @location(0) vec4f {
@@ -114,7 +122,7 @@ fn coatLight(world_: vec3f, normal: vec3f, looks: Looks) -> vec3f {
   let normal = relief(normalize(in.normal), in.world, in.uv, seen.slope);
   let strand = strandColor(seen.color.rgb, lock) * in.color;
   let color = graded(mix(strand, vec3f(0.285, 0.19, 0.105) * (0.3 + 0.95 * brightness(seen.color.rgb)) * mix(0.8, 1.2, wispOf(lock).own), gold * 0.95), part.surface);
-  let light = strandLight(normal, along, in.world, lock) + glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor);
+  let light = strandLight(normal, along, in.world, lock) + moonEdge(in.world, normal) * 0.6 + glowAt(in.world, besideWay(in.world), normal, in.world.y - look.floor);
   if (cover <= 0.5) { discard; }
   return Strand(vec4f(hazed(color * light, in.world), saturate((cover - 0.5) / edge)), depthOf(in.clip, seen.color.a, lock));
 }
