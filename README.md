@@ -28,7 +28,14 @@ them, so the next visit starts much faster.
 ## Studio
 
 The page `/studio/` shows each animal, tree, plant and stone of the game alone: turn it, come near, let it move, and change its settings. Your browser
-builds each change at once. `/studio/#elephant` opens one object.
+builds each change while you watch. `/studio/#elephant` opens one object.
+
+![The studio: an elephant between the list of objects and its settings](docs/images/studio.jpg)
+
+| | |
+|---|---|
+| ![A zebra](docs/images/studio-zebra.jpg) | ![An old oak](docs/images/studio-forest-oak.jpg) |
+| ![Blue glowing mushrooms](docs/images/studio-glow-blue.jpg) | ![An eagle in the air](docs/images/studio-eagle.jpg) |
 
 ## Run it
 
