@@ -6,7 +6,7 @@ are in a private repository, which this one has as its submodule `sounds`. Witho
 ## Without access
 
 Clone without `--recurse-submodules`. For your own sounds put recordings into `sounds/takes` as `.mp3`. `tools/sound/cut.py` names each one and where its
-sounds begin, and it writes `sounds/public/sound` and `src/game/sound/takes.ts`. The game needs all files, or none.
+sounds begin, and it writes `sounds/public/sound` and `src/game/sound/takes.ts`. A sound without a file is silent.
 
 ## With access
 

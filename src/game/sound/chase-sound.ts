@@ -31,16 +31,19 @@ const NAMES: readonly Name[] = [...(Object.keys(TAKES) as TakeName[]), ...BEDS, 
 /** A server can answer with a page in place of a file that is not there. */
 const isThere = (file: Response): boolean => file.ok && !file.headers.get('content-type')?.includes('text/html');
 
-/** The public code comes without the sounds, see docs/sounds.md: then the game is silent. A single missing sound is a mistake. */
+/** The public code comes without the sounds, see docs/sounds.md: then the game is silent. One sound that is missing or broken is silent too, and never stops the game. */
 export async function readSounds(context: BaseAudioContext): Promise<SoundFiles> {
-  if (!isThere(await fetch(`/sound/${NAMES[0]}.ogg`))) {
-    const silence = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
-    return Object.fromEntries(NAMES.map((name) => [name, silence])) as SoundFiles;
-  }
+  const silence = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
+  if (!isThere(await fetch(`/sound/${NAMES[0]}.ogg`))) return Object.fromEntries(NAMES.map((name) => [name, silence])) as SoundFiles;
   const read = await Promise.all(NAMES.map(async (name) => {
-    const file = await fetch(`/sound/${name}.ogg`);
-    if (!isThere(file)) throw new Error(`The sound ${name} is missing.`);
-    return [name, await context.decodeAudioData(await file.arrayBuffer())] as const;
+    try {
+      const file = await fetch(`/sound/${name}.ogg`);
+      if (!isThere(file)) throw new Error('The server does not have it.');
+      return [name, await context.decodeAudioData(await file.arrayBuffer())] as const;
+    } catch (error) {
+      console.error(`[sound] ${name} is silent.`, error);
+      return [name, silence] as const;
+    }
   }));
   return Object.fromEntries(read) as SoundFiles;
 }
