@@ -20,6 +20,7 @@ const FADE = 180;
 const canvas = document.querySelector<HTMLCanvasElement>('#studio')!;
 const screen = new LoadingScreen();
 const camera = new Camera();
+const orbit = new Orbit(canvas);
 const pool = new JobPool<Jobs>({
   // Vite finds the worker only when this expression stands here in full.
   spawn: () => new Worker(new URL('../jobs/job-worker.ts', import.meta.url), { type: 'module', name: 'game jobs' }),
@@ -129,7 +130,7 @@ const stages: LoadStage[] = [
   { name: 'renderer', text: 'The light', weight: 3, run: startRenderer },
   { name: 'first object', text: `The first visit builds it: ${(asked() ?? current).name.toLowerCase()}`, weight: 6, after: ['workers', 'renderer'], run: async () => {
     objects = await ObjectSource.open(pool, gpu.pictures, EXHIBITS.map(({ id }) => id));
-    scene = new StudioScene({ device: gpu.device, renderer, pipelines, orbit: new Orbit(canvas), makeLand: (chunk) => pool.run('make stage', { chunk }) });
+    scene = new StudioScene({ device: gpu.device, renderer, pipelines, orbit, makeLand: (chunk) => pool.run('make stage', { chunk }) });
     current = asked() ?? current;
     // Its sharp pictures come while it is seen already.
     await new Promise<void>((resolve, reject) => {
@@ -145,6 +146,8 @@ try {
   await runLoad(stages, { progress: (fraction, text) => { screen.progress(fraction, text); } });
   screen.hide();
   loop.start();
+  // For scratch/studio-film.mjs.
+  if (import.meta.env.DEV) Object.assign(globalThis, { film: { loop, orbit } });
 } catch (error) {
   console.error(error);
   screen.fail(`The studio could not load. ${error instanceof Error ? error.message : String(error)}`);
